@@ -9,7 +9,9 @@ import {
   CaretRightIcon,
   ChatCircleIcon,
   ChatsCircleIcon,
+  DotsThreeIcon,
   HeartIcon,
+  PencilSimpleIcon,
   TrashIcon,
   XIcon,
 } from '@phosphor-icons/react'
@@ -19,6 +21,8 @@ import {
   createEventReply,
   deleteEventPost,
   deleteEventReply,
+  editEventPost,
+  editEventReply,
   fetchEventPosts,
   fetchMyLikes,
   MAX_POST_IMAGES,
@@ -89,6 +93,19 @@ export default function EventPosts({ eventId, canPost }: { eventId: string; canP
     else setPosts((prev) => prev.filter((p) => p.id !== post.id))
   }
 
+  // แก้ข้อความสำเร็จ → อัปเดตเฉพาะข้อความนั้น ไม่ต้องโหลดทั้งหน้าใหม่
+  function handleEdited(kind: 'post' | 'reply', id: string, body: string, editedAt: string, images?: EventPost['images']) {
+    setPosts((prev) =>
+      prev.map((p) =>
+        kind === 'post'
+          ? p.id === id
+            ? { ...p, body, editedAt, images: images ?? p.images }
+            : p
+          : { ...p, replies: p.replies.map((r) => (r.id === id ? { ...r, body, editedAt } : r)) },
+      ),
+    )
+  }
+
   async function handleDeleteReply(reply: EventReply) {
     if (!confirm('ลบข้อความนี้?')) return
     const { error } = await deleteEventReply(reply.id)
@@ -153,6 +170,7 @@ export default function EventPosts({ eventId, canPost }: { eventId: string; canP
                 onLike={handleLike}
                 onDelete={() => handleDeletePost(p)}
                 onDeleteReply={handleDeleteReply}
+                onEdited={handleEdited}
                 onReplied={reload}
                 onOpenImage={(index) => setViewer({ post: p, index })}
               />
@@ -325,6 +343,7 @@ function PostCard({
   onLike,
   onDelete,
   onDeleteReply,
+  onEdited,
   onReplied,
   onOpenImage,
 }: {
@@ -335,12 +354,15 @@ function PostCard({
   onLike: (kind: 'post' | 'reply', id: string) => Promise<void>
   onDelete: () => void
   onDeleteReply: (reply: EventReply) => void
+  onEdited: (kind: 'post' | 'reply', id: string, body: string, editedAt: string, images?: EventPost['images']) => void
   onReplied: () => Promise<void>
   onOpenImage: (index: number) => void
 }) {
   // null = ไม่ได้เปิดช่องตอบ · { to: null } = ตอบโพสต์ · { to: reply } = ตอบคำตอบของคนนั้น (@ชื่อ)
   const [replying, setReplying] = useState<{ to: EventReply | null } | null>(null)
   const [showAll, setShowAll] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const mine = post.userId === userId
 
   const replies = post.replies.filter((r) => !r.isHidden || r.userId === userId)
   const shown = showAll ? replies : replies.slice(-REPLIES_PREVIEW)
@@ -352,17 +374,13 @@ function PostCard({
         <Avatar name={post.authorName} />
         <div className="min-w-0 flex-1">
           <p className="truncate text-body font-semibold text-ink">{post.authorName}</p>
-          <p className="text-caption text-muted">{formatDateTime(post.createdAt)}</p>
+          <p className="text-caption text-muted">
+            {formatDateTime(post.createdAt)}
+            {post.editedAt && <span title={`แก้ไขเมื่อ ${formatDateTime(post.editedAt)}`}> · แก้ไขแล้ว</span>}
+          </p>
         </div>
-        {post.userId === userId && (
-          <button
-            type="button"
-            onClick={onDelete}
-            aria-label="ลบโพสต์ของฉัน"
-            className="focus-ring flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-secondary hover:bg-sunken hover:text-danger"
-          >
-            <TrashIcon size={18} aria-hidden />
-          </button>
+        {mine && !editing && (
+          <OwnerMenu label="ตัวเลือกโพสต์" canEdit={!post.isHidden} onEdit={() => setEditing(true)} onDelete={onDelete} />
         )}
       </header>
 
@@ -372,9 +390,22 @@ function PostCard({
         </p>
       )}
 
-      {post.body && <p className="mt-3 whitespace-pre-line break-words text-body text-ink">{post.body}</p>}
+      {editing ? (
+        <TextEditor
+          post={post}
+          initial={post.body}
+          onCancel={() => setEditing(false)}
+          onSaved={(body, editedAt, images) => {
+            setEditing(false)
+            onEdited('post', post.id, body, editedAt, images)
+          }}
+        />
+      ) : (
+        post.body && <p className="mt-3 whitespace-pre-line break-words text-body text-ink">{post.body}</p>
+      )}
 
-      {post.images.length > 0 && <ImageGrid post={post} onOpen={onOpenImage} />}
+      {/* ระหว่างแก้ รูปอยู่ในช่องแก้ไข (ลบ/เพิ่มได้) */}
+      {!editing && post.images.length > 0 && <ImageGrid post={post} onOpen={onOpenImage} />}
 
       <div className="mt-3 flex items-center gap-1 border-t border-line-subtle pt-2">
         <LikeButton
@@ -424,6 +455,7 @@ function PostCard({
               onLike={() => onLike('reply', r.id)}
               onReply={() => setReplying({ to: r })}
               onDelete={() => onDeleteReply(r)}
+              onEdited={(body, editedAt) => onEdited('reply', r.id, body, editedAt)}
             />
           ))}
           {replying && (
@@ -444,19 +476,19 @@ function PostCard({
   )
 }
 
-// วางรูปตามจำนวน: 1 รูปเต็มกว้าง · 2 รูปคู่ · 3 รูปใหญ่ซ้าย + เล็กขวา 2 · 4 รูปตาราง 2×2
+// รูปย่อเรียงแถว (กดดูขนาดเต็มใน Lightbox) — รูปเดียวเป็นแนวตั้งเล็กน้อยรับรูปคอสเพลย์ · หลายรูปเป็นจัตุรัสเท่ากัน
 function ImageGrid({ post, onOpen }: { post: EventPost; onOpen: (index: number) => void }) {
   const n = post.images.length
   return (
-    <div className={`mt-3 grid gap-1.5 overflow-hidden rounded-control ${n === 1 ? 'grid-cols-1' : 'grid-cols-2'}`}>
+    <div className="mt-3 flex flex-wrap gap-1.5">
       {post.images.map((img, i) => (
         <button
           key={img.path}
           type="button"
           onClick={() => onOpen(i)}
           aria-label={`ดูรูปที่ ${i + 1} จาก ${n} ของ ${post.authorName}`}
-          className={`focus-ring group relative overflow-hidden border border-line bg-sunken ${
-            n === 1 ? 'aspect-[4/3] max-h-[480px]' : n === 3 && i === 0 ? 'row-span-2 aspect-auto' : 'aspect-square'
+          className={`focus-ring group relative overflow-hidden rounded-control border border-line bg-sunken ${
+            n === 1 ? 'h-48 w-36 sm:h-56 sm:w-44' : 'h-24 w-24 sm:h-28 sm:w-28'
           }`}
         >
           <img
@@ -481,6 +513,7 @@ function ReplyItem({
   onLike,
   onReply,
   onDelete,
+  onEdited,
 }: {
   reply: EventReply
   userId: string | null
@@ -489,21 +522,54 @@ function ReplyItem({
   onLike: () => Promise<void>
   onReply: () => void
   onDelete: () => void
+  onEdited: (body: string, editedAt: string) => void
 }) {
+  const [editing, setEditing] = useState(false)
+  const mine = reply.userId === userId
+
+  if (editing) {
+    return (
+      <div className="flex items-start gap-2.5">
+        <Avatar name={reply.authorName} size="sm" />
+        <div className="min-w-0 flex-1">
+          <TextEditor
+            replyId={reply.id}
+            initial={reply.body}
+            small
+            onCancel={() => setEditing(false)}
+            onSaved={(body, editedAt) => {
+              setEditing(false)
+              onEdited(body, editedAt)
+            }}
+          />
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="flex items-start gap-2.5">
       <Avatar name={reply.authorName} size="sm" />
       <div className="min-w-0 flex-1">
-        <div className={`rounded-control bg-sunken px-3 py-2 ${reply.isHidden ? 'opacity-60' : ''}`}>
-          <p className="text-body-sm font-semibold text-ink">{reply.authorName}</p>
-          {reply.isHidden && <p className="text-caption font-semibold text-danger">ร้านซ่อนข้อความนี้ไว้ เห็นแค่คุณ</p>}
-          <p className="whitespace-pre-line break-words text-body-sm text-ink">
-            {reply.replyToName && <span className="font-semibold text-brand-strong">@{reply.replyToName} </span>}
-            {reply.body}
-          </p>
+        {/* ปุ่ม … อยู่ข้างกล่องข้อความแบบ Facebook */}
+        <div className="flex items-center gap-1">
+          <div className={`min-w-0 rounded-control bg-sunken px-3 py-2 ${reply.isHidden ? 'opacity-60' : ''}`}>
+            <p className="text-body-sm font-semibold text-ink">{reply.authorName}</p>
+            {reply.isHidden && <p className="text-caption font-semibold text-danger">ร้านซ่อนข้อความนี้ไว้ เห็นแค่คุณ</p>}
+            <p className="whitespace-pre-line break-words text-body-sm text-ink">
+              {reply.replyToName && <span className="font-semibold text-brand-strong">@{reply.replyToName} </span>}
+              {reply.body}
+            </p>
+          </div>
+          {mine && (
+            <OwnerMenu label="ตัวเลือกข้อความ" small canEdit={!reply.isHidden} onEdit={() => setEditing(true)} onDelete={onDelete} />
+          )}
         </div>
         <div className="mt-0.5 flex flex-wrap items-center gap-x-1 text-caption text-muted">
-          <span className="px-1">{formatDateTime(reply.createdAt)}</span>
+          <span className="px-1">
+            {formatDateTime(reply.createdAt)}
+            {reply.editedAt && <span title={`แก้ไขเมื่อ ${formatDateTime(reply.editedAt)}`}> · แก้ไขแล้ว</span>}
+          </span>
           <LikeButton liked={liked} count={reply.likeCount} loginLink={userId ? null : loginLink} onToggle={onLike} small />
           {userId && (
             <button
@@ -514,16 +580,300 @@ function ReplyItem({
               ตอบกลับ
             </button>
           )}
-          {reply.userId === userId && (
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ---------- เมนู … ของเจ้าของ (แก้ไข / ลบ) ----------
+
+function OwnerMenu({
+  label,
+  canEdit,
+  onEdit,
+  onDelete,
+  small = false,
+}: {
+  label: string
+  canEdit: boolean // ร้านซ่อนแล้วแก้ไม่ได้ ลบได้อย่างเดียว
+  onEdit: () => void
+  onDelete: () => void
+  small?: boolean
+}) {
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+
+  // เปิดเมนู → โฟกัสตัวเลือกแรก · คลิกข้างนอกหรือกด Esc → ปิดแล้วคืนโฟกัสให้ปุ่ม …
+  useEffect(() => {
+    if (!open) return
+    menuRef.current?.querySelector<HTMLElement>('[role=menuitem]')?.focus()
+    const onDown = (e: MouseEvent) => {
+      if (!rootRef.current?.contains(e.target as Node)) setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false)
+        buttonRef.current?.focus()
+      }
+    }
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  // ลูกศรขึ้น/ลงเลื่อนระหว่างตัวเลือกในเมนู
+  function onMenuKey(e: React.KeyboardEvent) {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+    e.preventDefault()
+    const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role=menuitem]') ?? [])
+    const i = items.indexOf(document.activeElement as HTMLElement)
+    items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus()
+  }
+
+  const pick = (fn: () => void) => () => {
+    setOpen(false)
+    fn()
+  }
+
+  return (
+    <div ref={rootRef} className="relative flex-shrink-0">
+      <button
+        ref={buttonRef}
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-label={label}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className={`focus-ring flex items-center justify-center rounded-full text-secondary hover:bg-sunken hover:text-ink ${
+          small ? 'h-8 w-8' : 'h-9 w-9'
+        } ${open ? 'bg-sunken text-ink' : ''}`}
+      >
+        <DotsThreeIcon size={small ? 18 : 22} weight="bold" aria-hidden />
+      </button>
+      {open && (
+        <div
+          ref={menuRef}
+          role="menu"
+          aria-label={label}
+          onKeyDown={onMenuKey}
+          className="absolute right-0 top-full z-20 mt-1 w-44 overflow-hidden rounded-control border border-line bg-surface py-1 shadow-overlay"
+        >
+          {canEdit && (
             <button
               type="button"
-              onClick={onDelete}
-              className="focus-ring inline-flex min-h-8 items-center rounded-full px-2 font-semibold text-secondary hover:bg-sunken hover:text-danger"
+              role="menuitem"
+              onClick={pick(onEdit)}
+              className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-body-sm font-semibold text-ink outline-none hover:bg-sunken focus-visible:bg-sunken"
             >
-              ลบ
+              <PencilSimpleIcon size={18} aria-hidden />
+              แก้ไขข้อความ
             </button>
           )}
+          <button
+            type="button"
+            role="menuitem"
+            onClick={pick(onDelete)}
+            className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-body-sm font-semibold text-danger outline-none hover:bg-danger-subtle focus-visible:bg-danger-subtle"
+          >
+            <TrashIcon size={18} aria-hidden />
+            ลบ
+          </button>
         </div>
+      )}
+    </div>
+  )
+}
+
+// แก้โพสต์/ข้อความตอบกลับในที่เดิม · Esc = ยกเลิก · Ctrl/⌘+Enter = บันทึก
+// แก้โพสต์ (ส่ง post มา) ลบรูปเดิมหรือเพิ่มรูปใหม่ได้ รวมไม่เกิน 4 รูป · ข้อความตอบกลับแก้ได้แค่ข้อความ
+function TextEditor({
+  post,
+  replyId,
+  initial,
+  small = false,
+  onCancel,
+  onSaved,
+}: {
+  post?: EventPost
+  replyId?: string
+  initial: string
+  small?: boolean
+  onCancel: () => void
+  onSaved: (body: string, editedAt: string, images?: EventPost['images']) => void
+}) {
+  const id = post?.id ?? replyId ?? ''
+  const [body, setBody] = useState(initial)
+  // รูปเดิมที่ยังเก็บไว้ (path) + รูปใหม่ที่เลือกเพิ่ม
+  const [keep, setKeep] = useState<string[]>(() => post?.images.map((i) => i.path) ?? [])
+  const [added, setAdded] = useState<{ file: File; preview: string }[]>([])
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const ref = useRef<HTMLTextAreaElement>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+
+  const length = postLength(body)
+  const imageCount = keep.length + added.length
+  const imagesChanged = !!post && (added.length > 0 || keep.length !== post.images.length)
+  const unchanged = body.trim() === initial.trim() && !imagesChanged
+  const invalid = length > MAX_POST_LENGTH || (length === 0 && (!post || imageCount === 0))
+
+  // เปิดแล้วโฟกัสพร้อมวางเคอร์เซอร์ท้ายข้อความ
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    el.focus()
+    el.setSelectionRange(el.value.length, el.value.length)
+  }, [])
+
+  // คืนหน่วยความจำรูปตัวอย่างตอนปิดช่องแก้ (ตัวที่เอาออกระหว่างทางคืนทันทีใน removeAdded)
+  const addedRef = useRef(added)
+  useEffect(() => {
+    addedRef.current = added
+  }, [added])
+  useEffect(() => () => addedRef.current.forEach((a) => URL.revokeObjectURL(a.preview)), [])
+
+  function pick(list: FileList | null) {
+    if (!list) return
+    const room = MAX_POST_IMAGES - imageCount
+    const picked = Array.from(list).slice(0, Math.max(0, room))
+    setAdded((prev) => [...prev, ...picked.map((file) => ({ file, preview: URL.createObjectURL(file) }))])
+    setError(list.length > room ? `แนบรูปได้ไม่เกิน ${MAX_POST_IMAGES} รูปต่อโพสต์` : null)
+    if (fileRef.current) fileRef.current.value = ''
+  }
+
+  function removeAdded(i: number) {
+    URL.revokeObjectURL(added[i].preview)
+    setAdded((prev) => prev.filter((_, j) => j !== i))
+  }
+
+  async function save() {
+    if (unchanged) return onCancel()
+    if (invalid) return
+    setBusy(true)
+    setError(null)
+    if (post) {
+      const res = await editEventPost(post, body, keep, added.map((a) => a.file))
+      setBusy(false)
+      if ('error' in res) return setError(res.error)
+      onSaved(body.trim(), res.editedAt, res.images)
+    } else {
+      const res = await editEventReply(id, body)
+      setBusy(false)
+      if ('error' in res) return setError(res.error)
+      onSaved(body.trim(), res.editedAt)
+    }
+  }
+
+  const thumb = 'relative h-20 w-16 overflow-hidden rounded-control border border-line bg-sunken'
+  const removeBtn =
+    'absolute right-0.5 top-0.5 flex h-6 w-6 items-center justify-center rounded-full border border-line bg-surface hover:bg-danger-subtle hover:text-danger'
+
+  return (
+    <div className={small ? '' : 'mt-3'}>
+      <label htmlFor={`edit-${id}`} className="sr-only">
+        แก้ไขข้อความ
+      </label>
+      <textarea
+        id={`edit-${id}`}
+        ref={ref}
+        value={body}
+        onChange={(e) => setBody(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') onCancel()
+          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) save()
+        }}
+        rows={small ? 2 : 3}
+        className={`w-full resize-y rounded-control border border-line bg-surface px-3 py-2 text-ink outline-none transition focus:border-brand-strong focus:ring-[3px] focus:ring-brand/25 ${
+          small ? 'text-body-sm' : 'text-body'
+        }`}
+      />
+
+      {post && (
+        <div className="mt-2">
+          <ul className="flex flex-wrap gap-2">
+            {post.images
+              .filter((img) => keep.includes(img.path))
+              .map((img) => (
+                <li key={img.path} className={thumb}>
+                  <img src={img.url} alt="" className="h-full w-full object-cover" />
+                  {!busy && (
+                    <button
+                      type="button"
+                      aria-label="เอารูปนี้ออก"
+                      onClick={() => setKeep((prev) => prev.filter((p) => p !== img.path))}
+                      className={removeBtn}
+                    >
+                      <XIcon size={12} weight="bold" />
+                    </button>
+                  )}
+                </li>
+              ))}
+            {added.map((a, i) => (
+              <li key={a.preview} className={thumb}>
+                <img src={a.preview} alt="" className="h-full w-full object-cover" />
+                {!busy && (
+                  <button type="button" aria-label="เอารูปนี้ออก" onClick={() => removeAdded(i)} className={removeBtn}>
+                    <XIcon size={12} weight="bold" />
+                  </button>
+                )}
+              </li>
+            ))}
+            {imageCount < MAX_POST_IMAGES && !busy && (
+              <li>
+                <button
+                  type="button"
+                  onClick={() => fileRef.current?.click()}
+                  className="focus-ring flex h-20 w-16 flex-col items-center justify-center gap-0.5 rounded-control border border-dashed border-line text-caption font-semibold text-secondary hover:bg-sunken hover:text-ink"
+                >
+                  <CameraIcon size={18} aria-hidden />
+                  เพิ่มรูป
+                </button>
+              </li>
+            )}
+          </ul>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+            hidden
+            onChange={(e) => pick(e.target.files)}
+          />
+          <p className="mt-1 text-caption text-muted">
+            รูป {imageCount}/{MAX_POST_IMAGES}
+          </p>
+        </div>
+      )}
+
+      {error && (
+        <p role="alert" className="mt-1 text-caption text-danger">
+          {error}
+        </p>
+      )}
+      <div className="mt-1.5 flex items-center justify-end gap-2">
+        <CharCount length={length} />
+        <button
+          type="button"
+          onClick={onCancel}
+          disabled={busy}
+          className="focus-ring inline-flex min-h-9 items-center rounded-full px-3 text-body-sm font-semibold text-secondary hover:bg-sunken disabled:opacity-40"
+        >
+          ยกเลิก
+        </button>
+        <button
+          type="button"
+          onClick={save}
+          disabled={busy || invalid}
+          className="lift focus-ring inline-flex min-h-9 items-center rounded-full border border-line bg-brand px-4 text-body-sm font-bold text-white active:bg-brand-strong disabled:opacity-40"
+        >
+          {busy ? 'กำลังบันทึก…' : 'บันทึก'}
+        </button>
       </div>
     </div>
   )
@@ -706,14 +1056,16 @@ function Lightbox({
       onClick={onClose}
     >
       <div className="relative flex max-h-full max-w-3xl flex-col" onClick={(e) => e.stopPropagation()}>
-        <img src={img.url} alt={post.body || ''} className="max-h-[78vh] w-auto rounded-card object-contain" />
-        <div className="mt-3 text-center text-white">
-          <p className="font-semibold">
-            {post.authorName}
-            {n > 1 && <span className="font-normal text-white/70"> · {index + 1}/{n}</span>}
-          </p>
-          {post.body && <p className="line-clamp-3 text-body-sm text-white/80">{post.body}</p>}
-        </div>
+        <img
+          src={img.url}
+          alt={`รูปที่ ${index + 1} จาก ${n} ของ ${post.authorName}`}
+          className="max-h-[78vh] w-auto rounded-card object-contain"
+        />
+        {/* ดูรูปอย่างเดียว ไม่แสดงข้อความโพสต์ซ้ำ — บอกแค่เจ้าของรูปและลำดับรูป */}
+        <p className="mt-3 text-center font-semibold text-white">
+          {post.authorName}
+          {n > 1 && <span className="font-normal text-white/70"> · {index + 1}/{n}</span>}
+        </p>
       </div>
       <button
         type="button"
