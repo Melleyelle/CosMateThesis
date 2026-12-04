@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react'
 import { CheckCircleIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import SectionCard from './Sectioncard'
-import { FormField, FormSelect } from './FormFields'
+import ColorPicker from './ColorPicker'
+import { FormField, FormSelect, RequiredMark } from './FormFields'
 import type { ProductBasicInfo } from './types'
 import { colorKeysOf } from '@/utils/customer/filterOptions'
 import {
@@ -32,6 +33,18 @@ type Props = {
 
 type SkuCheck = { prefix: string; owner: { id: string; name: string } | null; suggestion: string | null }
 
+const FRANCHISE_OPTIONS: { value: ProductBasicInfo['franchiseType']; label: string }[] = [
+	{ value: 'anime', label: 'Anime' },
+	{ value: 'manga', label: 'Manga' },
+	{ value: 'game', label: 'Game' },
+	{ value: 'movie_series', label: 'Movie / Series' },
+	{ value: 'vtuber', label: 'VTuber' },
+	{ value: 'original', label: 'Original' },
+]
+
+// ส่วนแรกของฟอร์ม "ชุดนี้คืออะไร": ชื่อ หมวด ตัวละคร เรื่อง สี แล้วปิดท้ายด้วยรหัสอ้างอิงที่เติมจากข้อมูลด้านบน
+// (ตัวละครและสีอยู่ก่อนรหัส จึงกรอกจากบนลงล่างได้รอบเดียว ไม่ต้องย้อนกลับมาแก้รหัส)
+//
 // รหัสอ้างอิงชุด = <ชื่อย่อ ≤ 6 ตัว>-<สี> เช่น GANYU-BLUE → ป้ายชุดจริง GANYU-BLUE-M-01
 // ชุดใหม่: ชื่อย่อเติมจากชื่อตัวละคร สีเติมจากสีแรกของชุด จนกว่าแอดมินจะแก้เอง · เช็กรหัสซ้ำกับชุดอื่นทันทีที่พิมพ์
 export default function GeneralInfoCard({ value, onChange, productId, originalSku }: Props) {
@@ -78,10 +91,74 @@ export default function GeneralInfoCard({ value, onChange, productId, originalSk
 	const result = checkable && check?.prefix === sku ? check : null
 
 	return (
-		<SectionCard title="ข้อมูลทั่วไป" subtitle="ข้อมูลหลักของชุดที่แสดงในคลังสินค้า">
+		<SectionCard title="ข้อมูลชุด" subtitle="ชุดนี้คือตัวละครไหน ใช้แสดงในหน้าลูกค้า ค้นหา และตั้งรหัสอ้างอิงให้อัตโนมัติ">
 			<div className="space-y-4">
-				<fieldset>
-					<legend className="text-sm font-medium text-gray-700">รหัสอ้างอิงชุด (SKU)</legend>
+				<FormField
+					id="name"
+					label="ชื่อชุด"
+					placeholder="เช่น ชุดนักล่าอสูร"
+					value={value.name}
+					onChange={(event) => set('name', event.target.value)}
+					required
+				/>
+				<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+					<FormSelect
+						id="costumeCategory"
+						label="หมวดหมู่สินค้า"
+						value={value.costumeCategory}
+						onChange={(e) => set('costumeCategory', e.target.value as ProductBasicInfo['costumeCategory'])}
+						required
+					>
+						<option value="cosplay">Cosplay</option>
+						<option value="fancy">Fancy</option>
+						<option value="props_shoes">พร็อพ / รองเท้า</option>
+					</FormSelect>
+					<FormSelect
+						id="franchiseType"
+						label="ประเภทผลงาน"
+						value={value.franchiseType}
+						onChange={(e) => set('franchiseType', e.target.value as ProductBasicInfo['franchiseType'])}
+					>
+						<option value="">เลือกประเภทผลงาน</option>
+						{FRANCHISE_OPTIONS.map((opt) => (
+							<option key={opt.value} value={opt.value}>
+								{opt.label}
+							</option>
+						))}
+					</FormSelect>
+					<FormField
+						id="characterName"
+						label="ชื่อตัวละคร"
+						placeholder="เช่น Nezuko Kamado"
+						value={value.characterName}
+						onChange={(e) => set('characterName', e.target.value)}
+					/>
+					<FormField
+						id="seriesName"
+						label="ชื่อเรื่อง/ผลงานต้นฉบับ"
+						placeholder="เช่น Kimetsu no Yaiba"
+						value={value.seriesName}
+						onChange={(e) => set('seriesName', e.target.value)}
+					/>
+					<FormSelect
+						id="genderTag"
+						label="เพศของตัวละคร"
+						value={value.genderTag}
+						onChange={(e) => set('genderTag', e.target.value as ProductBasicInfo['genderTag'])}
+					>
+						<option value="unisex">Unisex</option>
+						<option value="male">Male</option>
+						<option value="female">Female</option>
+					</FormSelect>
+				</div>
+				<ColorPicker selected={colorKeysOf(value.colorTags)} onChange={(keys) => set('colorTags', keys)} />
+
+				<fieldset className="border-t border-gray-100 pt-4">
+					<legend className="sr-only">รหัสอ้างอิงชุด (SKU)</legend>
+					<p aria-hidden className="text-sm font-medium text-gray-700">
+						รหัสอ้างอิงชุด (SKU)
+						<RequiredMark />
+					</p>
 
 					{keepingLegacy ? (
 						<div className="mt-1.5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-300 bg-[#FAFAF9] px-4 py-3">
@@ -148,15 +225,6 @@ export default function GeneralInfoCard({ value, onChange, productId, originalSk
 						}}
 					/>
 				</fieldset>
-
-				<FormField
-					id="name"
-					label="ชื่อชุด"
-					placeholder="เช่น ชุดนักล่าอสูร"
-					value={value.name}
-					onChange={(event) => set('name', event.target.value)}
-					required
-				/>
 			</div>
 		</SectionCard>
 	)

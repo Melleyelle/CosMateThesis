@@ -117,7 +117,7 @@ export default function PricingCard({ pricing, onChange, tiers, phase, onPhaseCh
             />
             <FormField
               id="deposit-override"
-              label="มัดจำกำหนดเอง (ไม่บังคับ)"
+              label="มัดจำกำหนดเอง"
               type="number"
               min="0"
               step="1"

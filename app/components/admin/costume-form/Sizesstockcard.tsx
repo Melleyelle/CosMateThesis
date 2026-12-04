@@ -411,7 +411,7 @@ export default function SizesStockCard({
                     size={14}
                     className={`transition-transform ${expanded[variant.id] ? 'rotate-180' : ''}`}
                   />
-                  {isShoes ? 'ค่าซัก (ไม่บังคับ)' : 'ค่าซัก, ความยาวชุด และส่วนสูง (ไม่บังคับ)'}
+                  {isShoes ? 'ค่าซัก' : 'ค่าซัก, ความยาวชุด และส่วนสูง'}
                 </button>
 
                 {expanded[variant.id] && (

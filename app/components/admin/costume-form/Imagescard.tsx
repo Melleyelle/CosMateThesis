@@ -1,6 +1,7 @@
 'use client'
 
 import SectionCard from './Sectioncard'
+import { RequiredMark } from './FormFields'
 import ImageUploadTile from './ImageUploadTile'
 import type { ProductImage } from './types'
 
@@ -37,7 +38,8 @@ export default function ImagesCard({ coverImage, onCoverImageChange, images, onI
       <div className="space-y-4">
         <div>
           <p className="mb-2 text-sm font-medium text-gray-700">
-            รูปหน้าปก <span className="text-[#E5457F]">*</span>
+            รูปหน้าปก
+            <RequiredMark />
           </p>
           <ImageUploadTile image={coverImage} onChange={onCoverImageChange} size="lg" />
         </div>

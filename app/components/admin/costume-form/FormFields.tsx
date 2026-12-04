@@ -28,6 +28,7 @@ export function FormField({ label, id, error, hint, ...inputProps }: FieldProps)
     <div className="space-y-1.5">
       <label htmlFor={id} className="block text-sm font-medium text-gray-700">
         {label}
+        {inputProps.required && <RequiredMark />}
       </label>
       <input
         id={id}
@@ -78,6 +79,7 @@ export function FormTextArea({ label, id, error, hint, ...textAreaProps }: TextA
     <div className="space-y-1.5">
       <label htmlFor={id} className="block text-sm font-medium text-gray-700">
         {label}
+        {textAreaProps.required && <RequiredMark />}
       </label>
       <textarea
         id={id}
@@ -101,6 +103,7 @@ export function FormSelect({ label, id, children, ...selectProps }: SelectProps)
     <div className="space-y-1.5">
       <label htmlFor={id} className="block text-sm font-medium text-gray-700">
         {label}
+        {selectProps.required && <RequiredMark />}
       </label>
       <select
         id={id}
@@ -128,5 +131,14 @@ export function FormCheckbox({
       />
       {label}
     </label>
+  )
+}
+// ช่องที่ต้องกรอก: แสดงแค่ * ต่อท้ายชื่อช่อง (ช่องที่ข้ามได้ไม่มีป้ายใด ๆ)
+// aria-hidden เพราะ input มี required อยู่แล้ว โปรแกรมอ่านหน้าจออ่าน "จำเป็น" ให้เอง
+export function RequiredMark() {
+  return (
+    <span aria-hidden className="ml-0.5 text-[#B42318]">
+      *
+    </span>
   )
 }

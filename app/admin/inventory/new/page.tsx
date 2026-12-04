@@ -6,21 +6,23 @@ import Link from 'next/link'
 import { createClient } from '@/utils/client'
 import AdminLayout from '@/app/components/admin/AdminLayout'
 import GeneralInfoCard from '@/app/components/admin/costume-form/Generalinfocard'
-import CategoryCard from '@/app/components/admin/costume-form/Categorycard'
+import TagsCard from '@/app/components/admin/costume-form/Tagscard'
 import ImagesCard from '@/app/components/admin/costume-form/Imagescard'
 import InclusionsCard from '@/app/components/admin/costume-form/Inclusionscard'
 import SizesStockCard from '@/app/components/admin/costume-form/Sizesstockcard'
 import PricingCard from '@/app/components/admin/costume-form/PricingCard'
+import { FormSection } from '@/app/components/admin/costume-form/Sectioncard'
+import FormProgress, { jumpTo } from '@/app/components/admin/costume-form/FormProgress'
+import { firstProblem, sectionFilled, sectionProblems } from '@/app/components/admin/costume-form/formChecks'
 import { DEFAULT_DEPOSIT_RETURN_HOURS } from '@/utils/customer/bookingSettings'
-import { pricingProblem, saveProductPricing, usePricingConfig, variantDepositOf } from '@/utils/rentalTiers'
+import { saveProductPricing, usePricingConfig, variantDepositOf } from '@/utils/rentalTiers'
 import { EMPTY_FORM_DATA, type CostumeFormData } from '@/app/components/admin/costume-form/types'
-import { findProductIdBySku, isPieceOpen, saveInclusionPrices, validateShoeInclusion } from '@/utils/saveInclusionPrices'
-import { retagItemCodes, validateSkuPrefix } from '@/utils/skuPrefix'
-import { saveSizeDetails, validateSizeRanges } from '@/utils/sizeDefaults'
+import { findProductIdBySku, isPieceOpen, saveInclusionPrices } from '@/utils/saveInclusionPrices'
+import { retagItemCodes } from '@/utils/skuPrefix'
+import { saveSizeDetails } from '@/utils/sizeDefaults'
 
-// หน้าเดียวจบ ไม่ใช้สเตปแล้ว — จัดเป็น 2 คอลัมน์แบบฟอร์มเพิ่มสินค้าทั่วไป:
-// ซ้าย = เนื้อหาหลัก (ชื่อ/คำอธิบาย, ไซส์-ราคา-สต็อก, สิ่งที่รวมในชุด)
-// ขวา = รูปภาพ + การจัดหมวดหมู่/แท็ก
+// หน้าเดียวจบ: คอลัมน์เดียวเรียงตามลำดับการกรอก (ข้อมูลชุด → รูป → ไซส์ → ราคา → ของในชุด → แท็ก)
+// ข้างขวาเป็นแถบความคืบหน้า + ปุ่มบันทึก (จอเล็กเป็นแถบล่าง) · ช่องที่ต้องกรอกมี * ช่องอื่นข้ามได้
 function translateSaveError(message: string) {
   if (message.includes('NOT_ADMIN')) return 'บัญชีนี้ไม่มีสิทธิ์แอดมิน'
   if (message.includes('NAME_REQUIRED')) return 'กรุณากรอกชื่อชุด'
@@ -46,45 +48,19 @@ export default function NewCostumePage() {
   const [{ tiers, phase, pieceSettings, error: pricingConfigError }, setPhase] = usePricingConfig()
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
+  // กดบันทึกตอนยังไม่ครบ → แสดงสิ่งที่ขาดบนการ์ดและในแถบความคืบหน้า (ก่อนหน้านั้นไม่ขึ้นแดงใส่ระหว่างกรอก)
+  const [showErrors, setShowErrors] = useState(false)
 
-  function validate(): string | null {
-    if (!formData.basicInfo.name.trim() || !formData.basicInfo.skuPrefix.trim()) {
-      return 'กรุณากรอกชื่อชุดและรหัสอ้างอิงชุดก่อน'
-    }
-    const skuError = validateSkuPrefix(formData.basicInfo.skuPrefix)
-    if (skuError) return skuError
-    if (!formData.coverImage?.uploadedUrl) {
-      return 'กรุณาอัปโหลดรูปหน้าปกให้เสร็จก่อน'
-    }
-    if (formData.images.some((img) => img.uploading)) {
-      return 'กรุณารอให้รูปประกอบอัปโหลดเสร็จก่อน'
-    }
-    if (formData.variants.length === 0) {
-      return 'กรุณาเลือกอย่างน้อย 1 ไซส์'
-    }
-    if (pricingConfigError) return 'ยังไม่ได้รัน SQL Step 25 จึงบันทึกค่าเช่าแบบใหม่ไม่ได้'
-    const pricingError = pricingProblem(formData.pricing)
-    if (pricingError) return pricingError
-    const rangeError = validateSizeRanges(formData.variants)
-    if (rangeError) return rangeError
-    if (formData.items.length === 0) {
-      return 'กรุณาใส่จำนวนชุดที่มีอย่างน้อย 1 ตัว'
-    }
-    const codes = formData.items.map((i) => i.itemCode.trim())
-    if (codes.some((c) => !c) || new Set(codes).size !== codes.length) {
-      return 'รหัสชุดจริงต้องไม่ว่างและต้องไม่ซ้ำกัน'
-    }
-    const shoeError = validateShoeInclusion(formData.inclusions)
-    if (shoeError) return shoeError
-    return null
-  }
+  const problems = sectionProblems(formData, { pricingConfigError })
+  const errorOf = (id: keyof typeof problems) => (showErrors ? problems[id] : null)
 
   async function handleSave() {
     setSaveError(null)
 
-    const validationError = validate()
-    if (validationError) {
-      alert(validationError)
+    const first = firstProblem(problems)
+    if (first) {
+      setShowErrors(true)
+      jumpTo(first)
       return
     }
 
@@ -181,7 +157,7 @@ export default function NewCostumePage() {
 
   return (
     <AdminLayout>
-      <div className="mx-auto max-w-6xl px-8 py-8">
+      <div className="mx-auto max-w-6xl px-5 pb-28 pt-8 sm:px-8 lg:pb-8">
         <div className="mb-6">
           <Link
             href="/admin/inventory"
@@ -199,71 +175,78 @@ export default function NewCostumePage() {
           </p>
         )}
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          {/* คอลัมน์หลัก */}
-          <div className="space-y-6 lg:col-span-2">
-            <GeneralInfoCard
-              value={formData.basicInfo}
-              // รหัสอ้างอิงเปลี่ยน (รวมตอนเติมอัตโนมัติ) → รหัสชุดจริงที่ตั้งไว้แล้วเปลี่ยนตาม
-              onChange={(basicInfo) =>
-                setFormData((f) => ({
-                  ...f,
-                  basicInfo,
-                  items: retagItemCodes(f.items, f.basicInfo.skuPrefix, basicInfo.skuPrefix),
-                }))
-              }
-            />
-            <PricingCard
-              pricing={formData.pricing}
-              onChange={(p) => setFormData((f) => ({ ...f, pricing: p }))}
-              tiers={tiers}
-              phase={phase}
-              onPhaseChange={setPhase}
-              configError={pricingConfigError}
-            />
-            <SizesStockCard
-              skuPrefix={formData.basicInfo.skuPrefix}
-              sizeSystem={formData.basicInfo.sizeSystem}
-              onSizeSystemChange={(sizeSystem) =>
-                setFormData((f) => ({ ...f, basicInfo: { ...f.basicInfo, sizeSystem } }))
-              }
-              variants={formData.variants}
-              onVariantsChange={(variants) => setFormData((f) => ({ ...f, variants }))}
-              items={formData.items}
-              onItemsChange={(items) => setFormData((f) => ({ ...f, items }))}
-            />
-            <InclusionsCard
-              pricing={formData.pricing}
-              pieceSettings={pieceSettings}
-              inclusions={formData.inclusions}
-              onChange={(inclusions) => setFormData((f) => ({ ...f, inclusions }))}
-            />
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
+          {/* ฟอร์มคอลัมน์เดียว เรียงตามลำดับการกรอก (ลำดับเดียวกับ FORM_SECTIONS) */}
+          <div className="min-w-0 space-y-6">
+            <FormSection id="info" required error={errorOf('info')}>
+              <GeneralInfoCard
+                value={formData.basicInfo}
+                // รหัสอ้างอิงเปลี่ยน (รวมตอนเติมอัตโนมัติ) → รหัสชุดจริงที่ตั้งไว้แล้วเปลี่ยนตาม
+                onChange={(basicInfo) =>
+                  setFormData((f) => ({
+                    ...f,
+                    basicInfo,
+                    items: retagItemCodes(f.items, f.basicInfo.skuPrefix, basicInfo.skuPrefix),
+                  }))
+                }
+              />
+            </FormSection>
+            <FormSection id="images" required error={errorOf('images')}>
+              <ImagesCard
+                coverImage={formData.coverImage}
+                onCoverImageChange={(coverImage) => setFormData((f) => ({ ...f, coverImage }))}
+                images={formData.images}
+                onImagesChange={(images) => setFormData((f) => ({ ...f, images }))}
+              />
+            </FormSection>
+            <FormSection id="sizes" required error={errorOf('sizes')}>
+              <SizesStockCard
+                skuPrefix={formData.basicInfo.skuPrefix}
+                sizeSystem={formData.basicInfo.sizeSystem}
+                onSizeSystemChange={(sizeSystem) =>
+                  setFormData((f) => ({ ...f, basicInfo: { ...f.basicInfo, sizeSystem } }))
+                }
+                variants={formData.variants}
+                onVariantsChange={(variants) => setFormData((f) => ({ ...f, variants }))}
+                items={formData.items}
+                onItemsChange={(items) => setFormData((f) => ({ ...f, items }))}
+              />
+            </FormSection>
+            <FormSection id="pricing" required error={errorOf('pricing')}>
+              <PricingCard
+                pricing={formData.pricing}
+                onChange={(p) => setFormData((f) => ({ ...f, pricing: p }))}
+                tiers={tiers}
+                phase={phase}
+                onPhaseChange={setPhase}
+                configError={pricingConfigError}
+              />
+            </FormSection>
+            <FormSection id="inclusions" error={errorOf('inclusions')}>
+              <InclusionsCard
+                pricing={formData.pricing}
+                pieceSettings={pieceSettings}
+                inclusions={formData.inclusions}
+                onChange={(inclusions) => setFormData((f) => ({ ...f, inclusions }))}
+              />
+            </FormSection>
+            <FormSection id="tags">
+              <TagsCard
+                value={formData.basicInfo}
+                onChange={(basicInfo) => setFormData((f) => ({ ...f, basicInfo }))}
+              />
+            </FormSection>
           </div>
 
-          {/* คอลัมน์ข้าง */}
-          <div className="space-y-6">
-            <ImagesCard
-              coverImage={formData.coverImage}
-              onCoverImageChange={(coverImage) => setFormData((f) => ({ ...f, coverImage }))}
-              images={formData.images}
-              onImagesChange={(images) => setFormData((f) => ({ ...f, images }))}
-            />
-            <CategoryCard
-              value={formData.basicInfo}
-              onChange={(basicInfo) => setFormData((f) => ({ ...f, basicInfo }))}
-            />
-          </div>
-        </div>
-
-        <div className="mt-6 flex justify-end">
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={saving}
-            className="lift focus-ring rounded-full border border-ink bg-brand px-8 py-2.5 text-sm font-bold text-white active:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            {saving ? 'กำลังบันทึก...' : 'บันทึกชุดนี้'}
-          </button>
+          <FormProgress
+            problems={problems}
+            filled={(id) => sectionFilled(formData, id)}
+            showErrors={showErrors}
+            saving={saving}
+            saveLabel="บันทึกชุดนี้"
+            onSave={handleSave}
+            cancelHref="/admin/inventory"
+          />
         </div>
       </div>
     </AdminLayout>

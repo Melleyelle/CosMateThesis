@@ -254,15 +254,15 @@ export default function InclusionsCard({ inclusions, onChange, pricing, pieceSet
                   )}
                   {item.rentMode === 'manual' && (
                     <MoneyField
-                      label="ราคาเช่าแยกชิ้น"
-                      hint={item.shoeProductId ? 'จำเป็น · ส่วนลดเมื่อไม่รับรองเท้า' : 'คงที่ทุกช่วง'}
+                      label={item.shoeProductId ? 'ราคาเช่าแยกชิ้น *' : 'ราคาเช่าแยกชิ้น'}
+                      hint={item.shoeProductId ? 'ส่วนลดเมื่อไม่รับรองเท้า' : 'คงที่ทุกช่วง'}
                       value={item.price}
                       onChange={(v) => updateInclusion(item.id, { price: v })}
                     />
                   )}
                   <MoneyField
                     label="ค่าซักรีด"
-                    hint={isPieceOpen(item) ? 'ไม่บังคับ' : 'เปิดเช่าแยกก่อน'}
+                    hint={isPieceOpen(item) ? '' : 'เปิดเช่าแยกก่อน'}
                     value={item.laundryFee}
                     onChange={(v) => updateInclusion(item.id, { laundryFee: v })}
                     disabled={!isPieceOpen(item)}
