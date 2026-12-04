@@ -79,6 +79,16 @@ export default function LoginPage() {
           onChange={(e) => setPassword(e.target.value)}
         />
 
+        {/* พาอีเมลที่พิมพ์ค้างไว้ไปเติมให้ในหน้าลืมรหัสผ่าน */}
+        <p className="-mt-2 text-right">
+          <Link
+            href={email.trim() ? `/forgot-password?email=${encodeURIComponent(email.trim())}` : '/forgot-password'}
+            className="text-base text-[#E5457F] underline"
+          >
+            ลืมรหัสผ่าน?
+          </Link>
+        </p>
+
         {error && (
           <p role="alert" className="text-base text-red-600">
             {error}

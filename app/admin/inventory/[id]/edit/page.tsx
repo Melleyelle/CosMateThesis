@@ -19,7 +19,7 @@ import { PageHeader, primaryButtonClass, secondaryButtonClass } from '@/app/comp
 import { EMPTY_FORM_DATA, type CostumeFormData } from '@/app/components/admin/costume-form/types'
 import { fetchCostumeForEdit } from '@/utils/fetchCostumeForEdit'
 import { saveInclusionPrices, validateShoeInclusion } from '@/utils/saveInclusionPrices'
-import { validateSkuPrefix } from '@/utils/skuPrefix'
+import { retagItemCodes, validateSkuPrefix } from '@/utils/skuPrefix'
 import { saveSizeDetails, validateSizeRanges } from '@/utils/sizeDefaults'
 
 // แก้ไขชุดเดิม — ใช้การ์ดฟอร์มชุดเดียวกับหน้า "เพิ่มชุดใหม่" ทั้งหมด ต่างกันแค่:
@@ -33,7 +33,7 @@ function translateSaveError(message: string) {
   if (message.includes('NAME_REQUIRED')) return 'กรุณากรอกชื่อชุด'
   if (message.includes('SKU_PREFIX_REQUIRED')) return 'กรุณากรอกรหัสอ้างอิงชุด'
   if (message.includes('products_sku_prefix_format')) {
-    return 'รหัสอ้างอิงชุดต้องเป็นตัวอักษรอังกฤษ A–Z หรือตัวเลข 0–9 ยาว 2–12 ตัว'
+    return 'รหัสอ้างอิงชุดต้องเป็น ชื่อย่อ (A–Z, 0–9 ยาว 2–6 ตัว) ตามด้วยสี เช่น GANYU-BLUE'
   }
   if (message.includes('AT_LEAST_ONE_VARIANT')) return 'กรุณาเลือกอย่างน้อย 1 ไซส์'
   if (message.includes('foreign key') || message.includes('23503')) {
@@ -58,6 +58,8 @@ export default function EditCostumePage() {
   const [{ tiers, phase, pieceSettings, error: pricingConfigError }, setPhase] = usePricingConfig()
   const [originalVariantIds, setOriginalVariantIds] = useState<Set<string>>(new Set())
   const [originalItemIds, setOriginalItemIds] = useState<Set<string>>(new Set())
+  // รหัสอ้างอิงที่บันทึกไว้ — รหัสรูปแบบเดิม (ไม่มีสี) ใช้ต่อได้ถ้าไม่ได้เปลี่ยน
+  const [originalSku, setOriginalSku] = useState('')
 
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -83,6 +85,7 @@ export default function EditCostumePage() {
         setFormData(data)
         setOriginalVariantIds(new Set(data.variants.map((v) => v.id)))
         setOriginalItemIds(new Set(data.items.map((i) => i.id)))
+        setOriginalSku(data.basicInfo.skuPrefix)
       }
       setLoading(false)
     })
@@ -96,8 +99,8 @@ export default function EditCostumePage() {
     if (!formData.basicInfo.name.trim() || !formData.basicInfo.skuPrefix.trim()) {
       return 'กรุณากรอกชื่อชุดและรหัสอ้างอิงชุดก่อน'
     }
-    // ชุดเก่าที่รหัสไม่ผ่านกติกาใหม่ (เช่น มีขีด) ต้องแก้รหัสก่อนจึงบันทึกได้ — ฐานข้อมูลก็บังคับเหมือนกัน
-    const skuError = validateSkuPrefix(formData.basicInfo.skuPrefix)
+    // รหัสรูปแบบเดิมที่ไม่ได้แก้ผ่าน · เปลี่ยนรหัสแล้วต้องเป็นรูปแบบใหม่ (ชื่อย่อ-สี) — ฐานข้อมูลก็บังคับเหมือนกัน
+    const skuError = validateSkuPrefix(formData.basicInfo.skuPrefix, originalSku)
     if (skuError) return skuError
     if (!formData.coverImage?.uploadedUrl) {
       return 'กรุณาอัปโหลดรูปหน้าปกให้เสร็จก่อน'
@@ -281,7 +284,16 @@ export default function EditCostumePage() {
           <div className="space-y-6 lg:col-span-2">
             <GeneralInfoCard
               value={formData.basicInfo}
-              onChange={(basicInfo) => setFormData((f) => ({ ...f, basicInfo }))}
+              productId={productId}
+              originalSku={originalSku}
+              // เปลี่ยนรหัสอ้างอิง → เปลี่ยนตามเฉพาะชุดที่เพิ่งเพิ่ม (ชุดที่บันทึกแล้วติดป้ายไปแล้ว)
+              onChange={(basicInfo) =>
+                setFormData((f) => ({
+                  ...f,
+                  basicInfo,
+                  items: retagItemCodes(f.items, f.basicInfo.skuPrefix, basicInfo.skuPrefix, (i) => !originalItemIds.has(i.id)),
+                }))
+              }
             />
             <PricingCard
               pricing={formData.pricing}

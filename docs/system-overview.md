@@ -361,7 +361,7 @@ CosMate มีผู้ใช้ 2 กลุ่ม ซึ่งใช้งา�
 | | `user_addresses`, `user_bank_accounts` | ที่อยู่และบัญชีรับเงินคืนที่บันทึกไว้ |
 | | `member_notes`, `member_access_log` | โน้ตภายในร้าน และประวัติการระงับ/แบน (เฉพาะแอดมินอ่านได้) |
 | **ชุมชน** | `product_reviews`, `product_rating_summary` | รีวิวและคะแนนเฉลี่ย |
-| | `events`, `event_interests`, `event_photos` | อีเวนต์คอสเพลย์ คนที่สนใจ รูปจากงาน |
+| | `events`, `event_interests`, `event_posts`, `event_post_replies`, `event_post_likes`, `event_reply_likes` | อีเวนต์คอสเพลย์ คนที่สนใจ โพสต์ความประทับใจ (ข้อความ + รูป) ตอบกลับ ไลก์ (Step 35 · `event_photos` เดิมเลิกใช้) |
 | **ค่าตั้ง** | `booking_settings`, `app_settings`, `deposit_tiers` | นโยบายที่ปรับได้ (ดูข้อ 2.5) |
 
 ### 2.4.2 ที่เก็บไฟล์ (Supabase Storage)
@@ -380,7 +380,7 @@ CosMate มีผู้ใช้ 2 กลุ่ม ซึ่งใช้งา�
 
 | กลุ่ม | ฟังก์ชัน |
 |---|---|
-| ลูกค้า | `create_booking`, `get_unavailable_start_dates`, `get_occupied_dates`, `get_fully_worn_dates`, `quote_lines`, `variant_price_ranges`, `confirm_received`, `submit_return_tracking`, `set_order_refund_account`, `submit_my_id_card`, `delete_my_id_card`, `submit_review`, `toggle_event_interest`, `submit_event_photo` |
+| ลูกค้า | `create_booking`, `get_unavailable_start_dates`, `get_occupied_dates`, `get_fully_worn_dates`, `quote_lines`, `variant_price_ranges`, `confirm_received`, `submit_return_tracking`, `set_order_refund_account`, `submit_my_id_card`, `delete_my_id_card`, `submit_review`, `toggle_event_interest`, `create_event_post`, `create_event_reply`, `toggle_event_post_like`, `toggle_event_reply_like` |
 | ระบบ (service role) | `confirm_payment`, `id_cards_due_for_cleanup`, `mark_id_cards_deleted` |
 | แอดมิน | `admin_update_order_status`, `admin_ship_order`, `admin_handover_order`, `admin_receive_and_inspect`, `admin_mark_refund`, `admin_review_id_card`, `admin_set_shoe_sourcing`, `admin_set_item_condition`, `admin_set_product_pricing`, `admin_set_inclusion_prices`, `admin_set_price_phase_settings`, `admin_set_member_access`, `admin_set_member_note`, `admin_list_members`, `create_costume`, `update_costume`, `delete_costume` |
 

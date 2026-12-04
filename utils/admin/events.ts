@@ -3,10 +3,7 @@ import { shrinkImage } from '@/utils/shrinkImage'
 import {
   EVENT_COLUMNS,
   mapEvent,
-  mapPhoto,
-  PHOTO_COLUMNS,
   type CosEvent,
-  type EventPhoto,
   type EventRow,
   type EventTone,
 } from '@/utils/customer/events'
@@ -129,14 +126,15 @@ export async function setEventPublished(id: string, isPublished: boolean): Promi
   return { error: error?.message ?? null }
 }
 
-// ลบงาน = ลบยอดคนสนใจและรูปของผู้ใช้ในงานนั้นทั้งหมด (cascade) พร้อมไฟล์รูปใน bucket
+// ลบงาน = ลบยอดคนสนใจและโพสต์ของผู้ใช้ในงานนั้นทั้งหมด (cascade) พร้อมไฟล์รูปใน bucket
 export async function deleteEvent(id: string): Promise<{ error: string | null }> {
   const supabase = createClient()
   if (!supabase) return { error: 'Supabase ยังไม่ได้ถูกตั้งค่า' }
-  const { data: photos } = await supabase.from('event_photos').select('image_path').eq('event_id', id)
+  // รูปจาก event_photos เดิมถูกย้ายเป็นโพสต์ใน Step 35 (path เดียวกัน) จึงเก็บจาก event_posts อย่างเดียวพอ
+  const { data: posts } = await supabase.from('event_posts').select('image_paths').eq('event_id', id)
   const { error } = await supabase.from('events').delete().eq('id', id)
   if (error) return { error: error.message }
-  const paths = (photos ?? []).map((p: { image_path: string }) => p.image_path)
+  const paths = (posts ?? []).flatMap((p: { image_paths: string[] }) => p.image_paths ?? [])
   if (paths.length) await supabase.storage.from('event-images').remove(paths)
   return { error: null }
 }
@@ -155,24 +153,4 @@ export async function uploadEventCover(file: File): Promise<{ url: string } | { 
     .upload(path, blob, { cacheControl: '3600', upsert: false, contentType: blob.type || file.type })
   if (error) return { error: error.message }
   return { url: supabase.storage.from('event-images').getPublicUrl(path).data.publicUrl }
-}
-
-// ---------- รูปจากผู้ใช้ ----------
-
-export async function fetchEventPhotosForAdmin(eventId: string): Promise<EventPhoto[]> {
-  const supabase = createClient()
-  if (!supabase) return []
-  const { data } = await supabase
-    .from('event_photos')
-    .select(PHOTO_COLUMNS)
-    .eq('event_id', eventId)
-    .order('created_at', { ascending: false })
-  return ((data ?? []) as Parameters<typeof mapPhoto>[0][]).map(mapPhoto)
-}
-
-export async function setPhotoHidden(id: string, isHidden: boolean): Promise<{ error: string | null }> {
-  const supabase = createClient()
-  if (!supabase) return { error: 'Supabase ยังไม่ได้ถูกตั้งค่า' }
-  const { error } = await supabase.from('event_photos').update({ is_hidden: isHidden }).eq('id', id)
-  return { error: error?.message ?? null }
 }

@@ -19,6 +19,7 @@ import {
 } from '@phosphor-icons/react'
 import { createClient } from '@/utils/client'
 import CustomerLayout from '@/app/components/customer/CustomerLayout'
+import { useNameParts } from '@/utils/customer/useNameParts'
 import {
   AVATAR_MAX_SIZE,
   BANKS,
@@ -115,6 +116,7 @@ export default function AccountPage() {
   const firstNameInput = useRef<HTMLInputElement>(null)
   const [draftProfile, setDraftProfile] = useState(profileDraftOf(null))
   const [draftAddress, setDraftAddress] = useState<Address>(EMPTY_ADDRESS)
+  const recipient = useNameParts(draftAddress.name, (name) => setDraftAddress({ ...draftAddress, name }))
   const [draftBank, setDraftBank] = useState<BankAccount>(EMPTY_BANK)
   const [saving, setSaving] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -432,27 +434,29 @@ export default function AccountPage() {
                   <Row label="อีเมล">
                     <p className="text-base text-[#263544]">{profile?.email}</p>
                   </Row>
-                  <Row label="ชื่อ">
-                    <input
-                      ref={firstNameInput}
-                      value={draftProfile.firstName}
-                      onChange={(e) => setDraftProfile({ ...draftProfile, firstName: e.target.value })}
-                      disabled={!editingProfile}
-                      autoComplete="given-name"
-                      placeholder={editingProfile ? 'กรอกชื่อจริง' : 'ยังไม่ได้กรอก'}
-                      className={inputClass}
-                    />
-                  </Row>
-                  <Row label="นามสกุล">
-                    <input
-                      value={draftProfile.lastName}
-                      onChange={(e) => setDraftProfile({ ...draftProfile, lastName: e.target.value })}
-                      disabled={!editingProfile}
-                      autoComplete="family-name"
-                      placeholder={editingProfile ? 'กรอกนามสกุล' : 'ยังไม่ได้กรอก'}
-                      className={inputClass}
-                    />
-                  </Row>
+                  <div className="grid gap-5 sm:grid-cols-2">
+                    <Row label="ชื่อ">
+                      <input
+                        ref={firstNameInput}
+                        value={draftProfile.firstName}
+                        onChange={(e) => setDraftProfile({ ...draftProfile, firstName: e.target.value })}
+                        disabled={!editingProfile}
+                        autoComplete="given-name"
+                        placeholder={editingProfile ? 'กรอกชื่อจริง' : 'ยังไม่ได้กรอก'}
+                        className={inputClass}
+                      />
+                    </Row>
+                    <Row label="นามสกุล">
+                      <input
+                        value={draftProfile.lastName}
+                        onChange={(e) => setDraftProfile({ ...draftProfile, lastName: e.target.value })}
+                        disabled={!editingProfile}
+                        autoComplete="family-name"
+                        placeholder={editingProfile ? 'กรอกนามสกุล' : 'ยังไม่ได้กรอก'}
+                        className={inputClass}
+                      />
+                    </Row>
+                  </div>
                   <Row label="เบอร์โทรศัพท์">
                     <input
                       inputMode="numeric"
@@ -541,9 +545,24 @@ export default function AccountPage() {
             {section === 'address' &&
               (editing?.kind === 'address' ? (
                 <div className="space-y-5">
-                  <Row label="ชื่อผู้รับ">
-                    <input value={draftAddress.name} onChange={(e) => setDraftAddress({ ...draftAddress, name: e.target.value })} className={inputClass} />
-                  </Row>
+                  <div className="grid gap-5 sm:grid-cols-2">
+                    <Row label="ชื่อผู้รับ">
+                      <input
+                        value={recipient.first}
+                        onChange={(e) => recipient.setFirst(e.target.value)}
+                        autoComplete="given-name"
+                        className={inputClass}
+                      />
+                    </Row>
+                    <Row label="นามสกุลผู้รับ">
+                      <input
+                        value={recipient.last}
+                        onChange={(e) => recipient.setLast(e.target.value)}
+                        autoComplete="family-name"
+                        className={inputClass}
+                      />
+                    </Row>
+                  </div>
                   <Row label="เบอร์โทรผู้รับ">
                     <input
                       inputMode="numeric"

@@ -74,6 +74,18 @@ export const EMPTY_BANK: BankAccount = { accountName: '', bank: '', accountNumbe
 
 export const onlyDigits = (s: string) => s.replace(/[^0-9]/g, '')
 
+// ชื่อผู้รับเก็บเป็นช่องเดียว (recipient_name) แต่ฟอร์มแยกช่องชื่อ/นามสกุล แล้วต่อกลับด้วยช่องว่าง
+// ชื่อที่บันทึกไว้แยกตามช่องว่างแรก: คำแรก = ชื่อ ที่เหลือ = นามสกุล
+export const tidyName = (s: string) => s.trim().replace(/\s+/g, ' ')
+
+export function splitName(full: string) {
+  const s = tidyName(full)
+  const i = s.indexOf(' ')
+  return i < 0 ? { first: s, last: '' } : { first: s.slice(0, i), last: s.slice(i + 1) }
+}
+
+export const hasLastName = (full: string) => tidyName(full).includes(' ')
+
 // เบอร์มือถือ 10 หลัก → 081-234-5678 · เบอร์บ้าน 9 หลัก → 02-123-4567 · อื่น ๆ แสดงตามเดิม
 export function formatPhone(s: string) {
   const d = onlyDigits(s)
@@ -89,6 +101,7 @@ export function maskAccount(n: string) {
 
 export function addressProblem(a: Address): string | null {
   if (!a.name.trim() || !a.line.trim() || !a.province.trim()) return 'กรอกชื่อผู้รับ ที่อยู่ และจังหวัดให้ครบ'
+  if (!hasLastName(a.name)) return 'กรอกนามสกุลผู้รับ'
   if (!/^0\d{8,9}$/.test(a.phone)) return 'เบอร์โทรต้องเป็นตัวเลข 9–10 หลัก ขึ้นต้นด้วย 0'
   if (!/^\d{5}$/.test(a.postalCode)) return 'รหัสไปรษณีย์ต้องเป็นตัวเลข 5 หลัก'
   return null
@@ -97,6 +110,7 @@ export function addressProblem(a: Address): string | null {
 // รับเองที่ร้าน: ต้องการแค่ชื่อและเบอร์ผู้ติดต่อ
 export function contactProblem(a: Pick<Address, 'name' | 'phone'>): string | null {
   if (!a.name.trim()) return 'กรอกชื่อผู้ติดต่อ'
+  if (!hasLastName(a.name)) return 'กรอกนามสกุลผู้ติดต่อ'
   if (!/^0\d{8,9}$/.test(a.phone)) return 'เบอร์โทรต้องเป็นตัวเลข 9–10 หลัก ขึ้นต้นด้วย 0'
   return null
 }

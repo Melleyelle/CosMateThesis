@@ -15,7 +15,7 @@ import { DEFAULT_DEPOSIT_RETURN_HOURS } from '@/utils/customer/bookingSettings'
 import { pricingProblem, saveProductPricing, usePricingConfig, variantDepositOf } from '@/utils/rentalTiers'
 import { EMPTY_FORM_DATA, type CostumeFormData } from '@/app/components/admin/costume-form/types'
 import { findProductIdBySku, isPieceOpen, saveInclusionPrices, validateShoeInclusion } from '@/utils/saveInclusionPrices'
-import { validateSkuPrefix } from '@/utils/skuPrefix'
+import { retagItemCodes, validateSkuPrefix } from '@/utils/skuPrefix'
 import { saveSizeDetails, validateSizeRanges } from '@/utils/sizeDefaults'
 
 // หน้าเดียวจบ ไม่ใช้สเตปแล้ว — จัดเป็น 2 คอลัมน์แบบฟอร์มเพิ่มสินค้าทั่วไป:
@@ -26,7 +26,7 @@ function translateSaveError(message: string) {
   if (message.includes('NAME_REQUIRED')) return 'กรุณากรอกชื่อชุด'
   if (message.includes('SKU_PREFIX_REQUIRED')) return 'กรุณากรอกรหัสอ้างอิงชุด'
   if (message.includes('products_sku_prefix_format')) {
-    return 'รหัสอ้างอิงชุดต้องเป็นตัวอักษรอังกฤษ A–Z หรือตัวเลข 0–9 ยาว 2–12 ตัว'
+    return 'รหัสอ้างอิงชุดต้องเป็น ชื่อย่อ (A–Z, 0–9 ยาว 2–6 ตัว) ตามด้วยสี เช่น GANYU-BLUE'
   }
   if (message.includes('AT_LEAST_ONE_VARIANT')) return 'กรุณาเลือกอย่างน้อย 1 ไซส์'
   if (message.includes('duplicate key') && message.includes('item_code')) {
@@ -204,7 +204,14 @@ export default function NewCostumePage() {
           <div className="space-y-6 lg:col-span-2">
             <GeneralInfoCard
               value={formData.basicInfo}
-              onChange={(basicInfo) => setFormData((f) => ({ ...f, basicInfo }))}
+              // รหัสอ้างอิงเปลี่ยน (รวมตอนเติมอัตโนมัติ) → รหัสชุดจริงที่ตั้งไว้แล้วเปลี่ยนตาม
+              onChange={(basicInfo) =>
+                setFormData((f) => ({
+                  ...f,
+                  basicInfo,
+                  items: retagItemCodes(f.items, f.basicInfo.skuPrefix, basicInfo.skuPrefix),
+                }))
+              }
             />
             <PricingCard
               pricing={formData.pricing}

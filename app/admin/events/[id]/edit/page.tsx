@@ -6,7 +6,7 @@ import { useParams, useRouter } from 'next/navigation'
 import { ArrowLeftIcon, ArrowSquareOutIcon } from '@phosphor-icons/react'
 import AdminLayout from '@/app/components/admin/AdminLayout'
 import { PageHeader, secondaryButtonClass } from '@/app/components/admin/ui'
-import EventForm, { PhotoModeration } from '@/app/components/admin/events/EventForm'
+import EventForm, { PostModeration } from '@/app/components/admin/events/EventForm'
 import { fetchEventForAdmin } from '@/utils/admin/events'
 import { isEventPast, type CosEvent } from '@/utils/customer/events'
 import { todayISO } from '@/utils/dateUtils'
@@ -75,7 +75,7 @@ export default function EditEventPage() {
             />
             {isEventPast(event, todayISO()) && (
               <div className="mt-6 pb-10">
-                <PhotoModeration eventId={event.id} />
+                <PostModeration eventId={event.id} />
               </div>
             )}
           </>

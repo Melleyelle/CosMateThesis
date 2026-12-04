@@ -1,6 +1,5 @@
 import { createClient } from '@/utils/client'
 import { addDays, todayISO } from '@/utils/dateUtils'
-import { shrinkImage } from '@/utils/shrinkImage'
 
 // งานอีเวนต์คอสเพลย์ (ตาราง events · Step 19) — แอดมินเพิ่มเท่านั้น
 // ใช้ชุดเดียวกันทั้ง ปฏิทินจองชุด · section หน้าหลัก · หน้า /events
@@ -24,18 +23,6 @@ export type CosEvent = CalendarEvent & {
   officialUrl: string | null
   interestCount: number
   isPublished: boolean
-}
-
-export type EventPhoto = {
-  id: string
-  eventId: string
-  userId: string
-  url: string
-  path: string
-  caption: string | null
-  uploaderName: string
-  isHidden: boolean
-  createdAt: string
 }
 
 export const EVENT_TONE: Record<EventTone, { dot: string; chip: string; bg: string; label: string }> = {
@@ -135,102 +122,10 @@ export async function toggleEventInterest(
 // ---------- รูปงานที่ผ่านมา ----------
 
 const BUCKET = 'event-images'
-const MAX_FILE_SIZE = 5 * 1024 * 1024 // ตรงกับ file_size_limit ของ bucket event-images
-const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp']
-export const MAX_PHOTOS_PER_USER = 6 // ตรงกับ submit_event_photo()
 
 export function eventImageUrl(path: string): string {
   const supabase = createClient()
   return supabase ? supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl : ''
-}
-
-type PhotoRow = {
-  id: string
-  event_id: string
-  user_id: string
-  image_path: string
-  caption: string | null
-  uploader_name: string
-  is_hidden: boolean
-  created_at: string
-}
-
-export const PHOTO_COLUMNS = 'id, event_id, user_id, image_path, caption, uploader_name, is_hidden, created_at'
-
-export function mapPhoto(r: PhotoRow): EventPhoto {
-  return {
-    id: r.id,
-    eventId: r.event_id,
-    userId: r.user_id,
-    path: r.image_path,
-    url: eventImageUrl(r.image_path),
-    caption: r.caption,
-    uploaderName: r.uploader_name,
-    isHidden: r.is_hidden,
-    createdAt: r.created_at,
-  }
-}
-
-// RLS: คนทั่วไปเห็นรูปที่ไม่ถูกซ่อน · เจ้าของเห็นของตัวเองเสมอ (แม้ถูกซ่อน)
-export async function fetchEventPhotos(eventId: string): Promise<EventPhoto[]> {
-  const supabase = createClient()
-  if (!supabase) return []
-  const { data } = await supabase
-    .from('event_photos')
-    .select(PHOTO_COLUMNS)
-    .eq('event_id', eventId)
-    .order('created_at', { ascending: false })
-  return ((data ?? []) as PhotoRow[]).map(mapPhoto)
-}
-
-// อัปโหลดไฟล์ไป event-images/photos/<user id>/... แล้วบันทึกลงงานผ่าน submit_event_photo()
-export async function uploadEventPhoto(args: {
-  eventId: string
-  file: File
-  caption: string
-  anonymous: boolean
-}): Promise<{ error: string | null }> {
-  const { eventId, file, caption, anonymous } = args
-  if (!ALLOWED_TYPES.includes(file.type)) return { error: 'รองรับเฉพาะไฟล์ JPG, PNG หรือ WEBP' }
-
-  const supabase = createClient()
-  if (!supabase) return { error: 'Supabase ยังไม่ได้ถูกตั้งค่า' }
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  if (!user) return { error: 'กรุณาเข้าสู่ระบบ' }
-
-  const blob = await shrinkImage(file)
-  if (blob.size > MAX_FILE_SIZE) return { error: 'ไฟล์ต้องมีขนาดไม่เกิน 5 MB' }
-  const ext = blob.type === 'image/jpeg' ? 'jpg' : (file.name.split('.').pop() || 'jpg').toLowerCase()
-  const path = `photos/${user.id}/${crypto.randomUUID()}.${ext}`
-
-  const up = await supabase.storage
-    .from(BUCKET)
-    .upload(path, blob, { cacheControl: '3600', upsert: false, contentType: blob.type || file.type })
-  if (up.error) return { error: up.error.message }
-
-  const { error } = await supabase.rpc('submit_event_photo', {
-    p_event_id: eventId,
-    p_image_path: path,
-    p_caption: caption.trim() || null,
-    p_anonymous: anonymous,
-  })
-  if (error) {
-    // บันทึกไม่ผ่าน → ลบไฟล์ที่เพิ่งอัปโหลดทิ้ง ไม่ให้ค้างใน bucket
-    await supabase.storage.from(BUCKET).remove([path])
-    return { error: eventErrorMessage(error.message) }
-  }
-  return { error: null }
-}
-
-export async function deleteMyEventPhoto(photo: EventPhoto): Promise<{ error: string | null }> {
-  const supabase = createClient()
-  if (!supabase) return { error: 'Supabase ยังไม่ได้ถูกตั้งค่า' }
-  const { error } = await supabase.from('event_photos').delete().eq('id', photo.id)
-  if (error) return { error: error.message }
-  await supabase.storage.from(BUCKET).remove([photo.path])
-  return { error: null }
 }
 
 // ---------- ข้อความ error ----------
@@ -239,9 +134,7 @@ const ERROR_TEXT: Record<string, string> = {
   NOT_AUTHENTICATED: 'กรุณาเข้าสู่ระบบก่อน',
   EVENT_NOT_FOUND: 'ไม่พบงานนี้ หรืองานถูกซ่อนแล้ว',
   EVENT_ENDED: 'งานนี้จบไปแล้ว กดสนใจไม่ได้',
-  EVENT_NOT_ENDED: 'อัปโหลดรูปได้หลังงานจบแล้ว',
-  INVALID_PHOTO: 'รูปหรือคำบรรยายไม่ถูกต้อง ลองอัปโหลดใหม่อีกครั้ง',
-  PHOTO_LIMIT: `อัปโหลดได้สูงสุด ${MAX_PHOTOS_PER_USER} รูปต่องาน`,
+  EVENT_NOT_ENDED: 'โพสต์ได้หลังงานจบแล้ว',
 }
 
 export function eventErrorMessage(raw: string): string {

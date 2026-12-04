@@ -14,7 +14,7 @@ import {
 } from '@phosphor-icons/react'
 import CustomerLayout from '@/app/components/customer/CustomerLayout'
 import EmptyState from '@/app/components/EmptyState'
-import EventPhotos from '@/app/components/customer/events/EventPhotos'
+import EventPosts from '@/app/components/customer/events/EventPosts'
 import InterestButton, { InterestCount } from '@/app/components/customer/events/InterestButton'
 import { DateBadge, formatEventRange } from '@/app/components/customer/events/EventTile'
 import { useAuthUser } from '@/utils/customer/authUser'
@@ -103,37 +103,22 @@ export default function EventDetailPage() {
           {past ? 'งานที่ผ่านมา' : 'อีเวนต์ทั้งหมด'}
         </Link>
 
+        {/* จอเล็กเรียง: รูปปก → กล่องข้อมูลหลัก → รายละเอียด → โพสต์ (เห็นวันที่/สถานที่/ปุ่มก่อนเลื่อนยาว)
+            จอใหญ่: รูปปกกับรายละเอียดอยู่ซ้าย · กล่องข้อมูลอยู่ขวาคร่อม 2 แถวและติดตามตอนเลื่อน */}
         <div className="mt-4 grid items-start gap-8 lg:grid-cols-[1fr_380px]">
-          {/* ---------- ซ้าย: รูปปก + รายละเอียด ---------- */}
-          <div className="min-w-0">
-            <div className="relative aspect-[16/9] overflow-hidden rounded-card border border-line bg-sunken">
-              {event.coverImageUrl ? (
-                <img src={event.coverImageUrl} alt={`ภาพประกอบงาน ${event.name}`} className="h-full w-full object-cover" />
-              ) : (
-                <div className="flex h-full items-center justify-center">
-                  <DateBadge event={event} size="lg" />
-                </div>
-              )}
-            </div>
-
-            <section className="mt-8">
-              <h2 className="text-h2 font-bold text-ink">รายละเอียดงาน</h2>
-              {event.description ? (
-                <p className="mt-3 whitespace-pre-line text-body text-ink">{event.description}</p>
-              ) : (
-                <p className="mt-3 text-body text-secondary">ร้านยังไม่ได้เพิ่มรายละเอียดของงานนี้</p>
-              )}
-            </section>
-
-            {past && (
-              <div className="mt-10 border-t border-line-subtle pt-8">
-                <EventPhotos eventId={event.id} canUpload />
+          {/* ---------- รูปปก ---------- */}
+          <div className="relative aspect-[16/9] min-w-0 overflow-hidden rounded-card border border-line bg-sunken lg:col-start-1 lg:row-start-1">
+            {event.coverImageUrl ? (
+              <img src={event.coverImageUrl} alt={`ภาพประกอบงาน ${event.name}`} className="h-full w-full object-cover" />
+            ) : (
+              <div className="flex h-full items-center justify-center">
+                <DateBadge event={event} size="lg" />
               </div>
             )}
           </div>
 
-          {/* ---------- ขวา: ข้อมูลหลัก + ปุ่มสนใจ ---------- */}
-          <aside className="rounded-card border border-line bg-surface p-5 lg:sticky lg:top-24">
+          {/* ---------- ข้อมูลหลัก + ปุ่มสนใจ ---------- */}
+          <aside className="rounded-card border border-line bg-surface p-5 lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1">
             <div className="flex flex-wrap gap-2">
               {!event.isPublished && (
                 <span className="rounded-full bg-warning-subtle px-2.5 py-0.5 text-caption font-semibold text-warning">
@@ -189,8 +174,8 @@ export default function EventDetailPage() {
               )}
             </div>
             {past && (
-              <a href="#photos" className="mt-3 block text-body-sm font-semibold text-brand-strong hover:underline">
-                ไปงานนี้มา? อัปโหลดรูปอวดลุคของคุณ ↓
+              <a href="#posts" className="mt-3 block text-body-sm font-semibold text-brand-strong hover:underline">
+                ไปงานนี้มา? แชร์รูปและความประทับใจของคุณ ↓
               </a>
             )}
 
@@ -214,6 +199,24 @@ export default function EventDetailPage() {
               </div>
             </div>
           </aside>
+
+          {/* ---------- รายละเอียด + โพสต์จากผู้เข้าร่วม ---------- */}
+          <div className="min-w-0 lg:col-start-1 lg:row-start-2">
+            <section>
+              <h2 className="text-h2 font-bold text-ink">รายละเอียดงาน</h2>
+              {event.description ? (
+                <p className="mt-3 whitespace-pre-line text-body text-ink">{event.description}</p>
+              ) : (
+                <p className="mt-3 text-body text-secondary">ร้านยังไม่ได้เพิ่มรายละเอียดของงานนี้</p>
+              )}
+            </section>
+
+            {past && (
+              <div className="mt-10 border-t border-line-subtle pt-8">
+                <EventPosts eventId={event.id} canPost />
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </CustomerLayout>

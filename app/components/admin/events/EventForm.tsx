@@ -10,15 +10,14 @@ import { FormDateField, FormField, FormTextArea } from '@/app/components/admin/c
 import {
   deleteEvent,
   EMPTY_EVENT_INPUT,
-  fetchEventPhotosForAdmin,
   saveEvent,
-  setPhotoHidden,
   toInput,
   uploadEventCover,
   validateEvent,
   type EventInput,
 } from '@/utils/admin/events'
-import { EVENT_TONE, type CosEvent, type EventPhoto, type EventTone } from '@/utils/customer/events'
+import { EVENT_TONE, type CosEvent, type EventTone } from '@/utils/customer/events'
+import { fetchEventPosts, setPostHidden, type EventPost } from '@/utils/customer/eventPosts'
 import { formatDateTime } from '@/utils/dateUtils'
 
 export default function EventForm({
@@ -342,53 +341,96 @@ export default function EventForm({
   )
 }
 
-// รูปจากลูกค้าในงานที่จบแล้ว — ซ่อนรูปที่ไม่เหมาะสมได้ (ไม่ลบ ย้อนกลับได้)
-export function PhotoModeration({ eventId }: { eventId: string }) {
-  const [photos, setPhotos] = useState<EventPhoto[] | null>(null)
+// โพสต์และข้อความตอบกลับจากลูกค้าในงานที่จบแล้ว — ซ่อนที่ไม่เหมาะสมได้ (ไม่ลบ ย้อนกลับได้)
+export function PostModeration({ eventId }: { eventId: string }) {
+  const [posts, setPosts] = useState<EventPost[] | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
 
   useEffect(() => {
-    fetchEventPhotosForAdmin(eventId).then(setPhotos)
+    fetchEventPosts(eventId).then(({ posts }) => setPosts(posts))
   }, [eventId])
 
-  async function toggle(p: EventPhoto) {
-    setBusy(p.id)
-    const { error } = await setPhotoHidden(p.id, !p.isHidden)
+  async function toggle(kind: 'post' | 'reply', id: string, isHidden: boolean) {
+    setBusy(id)
+    const { error } = await setPostHidden(kind, id, !isHidden)
     setBusy(null)
     if (error) return alert(`บันทึกไม่สำเร็จ: ${error}`)
-    setPhotos((prev) => prev?.map((x) => (x.id === p.id ? { ...x, isHidden: !p.isHidden } : x)) ?? null)
+    setPosts(
+      (prev) =>
+        prev?.map((p) =>
+          kind === 'post'
+            ? p.id === id
+              ? { ...p, isHidden: !isHidden }
+              : p
+            : { ...p, replies: p.replies.map((r) => (r.id === id ? { ...r, isHidden: !isHidden } : r)) },
+        ) ?? null,
+    )
   }
 
-  const hidden = photos?.filter((p) => p.isHidden).length ?? 0
+  const replyCount = posts?.reduce((n, p) => n + p.replies.length, 0) ?? 0
+  const hidden = posts?.reduce((n, p) => n + (p.isHidden ? 1 : 0) + p.replies.filter((r) => r.isHidden).length, 0) ?? 0
+
+  const hideButton = (kind: 'post' | 'reply', id: string, isHidden: boolean) => (
+    <button
+      type="button"
+      disabled={busy === id}
+      onClick={() => toggle(kind, id, isHidden)}
+      className={`flex-shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${
+        isHidden ? 'lift focus-ring border border-ink bg-brand text-white active:bg-brand-strong' : 'border border-[#D5D9E0] text-[#B42318]'
+      }`}
+    >
+      {isHidden ? 'แสดงอีกครั้ง' : 'ซ่อน'}
+    </button>
+  )
 
   return (
     <Panel
-      title="รูปจากลูกค้า"
-      description={photos ? `${photos.length} รูป${hidden ? ` · ซ่อนอยู่ ${hidden}` : ''}` : 'กำลังโหลด…'}
+      title="โพสต์จากลูกค้า"
+      description={
+        posts ? `${posts.length} โพสต์ · ${replyCount} ข้อความตอบกลับ${hidden ? ` · ซ่อนอยู่ ${hidden}` : ''}` : 'กำลังโหลด…'
+      }
     >
-      {photos && photos.length === 0 ? (
-        <EmptyState>ยังไม่มีลูกค้าอัปโหลดรูปในงานนี้</EmptyState>
+      {posts && posts.length === 0 ? (
+        <EmptyState>ยังไม่มีลูกค้าโพสต์ในงานนี้</EmptyState>
       ) : (
-        <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
-          {(photos ?? []).map((p) => (
-            <li key={p.id} className="overflow-hidden rounded-lg border border-[#E4E3EA]">
-              <a href={p.url} target="_blank" rel="noopener noreferrer" className="block aspect-square bg-[#F4F4F6]">
-                <img src={p.url} alt="" className={`h-full w-full object-cover ${p.isHidden ? 'opacity-30' : ''}`} />
-              </a>
-              <div className="p-1.5">
-                <p className="truncate text-xs font-medium text-[#263544]">{p.uploaderName}</p>
-                <p className="truncate text-xs text-[#6B7280]">{formatDateTime(p.createdAt)}</p>
-                <button
-                  type="button"
-                  disabled={busy === p.id}
-                  onClick={() => toggle(p)}
-                  className={`mt-1 w-full rounded-full px-2 py-1 text-xs font-semibold ${
-                    p.isHidden ? 'lift focus-ring border border-ink bg-brand text-white active:bg-brand-strong' : 'border border-[#D5D9E0] text-[#B42318]'
-                  }`}
-                >
-                  {p.isHidden ? 'แสดงอีกครั้ง' : 'ซ่อนรูป'}
-                </button>
+        <ul className="space-y-3">
+          {(posts ?? []).map((p) => (
+            <li key={p.id} className="rounded-lg border border-[#E4E3EA] p-3">
+              <div className={`flex items-start gap-3 ${p.isHidden ? 'opacity-50' : ''}`}>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs text-[#6B7280]">
+                    <span className="font-medium text-[#263544]">{p.authorName}</span> · {formatDateTime(p.createdAt)} ·{' '}
+                    ♥ {p.likeCount}
+                  </p>
+                  {p.body && <p className="mt-1 whitespace-pre-line break-words text-sm text-[#263544]">{p.body}</p>}
+                  {p.images.length > 0 && (
+                    <div className="mt-2 flex gap-2">
+                      {p.images.map((img) => (
+                        <a key={img.path} href={img.url} target="_blank" rel="noopener noreferrer" className="block h-16 w-16 overflow-hidden rounded-md bg-[#F4F4F6]">
+                          <img src={img.url} alt="" className="h-full w-full object-cover" />
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                {hideButton('post', p.id, p.isHidden)}
               </div>
+              {p.replies.length > 0 && (
+                <ul className="mt-3 space-y-2 border-l-2 border-[#E4E3EA] pl-3">
+                  {p.replies.map((r) => (
+                    <li key={r.id} className={`flex items-start gap-3 ${r.isHidden ? 'opacity-50' : ''}`}>
+                      <p className="min-w-0 flex-1 break-words text-sm text-[#263544]">
+                        <span className="font-medium">{r.authorName}</span>
+                        <span className="text-xs text-[#6B7280]"> · {formatDateTime(r.createdAt)}</span>
+                        <br />
+                        {r.replyToName && <span className="font-medium">@{r.replyToName} </span>}
+                        {r.body}
+                      </p>
+                      {hideButton('reply', r.id, r.isHidden)}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </li>
           ))}
         </ul>

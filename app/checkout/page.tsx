@@ -46,6 +46,7 @@ import {
   type Address,
   type BankAccount,
 } from '@/utils/customer/account'
+import { useNameParts } from '@/utils/customer/useNameParts'
 
 // ---------------------------------------------------------------------------
 // ข้อมูลฟอร์ม (ชนิดข้อมูล/การตรวจ ใช้ร่วมกับหน้า "บัญชีของฉัน")
@@ -89,6 +90,7 @@ function CheckoutInner() {
   const [loadError, setLoadError] = useState<string | null>(null)
 
   const [address, setAddress] = useState<Address>(EMPTY_ADDRESS)
+  const recipient = useNameParts(address.name, (name) => setAddress({ ...address, name }))
   const [editingAddress, setEditingAddress] = useState(true)
   const [saveAsDefault, setSaveAsDefault] = useState(true)
   const [hadDefaultAddress, setHadDefaultAddress] = useState(false)
@@ -434,9 +436,17 @@ function CheckoutInner() {
                   <div className="mt-3 grid gap-3 sm:grid-cols-2">
                     <Field label="ชื่อผู้ติดต่อ">
                       <input
-                        value={address.name}
-                        onChange={(e) => setAddress({ ...address, name: e.target.value })}
-                        autoComplete="name"
+                        value={recipient.first}
+                        onChange={(e) => recipient.setFirst(e.target.value)}
+                        autoComplete="given-name"
+                        className={inputClass}
+                      />
+                    </Field>
+                    <Field label="นามสกุลผู้ติดต่อ">
+                      <input
+                        value={recipient.last}
+                        onChange={(e) => recipient.setLast(e.target.value)}
+                        autoComplete="family-name"
                         className={inputClass}
                       />
                     </Field>
@@ -475,9 +485,17 @@ function CheckoutInner() {
                   <div className="mt-3 grid gap-3 sm:grid-cols-2">
                     <Field label="ชื่อผู้รับ">
                       <input
-                        value={address.name}
-                        onChange={(e) => setAddress({ ...address, name: e.target.value })}
-                        autoComplete="name"
+                        value={recipient.first}
+                        onChange={(e) => recipient.setFirst(e.target.value)}
+                        autoComplete="given-name"
+                        className={inputClass}
+                      />
+                    </Field>
+                    <Field label="นามสกุลผู้รับ">
+                      <input
+                        value={recipient.last}
+                        onChange={(e) => recipient.setLast(e.target.value)}
+                        autoComplete="family-name"
                         className={inputClass}
                       />
                     </Field>
