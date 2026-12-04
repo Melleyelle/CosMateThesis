@@ -2,10 +2,14 @@ import { createClient } from '@/utils/client'
 import { shrinkImage } from '@/utils/shrinkImage'
 import {
   EVENT_COLUMNS,
+  EVENT_TYPE_COLUMNS,
   mapEvent,
+  mapEventType,
   type CosEvent,
+  type EventColor,
   type EventRow,
-  type EventTone,
+  type EventType,
+  type EventTypeRow,
 } from '@/utils/customer/events'
 
 // งานอีเวนต์ฝั่งแอดมิน — เขียนตรงลงตาราง events ผ่าน RLS policy events_admin (is_admin())
@@ -19,7 +23,7 @@ export type EventInput = {
   coverImageUrl: string | null
   mapUrl: string
   officialUrl: string
-  tone: EventTone
+  eventTypeId: string | null // null = ไม่ระบุประเภท
   isPublished: boolean
 }
 
@@ -32,7 +36,7 @@ export const EMPTY_EVENT_INPUT: EventInput = {
   coverImageUrl: null,
   mapUrl: '',
   officialUrl: '',
-  tone: 'pink',
+  eventTypeId: null,
   isPublished: true,
 }
 
@@ -46,7 +50,7 @@ export function toInput(ev: CosEvent): EventInput {
     coverImageUrl: ev.coverImageUrl,
     mapUrl: ev.mapUrl ?? '',
     officialUrl: ev.officialUrl ?? '',
-    tone: ev.tone,
+    eventTypeId: ev.type?.id ?? null,
     isPublished: ev.isPublished,
   }
 }
@@ -85,7 +89,7 @@ function toRow(v: EventInput) {
     cover_image_url: v.coverImageUrl,
     map_url: v.mapUrl.trim() || null,
     official_url: v.officialUrl.trim() || null,
-    tone: v.tone,
+    event_type_id: v.eventTypeId,
     is_published: v.isPublished,
   }
 }
@@ -153,4 +157,75 @@ export async function uploadEventCover(file: File): Promise<{ url: string } | { 
     .upload(path, blob, { cacheControl: '3600', upsert: false, contentType: blob.type || file.type })
   if (error) return { error: error.message }
   return { url: supabase.storage.from('event-images').getPublicUrl(path).data.publicUrl }
+}
+
+// ---------- ประเภทงาน (Step 38) — แอดมินกำหนดชื่อ ความหมาย และสี ----------
+
+export type EventTypeWithCount = EventType & { sortOrder: number; eventCount: number }
+
+export async function fetchEventTypesForAdmin(): Promise<{ data: EventTypeWithCount[]; error: string | null }> {
+  const supabase = createClient()
+  if (!supabase) return { data: [], error: 'Supabase ยังไม่ได้ถูกตั้งค่า' }
+  const [types, events] = await Promise.all([
+    supabase.from('event_types').select(`${EVENT_TYPE_COLUMNS}, sort_order`).order('sort_order').order('created_at'),
+    supabase.from('events').select('event_type_id').not('event_type_id', 'is', null),
+  ])
+  if (types.error) return { data: [], error: types.error.message }
+  const counts = new Map<string, number>()
+  for (const e of (events.data ?? []) as { event_type_id: string }[]) {
+    counts.set(e.event_type_id, (counts.get(e.event_type_id) ?? 0) + 1)
+  }
+  return {
+    data: (types.data as (EventTypeRow & { sort_order: number })[]).map((r) => ({
+      ...mapEventType(r),
+      sortOrder: r.sort_order,
+      eventCount: counts.get(r.id) ?? 0,
+    })),
+    error: null,
+  }
+}
+
+export type EventTypeInput = { name: string; description: string; color: EventColor }
+
+export function validateEventType(v: EventTypeInput, others: EventType[]): string | null {
+  const name = v.name.trim()
+  if (!name) return 'กรอกชื่อประเภทงาน'
+  if (name.length > 40) return 'ชื่อประเภทยาวได้ไม่เกิน 40 ตัวอักษร'
+  if (v.description.length > 200) return 'คำอธิบายยาวได้ไม่เกิน 200 ตัวอักษร'
+  if (others.some((t) => t.name.trim().toLowerCase() === name.toLowerCase())) return 'มีประเภทงานชื่อนี้แล้ว'
+  return null
+}
+
+// id = null → เพิ่มใหม่ (ต่อท้ายรายการ)
+export async function saveEventType(
+  id: string | null,
+  v: EventTypeInput,
+  sortOrder: number,
+): Promise<{ error: string | null }> {
+  const supabase = createClient()
+  if (!supabase) return { error: 'Supabase ยังไม่ได้ถูกตั้งค่า' }
+  const row = { name: v.name.trim(), description: v.description.trim() || null, color: v.color }
+  const { error } = id
+    ? await supabase.from('event_types').update(row).eq('id', id)
+    : await supabase.from('event_types').insert({ ...row, sort_order: sortOrder })
+  if (error?.message.includes('event_types_name_key')) return { error: 'มีประเภทงานชื่อนี้แล้ว' }
+  return { error: error?.message ?? null }
+}
+
+// ลบประเภท → งานที่ใช้อยู่กลายเป็น "ไม่ระบุประเภท" (on delete set null) ไม่ลบงาน
+export async function deleteEventType(id: string): Promise<{ error: string | null }> {
+  const supabase = createClient()
+  if (!supabase) return { error: 'Supabase ยังไม่ได้ถูกตั้งค่า' }
+  const { error } = await supabase.from('event_types').delete().eq('id', id)
+  return { error: error?.message ?? null }
+}
+
+// บันทึกลำดับใหม่ทั้งรายการ (ลำดับนี้ใช้ทั้งตอนเลือกประเภทในฟอร์มงานและคำอธิบายสีบนปฏิทิน)
+export async function reorderEventTypes(ids: string[]): Promise<{ error: string | null }> {
+  const supabase = createClient()
+  if (!supabase) return { error: 'Supabase ยังไม่ได้ถูกตั้งค่า' }
+  const results = await Promise.all(
+    ids.map((id, i) => supabase.from('event_types').update({ sort_order: i }).eq('id', id)),
+  )
+  return { error: results.find((r) => r.error)?.error?.message ?? null }
 }

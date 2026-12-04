@@ -12,7 +12,7 @@ export default function ColorPicker({ selected, onChange }: { selected: string[]
   return (
     <div>
       <p className="mb-1.5 text-sm font-medium text-gray-700">
-        แท็กสี <span className="font-normal text-gray-400">(กดเลือกได้หลายสี)</span>
+        สีของตัวชุด <span className="font-normal text-gray-400">(สีจริงของชุด ใช้ให้ลูกค้ากรองตามสี · เลือกได้หลายสี)</span>
       </p>
       <div className="flex flex-wrap gap-2">
         {COLOR_OPTIONS.map((c) => {

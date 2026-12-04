@@ -15,6 +15,7 @@ import {
 import CustomerLayout from '@/app/components/customer/CustomerLayout'
 import EmptyState from '@/app/components/EmptyState'
 import EventPosts from '@/app/components/customer/events/EventPosts'
+import EventTypeTag from '@/app/components/customer/events/EventTypeTag'
 import InterestButton, { InterestCount } from '@/app/components/customer/events/InterestButton'
 import { DateBadge, formatEventRange } from '@/app/components/customer/events/EventTile'
 import { useAuthUser } from '@/utils/customer/authUser'
@@ -120,6 +121,7 @@ export default function EventDetailPage() {
           {/* ---------- ข้อมูลหลัก + ปุ่มสนใจ ---------- */}
           <aside className="rounded-card border border-line bg-surface p-5 lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1">
             <div className="flex flex-wrap gap-2">
+              {event.type && <EventTypeTag type={event.type} size="sm" />}
               {!event.isPublished && (
                 <span className="rounded-full bg-warning-subtle px-2.5 py-0.5 text-caption font-semibold text-warning">
                   ฉบับร่าง · ลูกค้ายังมองไม่เห็น

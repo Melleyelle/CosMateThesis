@@ -3,7 +3,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { CalendarBlankIcon, EyeIcon, EyeSlashIcon, MagnifyingGlassIcon, PlusIcon, StarIcon } from '@phosphor-icons/react'
+import { CalendarBlankIcon, EyeIcon, EyeSlashIcon, MagnifyingGlassIcon, PlusIcon, StarIcon, TagIcon } from '@phosphor-icons/react'
 import AdminLayout from '@/app/components/admin/AdminLayout'
 import {
   EmptyState,
@@ -13,12 +13,14 @@ import {
   PageHeader,
   Panel,
   primaryButtonClass,
+  secondaryButtonClass,
   StatusBadge,
 } from '@/app/components/admin/ui'
 import DateRangeFilter, { type DatePreset, type DateRange } from '@/app/components/admin/inventory/DateRangeFilter'
 import { formatEventRange } from '@/app/components/customer/events/EventTile'
 import { fetchAllEventsForAdmin, setEventPublished } from '@/utils/admin/events'
-import { EVENT_TONE, isEventPast, type CosEvent } from '@/utils/customer/events'
+import { isEventPast, type CosEvent } from '@/utils/customer/events'
+import EventTypeTag from '@/app/components/customer/events/EventTypeTag'
 import { addDays, todayISO, toISODate } from '@/utils/dateUtils'
 
 const TABS = [
@@ -119,10 +121,17 @@ export default function AdminEventsPage() {
           title="อีเวนต์"
           description="งานคอสเพลย์ที่แสดงในหน้าอีเวนต์ ปฏิทินจองชุด และหน้าหลัก"
           actions={
-            <Link href="/admin/events/new" className={primaryButtonClass}>
-              <PlusIcon size={18} weight="bold" />
-              เพิ่มงานใหม่
-            </Link>
+            <>
+              {/* ตั้งชื่อ/ความหมายของสีอีเวนต์ (เช่น สีฟ้า = งานในห้าง) */}
+              <Link href="/admin/events/types" className={secondaryButtonClass}>
+                <TagIcon size={18} />
+                ประเภทงาน
+              </Link>
+              <Link href="/admin/events/new" className={primaryButtonClass}>
+                <PlusIcon size={18} weight="bold" />
+                เพิ่มงานใหม่
+              </Link>
+            </>
           }
         />
 
@@ -188,10 +197,12 @@ export default function AdminEventsPage() {
                         ) : (
                           <CalendarBlankIcon size={20} className="absolute inset-0 m-auto text-[#9AA3AF]" />
                         )}
-                        <span className={`absolute bottom-1 left-1 h-2 w-2 rounded-full ring-1 ring-white ${EVENT_TONE[ev.tone].dot}`} />
                       </span>
                       <span className="min-w-0">
-                        <span className="block truncate text-sm font-semibold text-[#263544]">{ev.name}</span>
+                        <span className="flex min-w-0 items-center gap-2">
+                          <span className="truncate text-sm font-semibold text-[#263544]">{ev.name}</span>
+                          {ev.type && <EventTypeTag type={ev.type} size="sm" className="flex-shrink-0" />}
+                        </span>
                         <span className="block truncate text-xs text-[#6B7280]">
                           {formatEventRange(ev.startDate, ev.endDate)} · {ev.location}
                         </span>

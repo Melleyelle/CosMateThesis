@@ -361,7 +361,7 @@ CosMate มีผู้ใช้ 2 กลุ่ม ซึ่งใช้งา�
 | | `user_addresses`, `user_bank_accounts` | ที่อยู่และบัญชีรับเงินคืนที่บันทึกไว้ |
 | | `member_notes`, `member_access_log` | โน้ตภายในร้าน และประวัติการระงับ/แบน (เฉพาะแอดมินอ่านได้) |
 | **ชุมชน** | `product_reviews`, `product_rating_summary` | รีวิวและคะแนนเฉลี่ย |
-| | `events`, `event_interests`, `event_posts`, `event_post_replies`, `event_post_likes`, `event_reply_likes` | อีเวนต์คอสเพลย์ คนที่สนใจ โพสต์ความประทับใจ (ข้อความ + รูป) ตอบกลับ ไลก์ (Step 35 · `event_photos` เดิมเลิกใช้) |
+| | `events`, `event_types` (ประเภทงาน: ชื่อ ความหมาย สี · Step 38), `event_interests`, `event_posts`, `event_post_replies`, `event_post_likes`, `event_reply_likes` | อีเวนต์คอสเพลย์ คนที่สนใจ โพสต์ความประทับใจ (ข้อความ + รูป) ตอบกลับ ไลก์ (Step 35 · `event_photos` เดิมเลิกใช้) |
 | **ค่าตั้ง** | `booking_settings`, `app_settings`, `deposit_tiers` | นโยบายที่ปรับได้ (ดูข้อ 2.5) |
 
 ### 2.4.2 ที่เก็บไฟล์ (Supabase Storage)

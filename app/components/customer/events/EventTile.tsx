@@ -2,7 +2,8 @@
 import Link from 'next/link'
 import { CalendarBlankIcon, CameraIcon, MapPinIcon } from '@phosphor-icons/react'
 import { parseISODate } from '@/utils/dateUtils'
-import { EVENT_TONE, isEventOngoing, type CalendarEvent, type CosEvent } from '@/utils/customer/events'
+import { eventColorOf, isEventOngoing, type CalendarEvent, type CosEvent } from '@/utils/customer/events'
+import EventTypeTag from './EventTypeTag'
 import InterestButton, { InterestCount } from './InterestButton'
 
 // ช่วงวันที่แบบอ่านง่าย: "ส. 8 พ.ย. 2569" / "ส. 8 – อา. 9 พ.ย. 2569" / "ศ. 31 ต.ค. – อา. 2 พ.ย. 2569"
@@ -24,7 +25,7 @@ export function DateBadge({
   event,
   size = 'md',
 }: {
-  event: Pick<CalendarEvent, 'startDate' | 'endDate' | 'tone'>
+  event: Pick<CalendarEvent, 'startDate' | 'endDate' | 'type'>
   size?: 'md' | 'list' | 'lg'
 }) {
   const s = parseISODate(event.startDate)
@@ -39,7 +40,7 @@ export function DateBadge({
   }[size]
   return (
     <span
-      className={`flex flex-shrink-0 flex-col items-center justify-center rounded-control border border-line ${EVENT_TONE[event.tone].bg} ${box}`}
+      className={`flex flex-shrink-0 flex-col items-center justify-center rounded-control border border-line ${eventColorOf(event.type).bg} ${box}`}
     >
       <span className={`font-extrabold leading-none text-ink ${day}`}>
         {s.getDate()}
@@ -90,6 +91,7 @@ export default function EventTile({ event, past, interested, onInterestChange }:
           )}
         </div>
         <div className="flex flex-1 flex-col gap-1 p-4">
+          {event.type && <EventTypeTag type={event.type} size="sm" className="mb-1 self-start" />}
           <h3 className="line-clamp-2 text-h3 font-bold text-ink group-hover:underline">{event.name}</h3>
           <p className="text-body-sm text-secondary">{formatEventRange(event.startDate, event.endDate)}</p>
           <p className="flex items-center gap-1 text-body-sm text-secondary">
@@ -102,11 +104,11 @@ export default function EventTile({ event, past, interested, onInterestChange }:
         <InterestCount count={event.interestCount} />
         {past ? (
           <Link
-            href={`${href}#photos`}
+            href={`${href}#posts`}
             className="lift focus-ring inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 text-body-sm font-semibold text-ink"
           >
             <CameraIcon size={16} aria-hidden />
-            ดูรูปจากงาน
+            ดูโพสต์จากงาน
           </Link>
         ) : (
           <InterestButton

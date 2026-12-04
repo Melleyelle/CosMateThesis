@@ -4,6 +4,7 @@
 // ฟอร์มเพิ่ม/แก้ไขงานอีเวนต์ — ใช้ใน /admin/events/new และ /admin/events/[id]/edit
 // จัด 2 คอลัมน์แบบหน้าเพิ่มชุด: ซ้าย = ข้อมูลงาน + ลิงก์ · ขวา = รูปปก + การแสดงผล
 import { useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
 import { CheckCircleIcon, EyeIcon, EyeSlashIcon, ImageIcon, TrashIcon } from '@phosphor-icons/react'
 import { EmptyState, Panel, primaryButtonClass } from '@/app/components/admin/ui'
 import { FormDateField, FormField, FormTextArea } from '@/app/components/admin/costume-form/FormFields'
@@ -16,7 +17,8 @@ import {
   validateEvent,
   type EventInput,
 } from '@/utils/admin/events'
-import { EVENT_TONE, type CosEvent, type EventTone } from '@/utils/customer/events'
+import { fetchEventTypes, type CosEvent, type EventType } from '@/utils/customer/events'
+import EventTypeTag from '@/app/components/customer/events/EventTypeTag'
 import { fetchEventPosts, setPostHidden, type EventPost } from '@/utils/customer/eventPosts'
 import { formatDateTime } from '@/utils/dateUtils'
 
@@ -282,32 +284,7 @@ export default function EventForm({
                 </div>
               </fieldset>
 
-              <fieldset>
-                <legend className="mb-1.5 text-sm font-medium text-gray-700">สีบนปฏิทิน</legend>
-                <div className="flex flex-wrap gap-2">
-                  {(Object.keys(EVENT_TONE) as EventTone[]).map((t) => (
-                    <label
-                      key={t}
-                      className={`flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#E5457F]/40 ${
-                        form.tone === t
-                          ? 'border-brand bg-brand font-semibold text-white'
-                          : 'border-[#D5D9E0] text-[#5B6472] hover:border-[#9AA3AF]'
-                      }`}
-                    >
-                      <input type="radio" name="tone" value={t} checked={form.tone === t} onChange={() => set('tone', t)} className="sr-only" />
-                      <span className={`h-3 w-3 rounded-full ring-1 ring-white ${EVENT_TONE[t].dot}`} />
-                      {EVENT_TONE[t].label}
-                    </label>
-                  ))}
-                </div>
-                {/* ตัวอย่างป้ายงานบนปฏิทินลูกค้า */}
-                <p className="mt-2.5 flex items-center gap-2 text-xs text-[#6B7280]">
-                  ตัวอย่าง
-                  <span className={`min-w-0 truncate rounded-md px-2 py-0.5 font-medium ${EVENT_TONE[form.tone].chip}`}>
-                    {form.name.trim() || 'ชื่องาน'}
-                  </span>
-                </p>
-              </fieldset>
+              <EventTypePicker value={form.eventTypeId} onChange={(id) => set('eventTypeId', id)} />
             </div>
           </Panel>
         </div>
@@ -436,5 +413,74 @@ export function PostModeration({ eventId }: { eventId: string }) {
         </ul>
       )}
     </Panel>
+  )
+}
+
+// เลือก "ประเภทงาน" (ไม่ใช่เลือกสี): แต่ละตัวเลือกเป็นป้ายสี่เหลี่ยมมีชื่อ + ความหมายที่แอดมินตั้งไว้
+// สีมาพร้อมประเภทเสมอ จึงไม่ปนกับการเลือกสีของชุด (วงกลมสีจริง ไม่มีข้อความ)
+function EventTypePicker({ value, onChange }: { value: string | null; onChange: (id: string | null) => void }) {
+  const [types, setTypes] = useState<EventType[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    fetchEventTypes().then(({ data, error }) => {
+      setTypes(data)
+      setError(error)
+    })
+  }, [])
+
+  const options: { id: string | null; type: EventType | null }[] = [
+    ...(types ?? []).map((t) => ({ id: t.id, type: t })),
+    { id: null, type: null },
+  ]
+
+  return (
+    <fieldset>
+      <div className="mb-1.5 flex items-baseline justify-between gap-2">
+        <legend className="text-sm font-medium text-gray-700">ประเภทงาน</legend>
+        {/* แท็บใหม่ — ไม่ให้ข้อมูลที่กรอกค้างในฟอร์มหาย */}
+        <Link href="/admin/events/types" target="_blank" className="text-xs font-semibold text-[#5B6472] underline underline-offset-2 hover:text-[#263544]">
+          จัดการประเภทงาน
+        </Link>
+      </div>
+      {error ? (
+        <p className="rounded-xl bg-[#FFF8EB] px-3 py-2 text-xs text-[#875200]">ยังไม่ได้รัน SQL Step 38 — ยังเลือกประเภทงานไม่ได้</p>
+      ) : !types ? (
+        <div className="h-24 animate-pulse rounded-xl bg-[#F4F4F6]" />
+      ) : (
+        <div className="grid grid-cols-1 gap-2">
+          {options.map(({ id, type }) => {
+            const on = value === id
+            return (
+              <label
+                key={id ?? 'none'}
+                className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#E5457F]/40 ${
+                  on ? 'border-[#263544] bg-[#FAFAF9]' : 'border-[#D5D9E0] hover:border-[#9AA3AF]'
+                }`}
+              >
+                <input type="radio" name="eventType" checked={on} onChange={() => onChange(id)} className="sr-only" />
+                <span
+                  className={`mt-0.5 flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full border ${on ? 'border-[#263544] bg-[#263544]' : 'border-[#9AA3AF]'}`}
+                  aria-hidden
+                >
+                  {on && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
+                </span>
+                <span className="min-w-0">
+                  {type ? (
+                    <EventTypeTag type={type} />
+                  ) : (
+                    <span className="text-sm font-semibold text-[#5B6472]">ไม่ระบุประเภท</span>
+                  )}
+                  {type?.description && <span className="mt-1 block text-xs text-[#6B7280]">{type.description}</span>}
+                </span>
+              </label>
+            )
+          })}
+        </div>
+      )}
+      {types?.length === 0 && !error && (
+        <p className="mt-2 text-xs text-[#6B7280]">ยังไม่มีประเภทงาน กด “จัดการประเภทงาน” เพื่อเพิ่ม</p>
+      )}
+    </fieldset>
   )
 }

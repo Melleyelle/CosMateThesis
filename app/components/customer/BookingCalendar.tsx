@@ -4,7 +4,8 @@ import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { CaretLeftIcon, CaretRightIcon, MapPinIcon } from '@phosphor-icons/react'
 import { addDays, formatThaiDateWithWeekday, todayISO, toISODate } from '@/utils/dateUtils'
-import { EVENT_TONE, eventsByDate, type CalendarEvent } from '@/utils/customer/events'
+import { eventColorOf, eventsByDate, type CalendarEvent, type EventType } from '@/utils/customer/events'
+import EventTypeTag from '@/app/components/customer/events/EventTypeTag'
 
 type Timeline = { receiveDate: string; returnBy: string; lateFrom: string }
 
@@ -109,7 +110,8 @@ export default function BookingCalendar({
   const monthEvents = events.filter(
     (ev) => ev.startDate.slice(0, 7) === visibleMonth || ev.endDate.slice(0, 7) === visibleMonth,
   )
-  const legendTones = [...new Set(events.map((ev) => ev.tone))]
+  // ประเภทงานที่มีในปฏิทิน (ไม่ซ้ำ) — คำอธิบายสีแสดงชื่อประเภทเสมอ
+  const legendTypes = uniqueTypes(events)
 
   return (
     <div className="rounded-card border border-line bg-surface p-4 sm:p-5">
@@ -160,8 +162,8 @@ export default function BookingCalendar({
             .filter(Boolean)
             .join('·')
           const sizesHere = bookedSizes.get(date) ?? []
-          // หลายงานสีเดียวกันในวันเดียว แสดงจุดเดียว
-          const eventTones = [...new Set(dayEvents?.map((e) => e.tone))]
+          // หลายงานประเภทเดียวกันในวันเดียว แสดงขีดเดียว
+          const dayTypes = uniqueTypes(dayEvents ?? [])
 
           const tone = isUse
             ? 'bg-brand text-white font-bold'
@@ -210,10 +212,11 @@ export default function BookingCalendar({
                   <span className="mt-0.5 whitespace-nowrap text-caption font-medium leading-none">จองแล้ว</span>
                 )
               )}
-              {eventTones.length > 0 && (
+              {/* ขีดสี่เหลี่ยม (ไม่ใช่จุดกลม ซึ่งเป็นรูปร่างของสีชุด) */}
+              {dayTypes.length > 0 && (
                 <span className="absolute right-1.5 top-1.5 flex gap-0.5" aria-hidden="true">
-                  {eventTones.map((t) => (
-                    <span key={t} className={`h-1.5 w-1.5 rounded-full ring-1 ring-white ${EVENT_TONE[t].dot}`} />
+                  {dayTypes.map((t) => (
+                    <span key={t?.id ?? 'none'} className={`h-1.5 w-2.5 rounded-[1px] ring-1 ring-white ${eventColorOf(t).mark}`} />
                   ))}
                 </span>
               )}
@@ -249,16 +252,13 @@ export default function BookingCalendar({
 
       {/* คำอธิบายสี */}
       <div className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-1.5 text-body-sm text-secondary">
-        {events.length > 0 && (
-          <span className="flex items-center gap-1.5">
-            <span className="flex gap-0.5">
-              {legendTones.map((t) => (
-                <span key={t} className={`h-1.5 w-1.5 rounded-full ${EVENT_TONE[t].dot}`} />
-              ))}
-            </span>
-            มีงานอีเวนต์
+        {/* ขีดสีบนวันที่ = ประเภทงาน · บอกชื่อประเภทกำกับทุกสี */}
+        {legendTypes.map((t) => (
+          <span key={t?.id ?? 'none'} className="flex items-center gap-1.5">
+            <span className={`h-1.5 w-2.5 rounded-[1px] ${eventColorOf(t).mark}`} aria-hidden />
+            {t ? <EventTypeTag type={t} size="sm" /> : 'งานอีเวนต์'}
           </span>
-        )}
+        ))}
         <Legend swatch="bg-sunken ring-1 ring-inset ring-line-subtle" label="ไซส์ที่เลือกถูกจองแล้ว" />
         {multiSize && (
           <span className="flex items-center gap-1.5">
@@ -278,7 +278,7 @@ export default function BookingCalendar({
             <ul className="space-y-2">
               {monthEvents.map((ev) => (
                 <li key={ev.id} className="flex items-center gap-3 rounded-control border border-line-subtle p-2.5">
-                  <span className={`shrink-0 rounded-control px-2 py-1 text-center text-body-sm font-bold leading-tight ${EVENT_TONE[ev.tone].chip}`}>
+                  <span className={`shrink-0 rounded-control px-2 py-1 text-center text-body-sm font-bold leading-tight ${eventColorOf(ev.type).tag}`}>
                     {formatThaiDateWithWeekday(ev.startDate)}
                     {ev.endDate !== ev.startDate && (
                       <span className="block font-medium">ถึง {formatThaiDateWithWeekday(ev.endDate)}</span>
@@ -293,6 +293,7 @@ export default function BookingCalendar({
                     >
                       {ev.name}
                     </Link>
+                    {ev.type && <EventTypeTag type={ev.type} size="sm" className="mt-0.5" />}
                     <p className="flex items-center gap-1 truncate text-body-sm text-muted">
                       <MapPinIcon size={12} className="shrink-0" />
                       {ev.location}
@@ -315,4 +316,11 @@ function Legend({ swatch, label }: { swatch: string; label: string }) {
       {label}
     </span>
   )
+}
+
+// ประเภทงานไม่ซ้ำ ตามลำดับที่เจอ · งานที่ไม่ระบุประเภทรวมเป็น null ตัวเดียว
+function uniqueTypes(events: CalendarEvent[]): (EventType | null)[] {
+  const seen = new Map<string, EventType | null>()
+  for (const ev of events) seen.set(ev.type?.id ?? 'none', ev.type)
+  return [...seen.values()]
 }

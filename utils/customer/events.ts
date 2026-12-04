@@ -4,16 +4,43 @@ import { addDays, todayISO } from '@/utils/dateUtils'
 // งานอีเวนต์คอสเพลย์ (ตาราง events · Step 19) — แอดมินเพิ่มเท่านั้น
 // ใช้ชุดเดียวกันทั้ง ปฏิทินจองชุด · section หน้าหลัก · หน้า /events
 
-export type EventTone = 'pink' | 'purple' | 'yellow'
+// ---------- ประเภทงาน (Step 38) ----------
+// แอดมินตั้งชื่อ/ความหมายเอง แล้วเลือกสีจากชุดสีอีเวนต์ด้านล่าง
+// สีอีเวนต์เป็นคนละชุดกับสีของชุด (COLOR_OPTIONS) และแสดงคนละรูปร่าง:
+//   ประเภทงาน = ป้ายสี่เหลี่ยมมุม 6px มีชื่อประเภทเขียนกำกับเสมอ · สีของชุด = จุดวงกลมสีจริง ไม่มีข้อความ
 
-// รูปแบบที่ปฏิทินจองชุดใช้อยู่เดิม — คงชื่อฟิลด์ไว้ BookingCalendar ไม่ต้องแก้
+export type EventColor = 'sky' | 'teal' | 'lime' | 'amber' | 'coral' | 'lilac' | 'slate'
+
+// พื้นอ่อน + ตัวอักษรเข้ม (contrast ≥ 6.6:1) · mark = สีเข้มใช้กับขีดบนปฏิทิน · ไม่มีชมพูเพื่อไม่แย่งความหมาย "ปุ่มหลัก"
+export const EVENT_COLORS: Record<EventColor, { tag: string; bg: string; mark: string; label: string }> = {
+  sky: { tag: 'bg-[#D6ECFB] text-[#0E4E7E]', bg: 'bg-[#D6ECFB]', mark: 'bg-[#0E4E7E]', label: 'ฟ้า' },
+  teal: { tag: 'bg-[#D3F2EC] text-[#0B5B4E]', bg: 'bg-[#D3F2EC]', mark: 'bg-[#0B5B4E]', label: 'เขียวน้ำทะเล' },
+  lime: { tag: 'bg-[#E6F5C9] text-[#3D5A0C]', bg: 'bg-[#E6F5C9]', mark: 'bg-[#3D5A0C]', label: 'เขียวมะนาว' },
+  amber: { tag: 'bg-[#FFEFC2] text-[#6B4A00]', bg: 'bg-[#FFEFC2]', mark: 'bg-[#6B4A00]', label: 'เหลืองอำพัน' },
+  coral: { tag: 'bg-[#FFDCD0] text-[#8A2E12]', bg: 'bg-[#FFDCD0]', mark: 'bg-[#8A2E12]', label: 'ส้มปะการัง' },
+  lilac: { tag: 'bg-[#E8E2FB] text-[#47309E]', bg: 'bg-[#E8E2FB]', mark: 'bg-[#47309E]', label: 'ม่วงอ่อน' },
+  slate: { tag: 'bg-[#E4E7EB] text-[#2F3A48]', bg: 'bg-[#E4E7EB]', mark: 'bg-[#2F3A48]', label: 'เทา' },
+}
+export const EVENT_COLOR_KEYS = Object.keys(EVENT_COLORS) as EventColor[]
+
+export type EventType = {
+  id: string
+  name: string
+  description: string | null
+  color: EventColor
+}
+
+// งานที่ไม่ได้ระบุประเภทใช้สีเทา (ไม่มีป้ายชื่อ)
+export const eventColorOf = (type: EventType | null) => EVENT_COLORS[type?.color ?? 'slate'] ?? EVENT_COLORS.slate
+
+// รูปแบบที่ปฏิทินจองชุดใช้
 export type CalendarEvent = {
   id: string
   name: string
   startDate: string // 'YYYY-MM-DD'
   endDate: string // วันสุดท้ายของงาน (งานวันเดียว = startDate)
   location: string
-  tone: EventTone
+  type: EventType | null
 }
 
 export type CosEvent = CalendarEvent & {
@@ -25,14 +52,28 @@ export type CosEvent = CalendarEvent & {
   isPublished: boolean
 }
 
-export const EVENT_TONE: Record<EventTone, { dot: string; chip: string; bg: string; label: string }> = {
-  pink: { dot: 'bg-[#E5457F]', chip: 'bg-[#FDE3EE] text-[#B8285D]', bg: 'bg-[#FDE3EE]', label: 'ชมพู' },
-  purple: { dot: 'bg-[#8B6FD6]', chip: 'bg-[#EDE6FA] text-[#5B3FA8]', bg: 'bg-[#EDE6FA]', label: 'ม่วง' },
-  yellow: { dot: 'bg-[#E5A900]', chip: 'bg-[#FFF3B0] text-[#7A5A00]', bg: 'bg-[#FFF3B0]', label: 'เหลือง' },
+export const EVENT_TYPE_COLUMNS = 'id, name, description, color'
+
+export const EVENT_COLUMNS = `id, name, start_date, end_date, location, description, cover_image_url, map_url, official_url, event_type_id, is_published, interest_count, event_types (${EVENT_TYPE_COLUMNS})`
+
+export type EventTypeRow = { id: string; name: string; description: string | null; color: EventColor }
+
+export function mapEventType(r: EventTypeRow): EventType {
+  return { id: r.id, name: r.name, description: r.description, color: r.color in EVENT_COLORS ? r.color : 'slate' }
 }
 
-export const EVENT_COLUMNS =
-  'id, name, start_date, end_date, location, description, cover_image_url, map_url, official_url, tone, is_published, interest_count'
+// รายการประเภทงานทั้งหมด (ทุกคนอ่านได้) — เรียงตามลำดับที่แอดมินตั้ง
+export async function fetchEventTypes(): Promise<{ data: EventType[]; error: string | null }> {
+  const supabase = createClient()
+  if (!supabase) return { data: [], error: 'Supabase ยังไม่ได้ถูกตั้งค่า' }
+  const { data, error } = await supabase
+    .from('event_types')
+    .select(EVENT_TYPE_COLUMNS)
+    .order('sort_order')
+    .order('created_at')
+  if (error) return { data: [], error: error.message }
+  return { data: (data as EventTypeRow[]).map(mapEventType), error: null }
+}
 
 export type EventRow = {
   id: string
@@ -44,9 +85,16 @@ export type EventRow = {
   cover_image_url: string | null
   map_url: string | null
   official_url: string | null
-  tone: EventTone
+  event_type_id: string | null
   is_published: boolean
   interest_count: number
+  // ฝังมากับ select: FK many-to-one ได้ object เดียว (ไม่มี type ที่ generate จาก DB จึง infer เป็น array ได้ด้วย)
+  event_types: EventTypeRow | EventTypeRow[] | null
+}
+
+function embeddedType(t: EventRow['event_types']): EventType | null {
+  const row = Array.isArray(t) ? t[0] : t
+  return row ? mapEventType(row) : null
 }
 
 export function mapEvent(r: EventRow): CosEvent {
@@ -60,7 +108,7 @@ export function mapEvent(r: EventRow): CosEvent {
     coverImageUrl: r.cover_image_url,
     mapUrl: r.map_url,
     officialUrl: r.official_url,
-    tone: r.tone,
+    type: embeddedType(r.event_types),
     isPublished: r.is_published,
     interestCount: r.interest_count,
   }
