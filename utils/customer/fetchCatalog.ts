@@ -1,5 +1,6 @@
 import { createClient } from '@/utils/client'
 import { colorKeysOf } from '@/utils/customer/filterOptions'
+import type { SizeRange } from '@/utils/customer/sizeFit'
 
 export type CatalogCostume = {
   id: string
@@ -13,7 +14,7 @@ export type CatalogCostume = {
   createdAt: string
   sizes: string[]
   /** ไซส์ที่มีชุดพร้อมเช่าอย่างน้อย 1 ตัว — ใช้เช็กวันว่างรายไซส์ */
-  rentableVariants: { id: string; size: string }[]
+  rentableVariants: { id: string; size: string; range: SizeRange | null }[] // range ใช้หา "ไซส์ที่พอดีกับคุณ"
   colorKeys: string[]
   themeKeys: string[]
   minPrice: number | null // ราคาเช่าวันแรกที่ถูกที่สุดในทุกไซส์
@@ -26,6 +27,44 @@ type ProductVariantRow = {
   size: string | null
   package_price: number | string | null
   product_items: { condition_status: string }[] | null
+  size_charts: SizeChartRow | SizeChartRow[] | null
+}
+
+type SizeChartRow = {
+  chest_in: number | string | null
+  waist_in: number | string | null
+  hip_in: number | string | null
+  recommended_height_min: number | string | null
+  recommended_height_max: number | string | null
+}
+
+type SizeMaxRow = {
+  variant_id: string
+  chest_max_in: number | string | null
+  waist_max_in: number | string | null
+  hip_max_in: number | string | null
+}
+
+const toNum = (v: number | string | null | undefined) => {
+  if (v == null || v === '') return null
+  const n = Number(v)
+  return Number.isFinite(n) ? n : null
+}
+
+// ค่าต่ำสุด (size_charts ฝังมากับไซส์) + ค่าสูงสุด (Step 18 ดึงแยก) → ช่วงสัดส่วนของไซส์ · ไม่มีข้อมูลเลย = null
+function sizeRangeOf(chart: ProductVariantRow['size_charts'], max: SizeMaxRow | undefined): SizeRange | null {
+  const c = Array.isArray(chart) ? chart[0] : chart
+  const r: SizeRange = {
+    chestMin: toNum(c?.chest_in),
+    chestMax: toNum(max?.chest_max_in),
+    waistMin: toNum(c?.waist_in),
+    waistMax: toNum(max?.waist_max_in),
+    hipMin: toNum(c?.hip_in),
+    hipMax: toNum(max?.hip_max_in),
+    heightMin: toNum(c?.recommended_height_min),
+    heightMax: toNum(c?.recommended_height_max),
+  }
+  return Object.values(r).some((v) => v !== null) ? r : null
 }
 
 type ProductRow = {
@@ -59,7 +98,10 @@ export async function fetchCatalog(limit?: number): Promise<{ data: CatalogCostu
       `
       id, name, character_name, series_name, franchise_type, costume_category, gender_tag,
       color_tags, theme_tags, cover_image_url, created_at,
-      product_variants ( id, size, package_price, product_items ( condition_status ) )
+      product_variants (
+        id, size, package_price, product_items ( condition_status ),
+        size_charts ( chest_in, waist_in, hip_in, recommended_height_min, recommended_height_max )
+      )
     `,
     )
     .eq('status', 'active')
@@ -71,6 +113,18 @@ export async function fetchCatalog(limit?: number): Promise<{ data: CatalogCostu
   if (error) return { data: [], error: error.message }
 
   const products = (data ?? []) as unknown as ProductRow[]
+
+  // ค่าสูงสุดของช่วงไซส์ (Step 18) — ยังไม่ได้รัน SQL ก็ไม่พัง ใช้ค่าต่ำสุดอย่างเดียว (เผื่อ ±1 นิ้ว)
+  const maxByVariant = new Map<string, SizeMaxRow>()
+  const variantIds = products.flatMap((p) => (p.product_variants ?? []).map((v) => v.id))
+  if (variantIds.length > 0) {
+    const { data: maxRows, error: maxError } = await supabase
+      .from('size_charts')
+      .select('variant_id, chest_max_in, waist_max_in, hip_max_in')
+      .in('variant_id', variantIds)
+    if (!maxError) for (const r of (maxRows ?? []) as SizeMaxRow[]) maxByVariant.set(r.variant_id, r)
+  }
+
   const ratings = new Map<string, { sum: number; count: number }>()
   if (products.length > 0) {
     const { data: reviews, error: reviewError } = await supabase
@@ -101,7 +155,11 @@ export async function fetchCatalog(limit?: number): Promise<{ data: CatalogCostu
     const rentableVariants = variants
       .filter((variant) => (variant.product_items ?? []).some((item) => item.condition_status === 'available'))
       .filter((variant): variant is ProductVariantRow & { size: string } => !!variant.size)
-      .map((variant) => ({ id: variant.id, size: variant.size }))
+      .map((variant) => ({
+        id: variant.id,
+        size: variant.size,
+        range: sizeRangeOf(variant.size_charts, maxByVariant.get(variant.id)),
+      }))
 
     return {
       id: product.id,

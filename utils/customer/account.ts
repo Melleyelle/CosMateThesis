@@ -131,6 +131,30 @@ async function currentUserId() {
   return { supabase, userId: user?.id ?? null, email: user?.email ?? '' }
 }
 
+// ---------- สัดส่วนอย่างเดียว (ใช้กับ "ชุดที่พอดีกับคุณ") ----------
+
+/** สัดส่วนที่บันทึกในบัญชี · ยังไม่ล็อกอิน / ยังไม่ได้รัน Step 17 = null */
+export async function fetchMyMeasurements(): Promise<Measurements | null> {
+  const { supabase, userId } = await currentUserId()
+  if (!supabase || !userId) return null
+  const { data, error } = await supabase.from('profiles').select(MEASUREMENT_COLUMNS).eq('id', userId).maybeSingle()
+  if (error || !data) return null
+  return {
+    heightCm: data.height_cm?.toString() ?? '',
+    chestIn: data.chest_in?.toString() ?? '',
+    waistIn: data.waist_in?.toString() ?? '',
+    hipIn: data.hip_in?.toString() ?? '',
+  }
+}
+
+/** บันทึกเฉพาะสัดส่วนลงบัญชี (ไม่แตะชื่อ/เบอร์โทร) */
+export async function saveMyMeasurements(m: Measurements): Promise<string | null> {
+  const { supabase, userId } = await currentUserId()
+  if (!supabase || !userId) return 'กรุณาเข้าสู่ระบบ'
+  const { error } = await supabase.from('profiles').update(measurementsPayload(m)).eq('id', userId)
+  return error?.message ?? null
+}
+
 export type SavedAddress = Address & { id: string; isDefault: boolean }
 export type SavedBankAccount = BankAccount & { id: string; isDefault: boolean }
 

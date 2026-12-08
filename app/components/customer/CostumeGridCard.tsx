@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ImageIcon, StarIcon } from '@phosphor-icons/react'
+import { CheckCircleIcon, ImageIcon, StarIcon } from '@phosphor-icons/react'
 import { formatBaht } from '@/utils/dateUtils'
 import { COLOR_OPTIONS } from '@/utils/customer/filterOptions'
 import SizeStockChips from '@/app/components/SizeStockChips'
@@ -23,6 +23,8 @@ interface CostumeGridCardProps {
   /** v2 = design system ใหม่ (สี ink ขนาดกะทัดรัด) · ทยอยย้ายทีละหน้า หน้าที่ยังไม่ย้ายใช้ค่าเดิม
    *  gumroad = ทดลอง design v2 แนว Gumroad (เส้น 1px · ยก + เงาแข็งเฉพาะ hover) */
   variant?: 'legacy' | 'v2' | 'gumroad'
+  /** ไซส์ที่พอดีกับสัดส่วนลูกค้า (utils/customer/sizeFit) — มีค่า = แสดงป้ายบนรูป · การ์ด v2/gumroad เท่านั้น */
+  fitSizes?: string[]
 }
 
 const s = {
@@ -57,8 +59,9 @@ function ratingValue(costume: CostumeGridCardProps['costume']) {
 /** สัดส่วนรูปของการ์ด v2 — export ให้โครงการ์ดตอนโหลด (skeleton) สูงเท่าการ์ดจริง */
 export const CARD_MEDIA = 'aspect-[4/5] max-h-[50vh]'
 
-export default function CostumeGridCard({ costume, sizes, variant = 'legacy' }: CostumeGridCardProps) {
-  if (variant !== 'legacy') return <CostumeGridCardV2 costume={costume} sizes={sizes} gumroad={variant === 'gumroad'} />
+export default function CostumeGridCard({ costume, sizes, variant = 'legacy', fitSizes }: CostumeGridCardProps) {
+  if (variant !== 'legacy')
+    return <CostumeGridCardV2 costume={costume} sizes={sizes} gumroad={variant === 'gumroad'} fitSizes={fitSizes} />
   const colors = (costume.colorKeys ?? []).map((k) => COLOR_BY_KEY[k]).filter(Boolean)
 
   return (
@@ -122,6 +125,7 @@ function CostumeGridCardV2({
   costume,
   sizes,
   gumroad = false,
+  fitSizes,
 }: Omit<CostumeGridCardProps, 'variant'> & { gumroad?: boolean }) {
   const colors = (costume.colorKeys ?? []).map((k) => COLOR_BY_KEY[k]).filter(Boolean)
   const shown = colors.slice(0, MAX_SWATCHES)
@@ -150,6 +154,13 @@ function CostumeGridCardV2({
           <div className={`flex h-full items-center justify-center ${gumroad ? 'text-muted' : 'text-brand/50'}`}>
             <ImageIcon size={48} />
           </div>
+        )}
+        {/* ไซส์ที่พอดีกับสัดส่วนลูกค้า — สีสำเร็จ + ไอคอน + ข้อความ (ไม่ใช้สีอย่างเดียว) */}
+        {fitSizes && fitSizes.length > 0 && (
+          <span className="absolute left-2 top-2 inline-flex max-w-[calc(100%-1rem)] items-center gap-1 rounded-full border border-line bg-success-subtle px-2 py-0.5 text-caption font-bold text-success">
+            <CheckCircleIcon size={14} weight="fill" className="flex-shrink-0" aria-hidden />
+            <span className="truncate">ไซส์ {fitSizes.join(', ')} พอดีกับคุณ</span>
+          </span>
         )}
         {/* พื้นขาวโปร่งใต้จุดสี ให้อ่านออกทั้งบนรูปสว่างและรูปมืด (จุดสีขาวบนพื้นขาวก็ยังเห็นขอบ) */}
         {shown.length > 0 && (

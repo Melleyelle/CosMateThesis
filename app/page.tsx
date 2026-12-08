@@ -19,6 +19,7 @@ import CustomerLayout from '@/app/components/customer/CustomerLayout'
 import EmptyState from '@/app/components/EmptyState'
 import CostumeGridCard, { CARD_MEDIA } from '@/app/components/customer/CostumeGridCard'
 import Reveal from '@/app/components/Reveal'
+import FitForYouSection from '@/app/components/customer/FitForYouSection'
 import { fetchCatalog, type CatalogCostume } from '@/utils/customer/fetchCatalog'
 import { DateBadge } from '@/app/components/customer/events/EventTile'
 import { fetchEvents, isEventOngoing, type CalendarEvent } from '@/utils/customer/events'
@@ -141,6 +142,9 @@ export default function HomePage() {
           ))}
         </div>
       </section>
+
+      {/* ===== ชุดที่ใส่พอดีกับคุณ (เทียบสัดส่วนผู้ใช้กับช่วงสัดส่วนของแต่ละไซส์) ===== */}
+      <FitForYouSection />
 
       {/* ===== ช่วยเลือกชุด: Quiz + กาชาปอง ===== */}
       <section id="pick-for-you" className="mt-20 scroll-mt-28">

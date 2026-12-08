@@ -32,6 +32,8 @@ import { fetchCatalog, fetchFullyWornDates, type CatalogCostume } from '@/utils/
 import { formatThaiDate, isISODate } from '@/utils/dateUtils'
 import { COLOR_OPTIONS, THEME_OPTIONS } from '@/utils/customer/filterOptions'
 import { fetchSizeStock, type SizeStock } from '@/utils/sizeStock'
+import { fitSizesOf, hasBodyMeasurements, measurementSummary, useMyMeasurements } from '@/utils/customer/sizeFit'
+import MeasurementForm from '@/app/components/customer/MeasurementForm'
 
 // หน้านี้ทดลอง design v2 แนว Gumroad (design-v2-gumroad.md) ผ่าน .theme-v2 ที่ตัวห่อของหน้า:
 // เส้นเข้ม 1px ทุกการ์ด/ปุ่ม/ช่องกรอก · เงาแข็งโผล่เฉพาะตอน hover (.lift) · ปุ่มหลักชมพู · ไม่มีพื้นดำ
@@ -78,8 +80,25 @@ function ExploreInner() {
       ...EMPTY_FILTERS,
       ...(cat && CATEGORY_LABEL[cat] ? { categories: [cat] } : {}),
       ...(isISODate(date) ? { useDate: date } : {}),
+      // ?fit=1 มาจากปุ่ม "ดูทั้งหมด" ของ section "ชุดที่พอดีกับคุณ" หน้าหลัก
+      ...(searchParams.get('fit') === '1' ? { fitMe: true } : {}),
     }
   })
+
+  // สัดส่วนของผู้ใช้ → ไซส์ที่พอดีของแต่ละชุด (แสดงป้ายบนการ์ดทุกใบ และใช้กรองเมื่อเปิด "เฉพาะชุดที่ใส่พอดี")
+  const { measurements, loaded: measurementsLoaded, save: saveMeasurements } = useMyMeasurements()
+  const hasBody = hasBodyMeasurements(measurements)
+  const fitByCostume = useMemo(
+    () => new Map(costumes.map((c) => [c.id, fitSizesOf(c, measurements)])),
+    [costumes, measurements],
+  )
+  const [measureOpen, setMeasureOpen] = useState(false)
+  // เปิดตัวกรองนี้มาแต่ยังไม่มีสัดส่วน (เช่น มาจากลิงก์ ?fit=1) → เปิดหน้าต่างกรอกให้ครั้งเดียว
+  const [askedForMeasurements, setAskedForMeasurements] = useState(false)
+  if (filters.fitMe && measurementsLoaded && !hasBody && !askedForMeasurements) {
+    setAskedForMeasurements(true)
+    setMeasureOpen(true)
+  }
   const [sort, setSort] = useState<SortValue>('newest')
   const [page, setPage] = useState(1)
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
@@ -163,6 +182,11 @@ function ExploreInner() {
       if (f.categories.length && !f.categories.includes(c.costumeCategory ?? '')) return false
       if (f.genders.length && !f.genders.includes(c.genderTag ?? '')) return false
       if (f.sizes.length && !c.sizes.some((s) => f.sizes.includes(s))) return false
+      // พอดีกับฉัน = มีไซส์ที่พอดี (และตรงกับไซส์ที่กรองไว้ ถ้ามี) · ยังไม่มีสัดส่วน = ยังไม่กรอง
+      if (f.fitMe && hasBody) {
+        const fit = fitByCostume.get(c.id) ?? []
+        if (!fit.length || (f.sizes.length && !fit.some((s) => f.sizes.includes(s)))) return false
+      }
       if (f.colors.length && !c.colorKeys.some((k) => f.colors.includes(k))) return false
       if (f.themes.length && !c.themeKeys.some((k) => f.themes.includes(k))) return false
       if (f.series && c.seriesName !== f.series) return false
@@ -202,7 +226,7 @@ function ExploreInner() {
       if (sort === 'rating') return (b.avgRating ?? 0) - (a.avgRating ?? 0) || b.reviewCount - a.reviewCount
       return b.createdAt.localeCompare(a.createdAt)
     })
-  }, [costumes, filters, search, sort, unavailableByVariant])
+  }, [costumes, filters, search, sort, unavailableByVariant, hasBody, fitByCostume])
 
   // ค้นไม่เจอ → แนะนำชุดคะแนนรีวิวดีสุด (เสมอกันเอาชุดใหม่กว่า) แทนการปล่อยหน้าว่าง
   const suggestions = useMemo(
@@ -225,6 +249,13 @@ function ExploreInner() {
   // ชิปแสดงตัวกรองที่เลือกอยู่ กดกากบาทเพื่อเอาออกทีละอัน
   const chips = useMemo(() => {
     const list: { key: string; label: string; remove: () => void }[] = []
+    if (filters.fitMe) {
+      list.push({
+        key: 'fitMe',
+        label: 'ไซส์พอดีกับฉัน',
+        remove: () => setFilters((f) => ({ ...f, fitMe: false })),
+      })
+    }
     if (filters.useDate) {
       list.push({
         key: 'useDate',
@@ -275,7 +306,15 @@ function ExploreInner() {
   }
 
   const filterPanel = (
-    <ExploreFilters value={filters} onChange={setFilters} categoryCounts={categoryCounts} />
+    <ExploreFilters
+      value={filters}
+      onChange={setFilters}
+      categoryCounts={categoryCounts}
+      fit={{
+        summary: hasBody ? measurementSummary(measurements) : null,
+        onEdit: () => setMeasureOpen(true),
+      }}
+    />
   )
 
   return (
@@ -557,11 +596,17 @@ function ExploreInner() {
                   ? 'ยังไม่มีชุดที่เปิดให้เช่า'
                   : filters.useDate
                     ? `ไม่พบชุดที่ว่างวัน${formatThaiDate(filters.useDate)}`
-                    : 'ไม่พบชุดที่ตรงกับเงื่อนไข'}
+                    : filters.fitMe && hasBody
+                      ? 'ไม่พบชุดที่ไซส์พอดีกับคุณ'
+                      : 'ไม่พบชุดที่ตรงกับเงื่อนไข'}
               </p>
               {costumes.length > 0 && (
                 <p className="mt-1 text-body-sm text-secondary">
-                  {filters.useDate ? 'ลองเลือกวันอื่น หรือลดตัวกรองอื่นลง' : 'ลองลดตัวกรองหรือค้นด้วยคำอื่น'}
+                  {filters.useDate
+                    ? 'ลองเลือกวันอื่น หรือลดตัวกรองอื่นลง'
+                    : filters.fitMe && hasBody
+                      ? 'ลองเอาตัวกรองอื่นออก หรือตรวจสัดส่วนที่กรอกไว้อีกครั้ง'
+                      : 'ลองลดตัวกรองหรือค้นด้วยคำอื่น'}
                 </p>
               )}
               {activeCount > 0 && (
@@ -605,6 +650,7 @@ function ExploreInner() {
                     variant="gumroad"
                     costume={c}
                     sizes={sizeStock ? (sizeStock.get(c.id) ?? []) : undefined}
+                    fitSizes={fitByCostume.get(c.id)}
                   />
                 ))}
               </div>
@@ -651,6 +697,60 @@ function ExploreInner() {
           </div>
         </div>
       )}
+
+      {/* ---------------- กรอก/แก้สัดส่วน (ไม่ล็อกอินก็ใช้ได้ จำไว้ในเครื่องนี้) ---------------- */}
+      {measureOpen && (
+        <MeasureDialog onClose={() => setMeasureOpen(false)}>
+          <MeasurementForm
+            idPrefix="explore-fit"
+            initial={measurements}
+            submitLabel="แสดงชุดที่พอดี"
+            onCancel={() => setMeasureOpen(false)}
+            onSave={async (m) => {
+              const error = await saveMeasurements(m)
+              setFilters((f) => ({ ...f, fitMe: true }))
+              setMeasureOpen(false)
+              return error
+            }}
+          />
+        </MeasureDialog>
+      )}
+    </div>
+  )
+}
+
+// หน้าต่างกรอกสัดส่วน · Esc / กดพื้นหลัง = ปิด
+function MeasureDialog({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  return (
+    <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-labelledby="measure-title">
+      <div className="absolute inset-0 bg-ink/50" onClick={onClose} />
+      <div className="relative w-full max-w-lg rounded-t-hero bg-surface p-5 shadow-overlay sm:rounded-hero sm:p-6">
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <div>
+            <h2 id="measure-title" className="text-h2 font-bold text-ink">
+              สัดส่วนของคุณ
+            </h2>
+            <p className="mt-1 text-body-sm text-secondary">
+              ใช้เทียบกับช่วงสัดส่วนของแต่ละไซส์ · กรอกเท่าที่รู้ก็ได้ อย่างน้อยรอบอก เอว หรือสะโพก 1 ช่อง
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="ปิด"
+            className="focus-ring flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-ink transition hover:bg-sunken"
+          >
+            <XIcon size={20} weight="bold" />
+          </button>
+        </div>
+        {children}
+      </div>
     </div>
   )
 }

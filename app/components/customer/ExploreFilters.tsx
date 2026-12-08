@@ -17,6 +17,7 @@ export type ExploreFilterState = {
   priceMin: number | null // null = ไม่จำกัด (ต่ำกว่า PRICE_FLOOR ก็ผ่าน)
   priceMax: number | null // null = ไม่จำกัด (เกิน PRICE_CEILING ก็ผ่าน)
   useDate: string | null // วันที่จะใส่ชุด (YYYY-MM-DD) → แสดงชุดที่ยังไม่มีคนจองไปใส่ครบทุกตัววันนั้น
+  fitMe: boolean // เฉพาะชุดที่มีไซส์พอดีกับสัดส่วนของผู้ใช้ (utils/customer/sizeFit)
 }
 
 // เลือกวันใส่ชุดล่วงหน้าได้เท่ากับปฏิทินหน้ารายละเอียดชุด
@@ -33,6 +34,7 @@ export const EMPTY_FILTERS: ExploreFilterState = {
   priceMin: null,
   priceMax: null,
   useDate: null,
+  fitMe: false,
 }
 
 // แถบเลื่อนราคา: ซ้ายสุด = "ต่ำกว่า ฿250" (ไม่จำกัดขั้นต่ำ) / ขวาสุด = ฿2,500 ขึ้นไป (ไม่จำกัดเพดาน)
@@ -46,6 +48,8 @@ interface ExploreFiltersProps {
   value: ExploreFilterState
   onChange: Dispatch<SetStateAction<ExploreFilterState>>
   categoryCounts: Record<string, number>
+  /** สัดส่วนของผู้ใช้แบบสรุป (null = ยังไม่ได้กรอก) + เปิดหน้าต่างกรอก/แก้สัดส่วน */
+  fit: { summary: string | null; onEdit: () => void }
 }
 
 const CATEGORY_OPTIONS = [
@@ -79,6 +83,7 @@ export function countActiveFilters(filters: ExploreFilterState): number {
     (filters.series ? 1 : 0) +
     (filters.character ? 1 : 0) +
     (filters.useDate ? 1 : 0) +
+    (filters.fitMe ? 1 : 0) +
     (filters.priceMin !== null || filters.priceMax !== null ? 1 : 0)
   )
 }
@@ -90,7 +95,7 @@ export function priceRangeLabel(min: number | null, max: number | null): string 
   return `${formatBaht(min)} – ${formatBaht(max)}`
 }
 
-export default function ExploreFilters({ value, onChange, categoryCounts }: ExploreFiltersProps) {
+export default function ExploreFilters({ value, onChange, categoryCounts, fit }: ExploreFiltersProps) {
   function toggle(field: ListField, key: string) {
     onChange((current) => ({
       ...current,
@@ -148,6 +153,34 @@ export default function ExploreFilters({ value, onChange, categoryCounts }: Expl
             ? `แสดงชุดที่ยังไม่มีคนจองใส่วัน${formatThaiDateWithWeekday(value.useDate)} ตรวจวันจองได้อีกครั้งที่หน้าชุด`
             : 'เลือกวันที่จะใส่ เพื่อดูเฉพาะชุดที่ยังว่างวันนั้น'}
         </p>
+      </FilterSection>
+
+      {/* ป้าย S/M/L บอกไม่ได้ว่าใส่พอดีไหม (M ของแต่ละชุดไม่เท่ากัน) → เทียบกับสัดส่วนจริงของผู้ใช้ */}
+      <FilterSection title="ไซส์ที่พอดีกับฉัน">
+        {fit.summary ? (
+          <>
+            <Pill active={value.fitMe} onClick={() => onChange((current) => ({ ...current, fitMe: !current.fitMe }))}>
+              เฉพาะชุดที่ใส่พอดี
+            </Pill>
+            <p className="mt-2 text-body-sm text-secondary">
+              {fit.summary}{' '}
+              <button type="button" onClick={fit.onEdit} className="focus-ring rounded-sm font-semibold text-ink underline underline-offset-2">
+                แก้สัดส่วน
+              </button>
+            </p>
+          </>
+        ) : (
+          <>
+            <p className="text-body-sm text-secondary">กรอกสัดส่วนตัว แล้วเราจะแสดงเฉพาะชุดที่ใส่พอดีให้</p>
+            <button
+              type="button"
+              onClick={fit.onEdit}
+              className="lift focus-ring mt-3 inline-flex min-h-10 items-center rounded-full border border-line bg-surface px-4 text-body-sm font-semibold text-ink"
+            >
+              กรอกสัดส่วน
+            </button>
+          </>
+        )}
       </FilterSection>
 
       <FilterSection title="ประเภทชุด">
