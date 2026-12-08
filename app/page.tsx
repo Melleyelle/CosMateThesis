@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import {
@@ -20,6 +20,7 @@ import EmptyState from '@/app/components/EmptyState'
 import CostumeGridCard, { CARD_MEDIA } from '@/app/components/customer/CostumeGridCard'
 import Reveal from '@/app/components/Reveal'
 import FitForYouSection from '@/app/components/customer/FitForYouSection'
+import CostumeQuiz from '@/app/components/customer/CostumeQuiz'
 import { fetchCatalog, type CatalogCostume } from '@/utils/customer/fetchCatalog'
 import { DateBadge } from '@/app/components/customer/events/EventTile'
 import { fetchEvents, isEventOngoing, type CalendarEvent } from '@/utils/customer/events'
@@ -42,6 +43,8 @@ export default function HomePage() {
   const [sizeStock, setSizeStock] = useState<Map<string, SizeStock[]> | null>(null)
   const [events, setEvents] = useState<CalendarEvent[]>([])
   const [eventsLoading, setEventsLoading] = useState(true)
+  const [quizOpen, setQuizOpen] = useState(false)
+  const closeQuiz = useCallback(() => setQuizOpen(false), [])
   const nearTop = useSyncExternalStore(subscribeScroll, isNearTop, () => true)
 
   useEffect(() => {
@@ -168,7 +171,12 @@ export default function HomePage() {
 
         <div className="relative z-10 mt-8 grid gap-5 md:grid-cols-2">
           <Reveal delay={0}>
-            <PickCard image="/images/banner-quiz.png" title={['ทำ Quiz', 'ค้นหาชุดที่ใช่!']} cta="เริ่มทำ Quiz" />
+            <PickCard
+              image="/images/banner-quiz.png"
+              title={['ทำ Quiz', 'ค้นหาชุดที่ใช่!']}
+              cta="เริ่มทำ Quiz"
+              onClick={() => setQuizOpen(true)}
+            />
           </Reveal>
           <Reveal delay={120}>
             <PickCard
@@ -178,6 +186,7 @@ export default function HomePage() {
             />
           </Reveal>
         </div>
+        {quizOpen && <CostumeQuiz onClose={closeQuiz} />}
       </section>
 
       {/* ===== วิธีการเช่า: เส้นทางซิกแซก ===== */}
@@ -405,8 +414,18 @@ function CategoryCard({
 }
 
 // การ์ดภาพพื้นหลัง + ข้อความและปุ่มครึ่งขวา (การ์ดเองไม่มี hover)
-// ปุ่มยังไม่ผูกการทำงาน — รอหน้า Quiz / กาชาปองจริง
-function PickCard({ image, title, cta }: { image: string; title: [string, string]; cta: string }) {
+// ปุ่ม Quiz เปิดป๊อปอัปควิซ · กาชาปองยังไม่ผูกการทำงาน
+function PickCard({
+  image,
+  title,
+  cta,
+  onClick,
+}: {
+  image: string
+  title: [string, string]
+  cta: string
+  onClick?: () => void
+}) {
   return (
     <div className="relative aspect-[1212/556] w-full overflow-hidden rounded-[24px]">
       <Image src={image} alt="" fill sizes="(min-width: 768px) 50vw, 100vw" className="object-cover" />
@@ -418,6 +437,7 @@ function PickCard({ image, title, cta }: { image: string; title: [string, string
         </p>
         <button
           type="button"
+          onClick={onClick}
           className="lift focus-ring mt-3 inline-flex items-center rounded-full border border-line bg-brand px-5 py-2 text-sm font-bold text-white active:bg-brand-strong sm:mt-4 sm:px-6 sm:py-2.5 sm:text-base"
         >
           {cta}
