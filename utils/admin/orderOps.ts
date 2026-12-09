@@ -301,10 +301,26 @@ export async function markRefund(orderId: string, status: 'transferred' | 'faile
 }
 
 // รองเท้าที่ร้านต้องจัดหา (Step 29): sourced = หาได้แล้ว · refund = หาไม่ได้ คืนค่ารองเท้า · pending = ย้อนกลับไปรอจัดหา
-export async function setShoeSourcing(lineId: string, status: ShoeSourcingStatus, note: string) {
+// message = ข้อความถึงลูกค้า (Step 41) · ยังไม่ได้รัน Step 41 = ส่งแบบเดิมไม่มีข้อความ
+export async function setShoeSourcing(lineId: string, status: ShoeSourcingStatus, note: string, message = '') {
   const supabase = createClient()
   if (!supabase) return { error: 'Supabase ยังไม่ได้ตั้งค่า' }
-  const { error } = await supabase.rpc('admin_set_shoe_sourcing', { p_line_id: lineId, p_status: status, p_note: note.trim() || null })
+  const base = { p_line_id: lineId, p_status: status, p_note: note.trim() || null }
+  let { error } = await supabase.rpc('admin_set_shoe_sourcing', { ...base, p_message: message.trim() || null })
+  if (error && /p_message|admin_set_shoe_sourcing/.test(error.message)) ({ error } = await supabase.rpc('admin_set_shoe_sourcing', base))
+  return { error: error?.message ?? null }
+}
+
+// ชิ้นในชุดที่ร้านต้องหาของทดแทน (Step 41) · สถานะเดียวกับรองเท้า
+export async function setPieceSourcing(id: string, status: ShoeSourcingStatus, note: string, message: string) {
+  const supabase = createClient()
+  if (!supabase) return { error: 'Supabase ยังไม่ได้ตั้งค่า' }
+  const { error } = await supabase.rpc('admin_set_piece_sourcing', {
+    p_id: id,
+    p_status: status,
+    p_note: note.trim() || null,
+    p_message: message.trim() || null,
+  })
   return { error: error?.message ?? null }
 }
 

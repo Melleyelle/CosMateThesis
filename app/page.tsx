@@ -21,6 +21,7 @@ import CostumeGridCard, { CARD_MEDIA } from '@/app/components/customer/CostumeGr
 import Reveal from '@/app/components/Reveal'
 import FitForYouSection from '@/app/components/customer/FitForYouSection'
 import CostumeQuiz from '@/app/components/customer/CostumeQuiz'
+import GachaDialog from '@/app/components/customer/GachaDialog'
 import { fetchCatalog, type CatalogCostume } from '@/utils/customer/fetchCatalog'
 import { DateBadge } from '@/app/components/customer/events/EventTile'
 import { fetchEvents, isEventOngoing, type CalendarEvent } from '@/utils/customer/events'
@@ -45,6 +46,8 @@ export default function HomePage() {
   const [eventsLoading, setEventsLoading] = useState(true)
   const [quizOpen, setQuizOpen] = useState(false)
   const closeQuiz = useCallback(() => setQuizOpen(false), [])
+  const [gachaOpen, setGachaOpen] = useState(false)
+  const closeGacha = useCallback(() => setGachaOpen(false), [])
   const nearTop = useSyncExternalStore(subscribeScroll, isNearTop, () => true)
 
   useEffect(() => {
@@ -183,10 +186,12 @@ export default function HomePage() {
               image="/images/banner-gashapon.png"
               title={['ใช้ดวงสุ่มกาชาปอง', 'ลุ้นชุดที่จะออกมา!']}
               cta="สุ่มกาชาปอง"
+              onClick={() => setGachaOpen(true)}
             />
           </Reveal>
         </div>
         {quizOpen && <CostumeQuiz onClose={closeQuiz} />}
+        {gachaOpen && <GachaDialog onClose={closeGacha} />}
       </section>
 
       {/* ===== วิธีการเช่า: เส้นทางซิกแซก ===== */}
@@ -414,7 +419,7 @@ function CategoryCard({
 }
 
 // การ์ดภาพพื้นหลัง + ข้อความและปุ่มครึ่งขวา (การ์ดเองไม่มี hover)
-// ปุ่ม Quiz เปิดป๊อปอัปควิซ · กาชาปองยังไม่ผูกการทำงาน
+// ปุ่ม Quiz เปิดป๊อปอัปควิซ · กาชาปองเปิดป๊อปอัปกาชามิกซ์ชุด
 function PickCard({
   image,
   title,

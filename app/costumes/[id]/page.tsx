@@ -185,6 +185,8 @@ export default function CostumeDetailPage() {
   const [shoeUnavailable, setShoeUnavailable] = useState<{ key: string; dates: Record<string, Set<string>> } | null>(null)
   // ยอมรับให้ร้านจัดหาคู่ใกล้เคียง เมื่อรองเท้าไซส์ที่เลือกไม่ว่าง
   const [shoeSubstitute, setShoeSubstitute] = useState(false)
+  // ยอมรับของทดแทน เมื่อบางชิ้นของชุดไม่ว่างวันนั้น (Step 41)
+  const [pieceSubstitute, setPieceSubstitute] = useState(false)
   const shoeIdsKey = setShoes?.variants.map((v) => v.id).join(',') ?? ''
   const shoeQueryKey = shoeIdsKey ? `${shoeIdsKey}|${queryDays}|${delivery}` : null
   useEffect(() => {
@@ -326,6 +328,9 @@ export default function CostumeDetailPage() {
   }, [quoteKey])
   // คำตอบของวัน/ชิ้นที่เลือกอยู่ตอนนี้เท่านั้น (กันค่าเก่าค้างระหว่างรอ)
   const quoted = quote && quote.key === quoteKey ? quote.line : null
+  // ชิ้นที่ไม่ว่างวันที่เลือก (มีคนเช่าแยกไปแล้ว) — ยังจองได้ ร้านหาของใกล้เคียงให้ ถ้าลูกค้ายอมรับ
+  const substitutes = quoted?.substitutes ?? []
+  const useSubstitute = substitutes.length > 0 && pieceSubstitute
 
   function handleRent() {
     if (!variant || !activeDate) return
@@ -338,6 +343,7 @@ export default function CostumeDetailPage() {
           pieces: chosenPieces()?.sort(),
           shoeVariantId: shoeVariantId ?? undefined,
           shoeSubstitute: useShoeSubstitute || undefined,
+          substitute: useSubstitute || undefined,
         },
       ])}&delivery=${delivery}`,
     )
@@ -345,14 +351,14 @@ export default function CostumeDetailPage() {
 
   function handleAddToCart() {
     if (!variant || !activeDate) return
-    let result = addToCart(variant.id, activeDate, rentalDays, delivery, chosenPieces(), shoeVariantId ?? undefined, useShoeSubstitute)
+    let result = addToCart(variant.id, activeDate, rentalDays, delivery, chosenPieces(), shoeVariantId ?? undefined, useShoeSubstitute, useSubstitute)
     // ตะกร้าใช้วิธีรับเดียวทั้งตะกร้า → ถามก่อนเปลี่ยน (ยกเลิก = ไม่เพิ่ม)
     if (result === 'mismatch') {
       const label = delivery === 'pickup' ? 'รับเองที่ร้าน' : 'จัดส่ง'
       const current = delivery === 'pickup' ? 'จัดส่ง' : 'รับเองที่ร้าน'
       if (!confirm(`ตะกร้าของคุณเป็นแบบ "${current}"\nเปลี่ยนทั้งตะกร้าเป็น "${label}" ไหม?`)) return
       setCartDelivery(delivery)
-      result = addToCart(variant.id, activeDate, rentalDays, delivery, chosenPieces(), shoeVariantId ?? undefined, useShoeSubstitute)
+      result = addToCart(variant.id, activeDate, rentalDays, delivery, chosenPieces(), shoeVariantId ?? undefined, useShoeSubstitute, useSubstitute)
     }
     // ยังไม่ล็อกอิน → ไปเข้าสู่ระบบก่อน แล้วกลับมาหน้านี้
     if (result === 'login') {
@@ -441,7 +447,8 @@ export default function CostumeDetailPage() {
   // โหมดแยกชิ้นต้องเลือกอย่างน้อย 1 ชิ้น · ชุดที่มีรองเท้าต้องเลือกไซส์รองเท้าหรือไม่รับก่อน
   // รองเท้าไซส์ที่เลือกไม่ว่าง → ต้องยอมรับคู่ใกล้เคียงก่อน (หรือเปลี่ยนไซส์/ไม่รับ)
   const shoeNeedsConsent = selectedShoeBusy && !shoeSubstitute
-  const bookingBlocked = !activeDate || noPiecesYet || shoeMissing || shoeNeedsConsent
+  const piecesNeedConsent = substitutes.length > 0 && !pieceSubstitute
+  const bookingBlocked = !activeDate || noPiecesYet || shoeMissing || shoeNeedsConsent || piecesNeedConsent
 
   return (
     <CustomerLayout>
@@ -1053,6 +1060,35 @@ export default function CostumeDetailPage() {
                       ให้ร้านจัดหาคู่ใกล้เคียงให้ ยอมรับว่ารุ่นหรือสีอาจต่างจากรูปเล็กน้อย
                       <span className="block text-sm text-[#263544]/70">
                         ราคาเท่าเดิม · ร้านจะโทรคุยรายละเอียดก่อนส่ง · ถ้าหาไม่ได้ คืนค่ารองเท้า {formatBaht(setShoes.price)}
+                      </span>
+                    </span>
+                  </label>
+                </div>
+              )}
+
+              {/* บางชิ้นไม่ว่างวันนั้น (มีคนเช่าแยกไปก่อน): ยังจองได้ ร้านหาของใกล้เคียงมาแทน · ชิ้นที่หาแทนไม่ได้ ระบบไม่ให้จองตั้งแต่ปฏิทิน */}
+              {substitutes.length > 0 && (
+                <div role="status" className="mb-4 rounded-xl bg-[#FFF3B0] px-4 py-3 text-base text-[#263544]">
+                  <p className="font-semibold">
+                    วันที่เลือก {substitutes.map((p) => p.name).join(', ')} ไม่อยู่ที่ร้าน
+                  </p>
+                  <p className="mt-0.5 text-[#263544]/75">มีลูกค้าเช่าชิ้นนี้ไปก่อน ร้านจะหาของที่ใกล้เคียงมาแทนให้</p>
+                  <label className="mt-2 flex cursor-pointer items-start gap-3">
+                    <input
+                      type="checkbox"
+                      checked={pieceSubstitute}
+                      onChange={(e) => setPieceSubstitute(e.target.checked)}
+                      className="mt-0.5 h-5 w-5 shrink-0 accent-[#E5457F]"
+                    />
+                    <span>
+                      ยอมรับของทดแทน ซึ่งแบบหรือสีอาจต่างจากรูปเล็กน้อย
+                      <span className="block text-sm text-[#263544]/70">
+                        ราคาเท่าเดิม · ร้านจะแจ้งรายละเอียดในหน้าออเดอร์ · ถ้าหาไม่ได้ คืนค่าชิ้นนั้น
+                        {substitutes.some((p) => piecePriceOf[p.id] != null) &&
+                          ` (${substitutes
+                            .filter((p) => piecePriceOf[p.id] != null)
+                            .map((p) => `${p.name} ${formatBaht(piecePriceOf[p.id])}`)
+                            .join(', ')})`}
                       </span>
                     </span>
                   </label>

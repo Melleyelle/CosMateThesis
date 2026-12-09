@@ -9,6 +9,7 @@ import { piecePrices, type PieceSettings } from '@/utils/customer/rentalPrice'
 import { PHASE_LABEL, type PricePhase } from '@/utils/rentalTiers'
 import { isPieceOpen, pieceRulesOf } from '@/utils/saveInclusionPrices'
 import { formatBaht } from '@/utils/dateUtils'
+import { PIECE_SLOTS, isPieceSlot } from '@/utils/pieceSlots'
 
 type Props = {
   inclusions: ProductInclusion[]
@@ -92,7 +93,7 @@ export default function InclusionsCard({ inclusions, onChange, pricing, pieceSet
   function addInclusion() {
     // รายการใหม่อยู่บนสุด ไม่ต้องเลื่อนลงไปกรอกท้ายรายการ
     onChange([
-      { id: makeId(), name: '', imageUrl: '', rentMode: 'off', weight: 2, price: '', laundryFee: '', shoeProductId: '' },
+      { id: makeId(), name: '', imageUrl: '', rentMode: 'off', weight: 2, price: '', laundryFee: '', shoeProductId: '', noSubstitute: false, slot: '' },
       ...inclusions,
     ])
   }
@@ -268,6 +269,37 @@ export default function InclusionsCard({ inclusions, onChange, pricing, pieceSet
                     disabled={!isPieceOpen(item)}
                   />
                 </div>
+
+                {/* ชิ้นที่เปิดเช่าแยก เลือกประเภทได้ → ไปอยู่ในกาชามิกซ์ชุดหน้าหลัก (Step 42) */}
+                {isPieceOpen(item) && !item.shoeProductId && (
+                  <SelectField
+                    label="ประเภทชิ้น (ใช้สุ่มในกาชา)"
+                    value={item.slot}
+                    onChange={(v) => updateInclusion(item.id, { slot: isPieceSlot(v) ? v : '' })}
+                    options={[
+                      { value: '', label: 'ไม่เข้ากาชา' },
+                      ...PIECE_SLOTS.map((s) => ({ value: s.value, label: `${s.label} (${s.hint})` })),
+                    ]}
+                  />
+                )}
+
+                {/* เปิดเช่าแยกแล้ว ชิ้นนี้อาจไม่อยู่ที่ร้านตอนคนอื่นเช่าทั้งชุด → ร้านหาของทดแทนให้ เว้นแต่ติ๊กไว้ (Step 41) */}
+                {isPieceOpen(item) && !item.shoeProductId && (
+                  <label className="flex cursor-pointer items-start gap-2 text-sm text-gray-700">
+                    <input
+                      type="checkbox"
+                      checked={item.noSubstitute}
+                      onChange={(e) => updateInclusion(item.id, { noSubstitute: e.target.checked })}
+                      className="mt-0.5 h-4 w-4 shrink-0 accent-[#E5457F]"
+                    />
+                    <span>
+                      หาของแทนไม่ได้
+                      <span className="block text-xs text-gray-500">
+                        ติ๊กเมื่อชิ้นนี้ไม่มีของใกล้เคียงมาแทน ช่วงที่มีคนเช่าชิ้นนี้แยกไป ลูกค้าคนอื่นจะเช่าทั้งชุดตัวนั้นไม่ได้
+                      </span>
+                    </span>
+                  </label>
+                )}
 
                 {item.rentMode === 'auto' && phasePrices.length > 0 && (
                   <p className="text-xs tabular-nums text-gray-600">

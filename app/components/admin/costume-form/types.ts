@@ -1,3 +1,4 @@
+import type { PieceSlot } from '@/utils/pieceSlots'
 // รวม type ของฟอร์มทั้ง 4 สเตปไว้ที่เดียว ให้ step ต่าง ๆ import ใช้ร่วมกันได้
 
 export type FranchiseType =
@@ -66,6 +67,10 @@ export type ProductInclusion = {
   laundryFee: string // ค่าซักรีดเมื่อเช่าแยกชิ้น (ไม่บังคับ, ว่าง = 0) (product_inclusions.laundry_fee)
   // ชิ้นนี้คือรองเท้าที่มากับชุด → id สินค้ารองเท้าในคลัง ('' = ชิ้นส่วนทั่วไป) (product_inclusions.shoe_product_id, Step 19)
   shoeProductId: string
+  // ชิ้นนี้หาของแทนไม่ได้ (เช่น วิก ชิ้นเอกลักษณ์) → มีคนเช่าแยกไปแล้วช่วงไหน ช่วงนั้นเช่าทั้งชุดไม่ได้ (product_inclusions.no_substitute, Step 41)
+  noSubstitute: boolean
+  // ประเภทชิ้นสำหรับกาชามิกซ์ชุด ('' = ไม่เข้ากาชา) (product_inclusions.slot, Step 42)
+  slot: PieceSlot | ''
 }
 
 // สเตป 3 — ตรงกับตาราง product_variants และ size_charts

@@ -30,7 +30,8 @@ const TABS: TabDef[] = [
   { value: 'review', label: 'ตรวจยอดชำระ', group: 'todo', note: 'สลิปที่รอร้านยืนยัน', match: (_, t) => t === 'slip' },
   { value: 'to_ship', label: 'รอแพ็กส่ง', group: 'todo', note: 'ชำระแล้ว ต้องแพ็กและส่ง', match: (_, t) => t === 'pack' },
   // ซ้อนกับคิวอื่นได้ (เช่น รอแพ็กส่ง) — งานนี้ต้องจบก่อนส่งของ
-  { value: 'shoe_sourcing', label: 'จัดหารองเท้า', group: 'todo', note: 'ไซส์ที่ลูกค้าเลือกไม่ว่าง โทรคุยแล้วหาคู่ใกล้เคียง', match: needsShoeSourcing },
+  // value ยังเป็น shoe_sourcing ให้ลิงก์เดิมใช้ได้ · รวมรองเท้า (Step 29) และชิ้นในชุด (Step 41)
+  { value: 'shoe_sourcing', label: 'หาของทดแทน', group: 'todo', note: 'รองเท้าหรือชิ้นในชุดไม่ว่างตอนจอง ลูกค้ายอมรับของใกล้เคียงแล้ว', match: needsSourcing },
   { value: 'returning', label: 'รับคืนและตรวจ', group: 'todo', note: 'ชุดกลับมาแล้ว / เลยกำหนดคืน', match: (_, t) => t === 'inspect' || t === 'lost' },
   { value: 'refund', label: 'รอโอนเงินคืน', group: 'todo', note: 'ต้องโอนเงินคืนลูกค้า', match: (_, t) => t === 'refund' },
   { value: 'unpaid', label: 'รอลูกค้าชำระ', group: 'tracking', match: (o) => o.status === 'pending_payment' },
@@ -40,8 +41,12 @@ const TABS: TabDef[] = [
   { value: 'all', label: 'ทั้งหมด', group: 'all', match: () => true },
 ]
 
-function needsShoeSourcing(o: OrderSummary): boolean {
-  return o.status !== 'cancelled' && o.status !== 'expired' && o.lines.some((l) => l.shoeSourcing?.status === 'pending')
+function needsSourcing(o: OrderSummary): boolean {
+  return (
+    o.status !== 'cancelled' &&
+    o.status !== 'expired' &&
+    o.lines.some((l) => l.shoeSourcing?.status === 'pending' || l.substitutes.some((p) => p.status === 'pending'))
+  )
 }
 
 // คิวงานของร้าน = ช่องตัวเลขด้านบน · สถานะอื่น (ติดตาม/ปิดแล้ว/ทั้งหมด) = segmented ในแถวตัวกรอง

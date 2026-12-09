@@ -46,6 +46,10 @@ export async function saveInclusionPrices(
       price_weight: rules[index].weight,
       // ส่งเฉพาะเมื่อมีรองเท้า — ชุดทั่วไปยังบันทึกได้แม้ยังไม่ได้รัน Step 19
       ...(inc.shoeProductId ? { shoe_product_id: inc.shoeProductId } : {}),
+      // หาของแทนไม่ได้ (Step 41) · ส่งเฉพาะที่ติ๊ก ฐานข้อมูลที่ยังไม่ได้รันจะไม่สนใจค่านี้
+      ...(isPieceOpen(inc) && !inc.shoeProductId && inc.noSubstitute ? { no_substitute: true } : {}),
+      // ประเภทชิ้นสำหรับกาชา (Step 42) · ส่งเฉพาะที่เลือก
+      ...(isPieceOpen(inc) && !inc.shoeProductId && inc.slot ? { slot: inc.slot } : {}),
     })),
   })
   if (!error) return null

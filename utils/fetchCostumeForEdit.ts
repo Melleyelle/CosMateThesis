@@ -1,6 +1,7 @@
 import { createClient } from '@/utils/client'
 import { EMPTY_PRICING, type CostumeFormData, type PieceWeight, type ProductPricing } from '@/app/components/admin/costume-form/types'
 import { isAutoCost, suggestedPrices } from '@/utils/rentalTiers'
+import { isPieceSlot } from '@/utils/pieceSlots'
 
 // โหลดข้อมูลชุดเดิมทั้งหมดมาใส่ในฟอร์มเดียวกับหน้า "เพิ่มชุดใหม่" เพื่อแก้ไข
 // id ของ variant/item ที่ได้จากตรงนี้เป็น id จริงจากฐานข้อมูล (ใช้แยกของเดิม/ของใหม่ตอนบันทึก)
@@ -69,6 +70,18 @@ export async function fetchCostumeForEdit(productId: string): Promise<{
     .select('id, price_weight')
     .eq('product_id', productId)
   const weightById = new Map((weightError ? [] : (weightRows ?? [])).map((r) => [r.id, r.price_weight as PieceWeight | null]))
+  // หาของแทนไม่ได้ (Step 41) ดึงแยก — ยังไม่ได้รัน SQL ก็เปิดฟอร์มได้ (ไม่ติ๊ก)
+  const { data: subRows, error: subError } = await supabase
+    .from('product_inclusions')
+    .select('id, no_substitute')
+    .eq('product_id', productId)
+  const noSubById = new Map((subError ? [] : (subRows ?? [])).map((r) => [r.id, !!r.no_substitute]))
+  // ประเภทชิ้นสำหรับกาชา (Step 42) ดึงแยก — ยังไม่ได้รัน SQL ก็เปิดฟอร์มได้
+  const { data: slotRows, error: slotError } = await supabase
+    .from('product_inclusions')
+    .select('id, slot')
+    .eq('product_id', productId)
+  const slotById = new Map((slotError ? [] : (slotRows ?? [])).map((r) => [r.id, isPieceSlot(r.slot) ? r.slot : ('' as const)]))
 
   const inclusions = (data.product_inclusions ?? [])
     .slice()
@@ -85,6 +98,8 @@ export async function fetchCostumeForEdit(productId: string): Promise<{
         price,
         laundryFee: laundryById.get(inc.id) ?? '',
         shoeProductId: shoeById.get(inc.id) ?? '',
+        noSubstitute: noSubById.get(inc.id) ?? false,
+        slot: slotById.get(inc.id) ?? '',
       }
     })
 

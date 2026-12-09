@@ -24,6 +24,25 @@ export type OrderLine = {
   bundledWith: string | null
   // รองเท้าไซส์ที่เลือกไม่ว่างตอนจอง ร้านต้องจัดหาคู่ใกล้เคียงให้ (Step 29) · null = ไม่ต้องจัดหา
   shoeSourcing: ShoeSourcing | null
+  // ชิ้นที่ไม่ว่างตอนจอง ร้านหาของทดแทนให้ (Step 41) · [] = ไม่มี
+  substitutes: PieceSubstitute[]
+}
+
+// ค่าชิ้นที่หาของแทนไม่ได้ รวมเข้ายอดคืนเงินตอนตรวจรับคืน (admin_receive_and_inspect ของ Step 41)
+export function pieceRefundOf(order: OrderSummary): number {
+  return order.lines.reduce(
+    (sum, l) => sum + l.substitutes.reduce((s, p) => s + (p.status === 'refund' ? p.amount : 0), 0),
+    0,
+  )
+}
+
+export type PieceSubstitute = {
+  id: string
+  name: string
+  status: ShoeSourcingStatus
+  amount: number // หาไม่ได้ = คืนเท่านี้ (ราคาเช่าแยกของชิ้นตอนจอง)
+  note: string | null // โน้ตภายในร้าน
+  message: string | null // ข้อความถึงลูกค้า
 }
 
 // ค่ารองเท้าที่หาไม่ได้ รวมเข้ายอดคืนเงินตอนตรวจรับคืน (admin_receive_and_inspect ของ Step 29)
@@ -37,6 +56,7 @@ export type ShoeSourcing = {
   size: string | null
   amount: number // หาไม่ได้ = คืนค่ารองเท้าเท่านี้ (ราคาชิ้นรองเท้าตอนจอง)
   note: string | null // โน้ตของแอดมิน (ดึงเฉพาะฝั่งแอดมิน)
+  message: string | null // ข้อความถึงลูกค้า (Step 41)
 }
 
 export type OrderSummary = {
@@ -134,6 +154,17 @@ type OrderRow = {
         shoe_sourcing_size?: string | null
         shoe_sourcing_amount?: number | string | null
         shoe_sourcing_note?: string | null
+        shoe_sourcing_message?: string | null
+        order_item_substitutes?:
+          | {
+              id: string
+              piece_name: string
+              status: ShoeSourcingStatus
+              amount: number | string
+              note?: string | null
+              customer_message: string | null
+            }[]
+          | null
         product_items?: { item_code: string } | null
         product_variants: {
           size: string
@@ -154,13 +185,15 @@ const ORDER_COLUMNS = `
 `
 // ship_carrier ต้องรัน SQL Step 20 ก่อน
 
-// parent_item_id ต้องรัน SQL Step 19 ก่อน · shoe_sourcing_* ต้องรัน Step 29 (ยังไม่รัน = ดึงแบบไม่มี ดู selectOrders)
-// โน้ตจัดหารองเท้าเป็นของร้าน ดึงเฉพาะฝั่งแอดมิน
-function lineColumns(admin: boolean, sourcing: boolean): string {
+// parent_item_id ต้องรัน SQL Step 19 ก่อน · shoe_sourcing_* ต้องรัน Step 29 · ของทดแทน/ข้อความถึงลูกค้าต้องรัน Step 41
+// (ยังไม่รัน = ดึงแบบไม่มี ดู selectOrders) · โน้ตจัดหาเป็นของร้าน ดึงเฉพาะฝั่งแอดมิน
+// level: 0 = ก่อน Step 29 · 1 = Step 29 · 2 = Step 41
+function lineColumns(admin: boolean, level: 0 | 1 | 2): string {
   return `
   id, parent_item_id, start_date, end_date, rental_price, rental_days, base_rental_price, extra_day_rate, extra_days_fee,
   deposit_amount, laundry_fee, pieces,
-  ${sourcing ? `shoe_sourcing_status, shoe_sourcing_size, shoe_sourcing_amount,${admin ? ' shoe_sourcing_note,' : ''}` : ''}
+  ${level >= 1 ? `shoe_sourcing_status, shoe_sourcing_size, shoe_sourcing_amount,${admin ? ' shoe_sourcing_note,' : ''}` : ''}
+  ${level >= 2 ? `shoe_sourcing_message, order_item_substitutes ( id, piece_name, status, amount, customer_message${admin ? ', note' : ''} ),` : ''}
   ${admin ? 'product_items ( item_code ),' : ''}
   product_variants ( size, products ( id, name, cover_image_url ) )
 `
@@ -171,9 +204,11 @@ async function selectOrders<T>(
   admin: boolean,
   run: (columns: string) => PromiseLike<{ data: T; error: { message: string } | null }>,
 ): Promise<{ data: T; error: { message: string } | null }> {
-  const res = await run(`${ORDER_COLUMNS}, order_items ( ${lineColumns(admin, true)} )`)
+  const latest = await run(`${ORDER_COLUMNS}, order_items ( ${lineColumns(admin, 2)} )`)
+  if (!latest.error || !/order_item_substitutes|shoe_sourcing_message/.test(latest.error.message)) return latest
+  const res = await run(`${ORDER_COLUMNS}, order_items ( ${lineColumns(admin, 1)} )`)
   if (!res.error || !res.error.message.includes('shoe_sourcing')) return res
-  return run(`${ORDER_COLUMNS}, order_items ( ${lineColumns(admin, false)} )`)
+  return run(`${ORDER_COLUMNS}, order_items ( ${lineColumns(admin, 0)} )`)
 }
 
 function daysInclusive(start: string, end: string): number {
@@ -248,8 +283,17 @@ function orderLines(items: NonNullable<OrderRow['order_items']>): OrderLine[] {
               size: i.shoe_sourcing_size ?? null,
               amount: Number(i.shoe_sourcing_amount ?? 0),
               note: i.shoe_sourcing_note ?? null,
+              message: i.shoe_sourcing_message ?? null,
             }
           : null,
+        substitutes: (i.order_item_substitutes ?? []).map((p) => ({
+          id: p.id,
+          name: p.piece_name,
+          status: p.status,
+          amount: Number(p.amount ?? 0),
+          note: p.note ?? null,
+          message: p.customer_message ?? null,
+        })),
       }))
   const parents = lines.filter((l) => !l.parentLineId).sort((a, b) => a.startDate.localeCompare(b.startDate))
   return parents.flatMap((p) => [p, ...lines.filter((l) => l.parentLineId === p.id)])

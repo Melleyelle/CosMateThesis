@@ -314,6 +314,8 @@ function CheckoutInner() {
         ...(r.shoeVariantId ? { shoe_variant_id: r.shoeVariantId } : {}),
         // ยอมรับคู่ใกล้เคียง (Step 29) · ส่งเฉพาะตอนเลือก ฐานข้อมูลที่ยังไม่ได้รัน Step 29 จะไม่สนใจค่านี้
         ...(r.shoeVariantId && r.shoeSubstitute ? { shoe_substitute: true } : {}),
+        // ยอมรับของทดแทนของชิ้นในชุด (Step 41)
+        ...(r.substitute ? { substitute: true } : {}),
       })),
       p_ship_name: address.name.trim(),
       p_ship_phone: address.phone,
@@ -729,6 +731,9 @@ function CheckoutInner() {
                       รองเท้า: EU {l.shoe.size}
                       {l.request.shoeSubstitute && ' · ถ้าไซส์นี้ไม่ว่าง ร้านจัดหาคู่ใกล้เคียงให้'}
                     </p>
+                  )}
+                  {l.request.substitute && (
+                    <p className="text-[#263544]/80">ยอมรับของทดแทน ถ้าบางชิ้นไม่อยู่ที่ร้านวันนั้น</p>
                   )}
                   {!!l.price?.shoeDiscount && (
                     <p className="text-[#263544]/80">ไม่รับรองเท้า (−{formatBaht(l.price.shoeDiscount)})</p>

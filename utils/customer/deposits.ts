@@ -8,7 +8,9 @@ import type { PricePhase } from '@/utils/rentalTiers'
 export type DepositQuoteItem = { variantId: string; startDate: string; rentalDays: number; pieces?: string[] }
 
 // price = ค่าเช่าเต็มชุดวันแรกของตัวที่จะได้ (ก่อนหักรองเท้า) · deposit = มัดจำของรายการนี้ (แยกชิ้นคิดแล้ว)
-export type LineQuote = { price: number; deposit: number; phase: PricePhase | null }
+// substitutes = ชิ้นที่ไม่ว่างในวันนั้น ร้านหาของใกล้เคียงให้ ลูกค้าต้องยอมรับก่อนจอง (Step 41 · ยังไม่ได้รัน = [])
+export type SubstitutePiece = { id: string; name: string }
+export type LineQuote = { price: number; deposit: number; phase: PricePhase | null; substitutes: SubstitutePiece[] }
 
 // ตามลำดับรายการ · null ในรายการ = ช่วงนั้นไม่มีตัวว่าง
 export async function quoteLines(items: DepositQuoteItem[], delivery: DeliveryMethod): Promise<(LineQuote | null)[] | null> {
@@ -24,9 +26,11 @@ export async function quoteLines(items: DepositQuoteItem[], delivery: DeliveryMe
     p_delivery_method: delivery,
   })
   if (error || !Array.isArray(data)) return null
-  type Row = { price: number | string; deposit: number | string; phase: PricePhase | null } | null
+  type Row = { price: number | string; deposit: number | string; phase: PricePhase | null; substitutes?: SubstitutePiece[] } | null
   return (data as Row[]).map((d) =>
-    d == null ? null : { price: Number(d.price), deposit: Number(d.deposit), phase: d.phase ?? null },
+    d == null
+      ? null
+      : { price: Number(d.price), deposit: Number(d.deposit), phase: d.phase ?? null, substitutes: d.substitutes ?? [] },
   )
 }
 

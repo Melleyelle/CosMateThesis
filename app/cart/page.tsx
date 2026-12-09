@@ -11,6 +11,7 @@ import CostumeGridCard from '@/app/components/customer/CostumeGridCard'
 import {
   MAX_ITEMS_PER_ORDER,
   cartKeyOf as keyOf,
+  setCartItemSubstitute,
   encodeCheckoutItems,
   parseDelivery,
   removeFromCart,
@@ -216,8 +217,17 @@ export default function CartPage() {
     setSelected((prev) => prev.filter((x) => x !== keyOf(item)))
   }
 
+  // ชิ้นที่ไม่ว่างวันนั้น (ร้านหาของทดแทน) ตามตัวที่จะได้จริง · ต้องยอมรับก่อนไปชำระเงิน
+  const substitutesOf = (item: CartItem) => quotes[keyOf(item)]?.substitutes ?? []
+  const needsConsent = selectedItems.some((i) => substitutesOf(i).length > 0 && !i.substitute)
+
+  function acceptSubstitute(item: CartItem) {
+    const next = setCartItemSubstitute(item, true)
+    setSelected((prev) => prev.map((x) => (x === keyOf(item) ? keyOf(next) : x)))
+  }
+
   function handleCheckout() {
-    if (selectedItems.length === 0) return
+    if (selectedItems.length === 0 || needsConsent) return
     router.push(`/checkout?items=${encodeCheckoutItems(selectedItems)}&delivery=${delivery}`)
   }
 
@@ -335,6 +345,11 @@ export default function CartPage() {
                                   {!!line?.shoeDiscount && (
                                     <p className="text-base text-[#263544]/70">ไม่รับรองเท้า (−{formatBaht(line.shoeDiscount)})</p>
                                   )}
+                                  {substitutesOf(item).length > 0 && item.substitute && (
+                                    <p className="text-base text-[#263544]/70">
+                                      ร้านหาของทดแทน: {substitutesOf(item).map((p) => p.name).join(', ')}
+                                    </p>
+                                  )}
                                   {line?.pieceNames && (
                                     <p className="text-base text-[#263544]/70">
                                       เช่าแยกชิ้น: <span className="text-[#263544]">{line.pieceNames.join(', ')}</span>
@@ -380,6 +395,15 @@ export default function CartPage() {
                                 )}
                               </div>
         
+                              {status === 'ok' && substitutesOf(item).length > 0 && !item.substitute && (
+                                <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-[#FFF3B0] px-3 py-2 text-base text-[#263544]">
+                                  <WarningCircleIcon size={16} className="flex-shrink-0" />
+                                  วันนั้น {substitutesOf(item).map((p) => p.name).join(', ')} ไม่อยู่ที่ร้าน ร้านจะหาของใกล้เคียงมาแทน (ราคาเท่าเดิม หาไม่ได้คืนค่าชิ้น)
+                                  <button type="button" onClick={() => acceptSubstitute(item)} className="font-semibold underline">
+                                    ยอมรับของทดแทน
+                                  </button>
+                                </div>
+                              )}
                               {status !== 'ok' && (
                                 <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-[#FFF3B0] px-3 py-2 text-base text-[#263544]">
                                   <WarningCircleIcon size={16} className="flex-shrink-0" />
@@ -458,10 +482,10 @@ export default function CartPage() {
             <button
               type="button"
               onClick={handleCheckout}
-              disabled={selectedItems.length === 0}
+              disabled={selectedItems.length === 0 || needsConsent}
               className="lift focus-ring mt-5 w-full rounded-full border border-line bg-brand py-4 text-lg font-bold text-white active:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-40"
             >
-              {selectedItems.length === 0 ? 'เลือกรายการก่อน' : 'ไปชำระเงิน'}
+              {selectedItems.length === 0 ? 'เลือกรายการก่อน' : needsConsent ? 'ยอมรับของทดแทนก่อน' : 'ไปชำระเงิน'}
             </button>
           </aside>
         </div>

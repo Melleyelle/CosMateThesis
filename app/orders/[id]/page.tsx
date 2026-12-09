@@ -477,8 +477,23 @@ export default function OrderPage() {
                           : line.shoeSourcing.status === 'sourced'
                             ? 'ร้านจัดหาคู่ใกล้เคียงให้แล้ว'
                             : `หาคู่ใกล้เคียงไม่ได้ ร้านคืนค่ารองเท้า ${formatBaht(line.shoeSourcing.amount)} ให้`}
+                        {line.shoeSourcing.message && (
+                          <span className="block text-[#263544]/80">ข้อความจากร้าน: {line.shoeSourcing.message}</span>
+                        )}
                       </p>
                     )}
+                    {/* ชิ้นที่มีคนเช่าแยกไปก่อนในช่วงเดียวกัน ร้านหาของทดแทน (Step 41) */}
+                    {line.substitutes.map((p) => (
+                      <p key={p.id} className="text-[#263544]/60">
+                        {p.name}:{' '}
+                        {p.status === 'pending'
+                          ? 'ร้านกำลังหาของที่ใกล้เคียงมาแทน'
+                          : p.status === 'sourced'
+                            ? 'ร้านหาของทดแทนให้แล้ว'
+                            : `หาของทดแทนไม่ได้ ร้านคืนค่าชิ้นนี้ ${formatBaht(p.amount)} พร้อมเงินมัดจำ`}
+                        {p.message && <span className="block text-[#263544]/80">ข้อความจากร้าน: {p.message}</span>}
+                      </p>
+                    ))}
                     {line.bundledWith ? (
                       <p className="text-[#263544]/60">รองเท้าที่มากับ {line.bundledWith} · รวมในค่าเช่าชุดแล้ว</p>
                     ) : (

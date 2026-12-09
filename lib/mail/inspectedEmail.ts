@@ -10,6 +10,7 @@ export type InspectedEmailData = {
   deductions: { label: string; note: string | null; amount: number }[];
   refund: number; // ยอดที่จะโอนคืน (ตามที่ฐานข้อมูลบันทึก) รวมค่ารองเท้าที่หาไม่ได้แล้ว
   shoeRefund: number; // ค่ารองเท้าที่ร้านหาคู่ใกล้เคียงไม่ได้ คืนพร้อมมัดจำ (Step 29)
+  pieceRefund?: number; // ค่าชิ้นที่ร้านหาของทดแทนไม่ได้ คืนพร้อมมัดจำ (Step 41)
   lost: boolean; // ไม่ได้รับชุดคืน → ริบมัดจำ
   refundHours: number; // โอนคืนภายในกี่ชั่วโมง
 };
@@ -18,14 +19,16 @@ export function inspectedEmail(d: InspectedEmailData) {
   const orderUrl = orderUrlOf(d.orderId);
   const deducted = d.deductions.reduce((s, x) => s + x.amount, 0);
   const owe = Math.max(0, deducted - d.deposit);
-  const shoeNote = d.shoeRefund > 0 ? ` (รวมค่ารองเท้าที่ร้านหาให้ไม่ได้ ${baht(d.shoeRefund)})` : '';
+  const pieceRefund = d.pieceRefund ?? 0;
+  const extra = d.shoeRefund + pieceRefund;
+  const shoeNote = extra > 0 ? ` (รวมค่าของที่ร้านหาให้ไม่ได้ ${baht(extra)})` : '';
 
   const outcome = d.lost
     ? {
         subject: `แจ้งริบมัดจำออเดอร์ ${d.orderNumber}`,
         heading: 'ร้านไม่ได้รับชุดคืนตามกำหนด',
         intro: `ร้านยังไม่ได้รับชุดในออเดอร์ของคุณ และเลยกำหนดคืนมานานเกินเกณฑ์ จึงริบมัดจำ ${baht(d.deposit)}
-          ${d.shoeRefund > 0 ? `ส่วนค่ารองเท้าที่ร้านหาให้ไม่ได้ ${baht(d.shoeRefund)} ร้านจะโอนคืนตามปกติ ` : ''}หากคุณส่งชุดคืนแล้ว กรุณาติดต่อร้านพร้อมเลขพัสดุโดยเร็ว`,
+          ${extra > 0 ? `ส่วนค่าของที่ร้านหาให้ไม่ได้ ${baht(extra)} ร้านจะโอนคืนตามปกติ ` : ''}หากคุณส่งชุดคืนแล้ว กรุณาติดต่อร้านพร้อมเลขพัสดุโดยเร็ว`,
       }
     : owe > 0
       ? {
@@ -58,6 +61,7 @@ export function inspectedEmail(d: InspectedEmailData) {
       ),
     ),
     ...(d.shoeRefund > 0 ? [row('คืนค่ารองเท้า (ร้านหาคู่ใกล้เคียงไม่ได้)', `+${baht(d.shoeRefund)}`)] : []),
+    ...(pieceRefund > 0 ? [row('คืนค่าชิ้นที่ร้านหาของทดแทนไม่ได้', `+${baht(pieceRefund)}`)] : []),
     owe > 0 ? row('ต้องชำระเพิ่ม', `<span style="color:${DANGER}">${baht(owe)}</span>`) : row('ยอดที่จะได้คืน', baht(d.refund)),
   ];
 
@@ -79,6 +83,7 @@ export function inspectedEmail(d: InspectedEmailData) {
     `ออเดอร์ ${d.orderNumber} · มัดจำ ${baht(d.deposit)}`,
     ...d.deductions.map((x) => `หัก ${x.label}${x.note ? ` (${x.note})` : ''}: −${baht(x.amount)}`),
     d.shoeRefund > 0 ? `คืนค่ารองเท้า (ร้านหาคู่ใกล้เคียงไม่ได้): +${baht(d.shoeRefund)}` : '',
+    pieceRefund > 0 ? `คืนค่าชิ้นที่ร้านหาของทดแทนไม่ได้: +${baht(pieceRefund)}` : '',
     owe > 0 ? `ต้องชำระเพิ่ม: ${baht(owe)}` : `ยอดที่จะได้คืน: ${baht(d.refund)}`,
     orderUrl ? `ดูออเดอร์: ${orderUrl}` : '',
   ]

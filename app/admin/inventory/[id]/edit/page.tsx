@@ -142,7 +142,10 @@ export default function EditCostumePage() {
       p_images: images
         .filter((img) => img.uploadedUrl)
         .map((img, index) => ({ url: img.uploadedUrl, display_order: index })),
+      // ส่ง id เดิมไปด้วย ให้ update_costume (Step 41) แก้แถวเดิมแทนการสร้างใหม่ — id ชิ้นที่การจองอ้างอิงจะไม่เปลี่ยน
+      // แถวใหม่ในฟอร์มมี id ชั่วคราวที่ไม่ตรงกับแถวไหน ฐานข้อมูลจึงสร้างแถวใหม่ให้
       p_inclusions: inclusions.map((inc, index) => ({
+        id: inc.id,
         name: inc.name,
         image_url: inc.imageUrl,
         display_order: index,

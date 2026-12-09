@@ -24,7 +24,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   const admin = await adminOrError();
   if (admin instanceof NextResponse) return admin;
 
-  const [{ data }, { data: dedRows }, { data: shoeRows }, { data: returnHours }] = await Promise.all([
+  const [{ data }, { data: dedRows }, { data: shoeRows }, { data: returnHours }, { data: pieceRows }] = await Promise.all([
     admin
       .from('orders')
       .select('id, user_id, order_number, status, ship_name, deposit_total, refund_amount')
@@ -35,6 +35,12 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     admin.from('order_items').select('shoe_sourcing_amount').eq('order_id', orderId).eq('shoe_sourcing_status', 'refund'),
     // ค่ากลางของร้าน (Step 32) ยังไม่ได้รัน SQL = ใช้ค่าสำรอง
     admin.rpc('get_deposit_return_hours'),
+    // ค่าชิ้นที่หาของทดแทนไม่ได้ (Step 41) · ยังไม่ได้รัน SQL = error → ถือว่าไม่มี
+    admin
+      .from('order_item_substitutes')
+      .select('amount, order_items!inner ( order_id )')
+      .eq('order_items.order_id', orderId)
+      .eq('status', 'refund'),
   ]);
   const order = data as unknown as OrderRow | null;
   if (!order) return NextResponse.json({ error: 'ORDER_NOT_FOUND' }, { status: 404 });
@@ -59,6 +65,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
       (sum, r) => sum + Number(r.shoe_sourcing_amount ?? 0),
       0,
     ),
+    pieceRefund: ((pieceRows ?? []) as { amount: number | string | null }[]).reduce((sum, r) => sum + Number(r.amount ?? 0), 0),
     lost,
     refundHours: Number(returnHours) || DEFAULT_DEPOSIT_RETURN_HOURS,
   });

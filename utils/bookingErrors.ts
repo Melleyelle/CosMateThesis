@@ -24,6 +24,7 @@ const MESSAGES: Record<string, string> = {
   INVALID_REFUND_STATUS: 'สถานะการคืนเงินไม่ถูกต้อง',
   INVALID_PIECES: 'บางชิ้นที่เลือกไม่เปิดให้เช่าแยกแล้ว กรุณากลับไปเลือกชิ้นใหม่',
   // Step 19 · รองเท้าที่มากับชุด
+  PIECES_NEED_SUBSTITUTE: 'บางชิ้นของชุดเพิ่งถูกเช่าไปในวันนั้น กลับไปที่ตะกร้าแล้วกด "ยอมรับของทดแทน" หรือเลือกวันใหม่',
   SHOE_UNAVAILABLE: 'รองเท้าไซส์ที่เลือกเพิ่งถูกจองไปในช่วงนี้ กรุณาเลือกไซส์รองเท้าหรือวันใหม่',
   SHOE_SIZE_REQUIRED: 'กรุณาเลือกไซส์รองเท้าก่อน',
   INVALID_SHOE: 'รองเท้าที่เลือกไม่เปิดให้เช่าแล้ว กรุณากลับไปเลือกใหม่',
@@ -50,6 +51,10 @@ const MESSAGES: Record<string, string> = {
   MEMBER_NOT_FOUND: 'ไม่พบสมาชิกนี้ในระบบ',
   admin_set_member: 'ยังไม่ได้รัน SQL Step 27 (cosmate_step27_member_admin.sql)',
   // Step 29 · รองเท้าที่ร้านจัดหาให้
+  PIECE_SOURCING_PENDING: 'ยังมีชิ้นที่รอหาของทดแทน กด "หาได้แล้ว" หรือ "หาไม่ได้" ก่อน ยอดคืนเงินขึ้นกับข้อนี้',
+  PIECE_SOURCING_LOCKED: 'ออเดอร์นี้จบแล้ว แก้สถานะของทดแทนไม่ได้ (ยอดคืนเงินคำนวณไปแล้ว)',
+  PIECE_SOURCING_NOT_FOUND: 'ไม่พบรายการของทดแทนนี้ ลองรีเฟรชหน้า',
+  PIECE_SOURCING_BAD_STATUS: 'สถานะของทดแทนไม่ถูกต้อง',
   SHOE_SOURCING_PENDING: 'ยังมีรองเท้าที่รอจัดหา กด "จัดหาได้แล้ว" หรือ "หาไม่ได้" ด้านบนก่อน ยอดคืนเงินขึ้นกับข้อนี้',
   SHOE_SOURCING_LOCKED: 'ออเดอร์นี้จบแล้ว แก้สถานะจัดหารองเท้าไม่ได้ (ยอดคืนเงินคำนวณไปแล้ว)',
   SHOE_SOURCING_NOT_FOUND: 'รายการนี้ไม่มีรองเท้าที่ต้องจัดหา ลองรีเฟรชหน้า',
@@ -71,6 +76,7 @@ export function isDateProblem(message: string | null | undefined): boolean {
     !!message &&
     (message.includes('DATE_UNAVAILABLE') ||
       message.includes('SHOE_UNAVAILABLE') ||
+      message.includes('PIECES_NEED_SUBSTITUTE') ||
       message.includes('START_DATE_TOO_SOON') ||
       message.includes('ORDER_ROUND_MISMATCH') ||
       message.includes('INVALID_RENTAL_DAYS'))
