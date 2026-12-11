@@ -9,16 +9,24 @@ export type ShippedEmailData = {
   trackingNo: string;
   productNames: string[];
   returnBy: string | null; // วันที่ต้องส่งคืน (จัดรูปแบบแล้ว)
+  goods?: string[]; // สินค้าซื้อขาด (Step 44) เช่น "เน็ตคลุมผม × 2" · ไม่ต้องคืน
 };
 
 export function shippedEmail(d: ShippedEmailData) {
   const orderUrl = orderUrlOf(d.orderId);
-  const subject = `CosMate: จัดส่งชุดออเดอร์ ${d.orderNumber} แล้ว`;
+  const goods = d.goods ?? [];
+  // ซื้ออย่างเดียว: ไม่มีชุด ไม่มีวันคืน
+  const goodsOnly = d.productNames.length === 0 && goods.length > 0;
+  const subject = `CosMate: จัดส่ง${goodsOnly ? 'สินค้า' : 'ชุด'}ออเดอร์ ${d.orderNumber} แล้ว`;
 
   const items = d.productNames.map((n) => `<li style="margin:0 0 4px">${escapeHtml(n)}</li>`).join('');
+  const goodsItems = goods.map((n) => `<li style="margin:0 0 4px">${escapeHtml(n)}</li>`).join('');
   const html = emailLayout({
-    heading: 'ชุดของคุณออกเดินทางแล้ว',
-    intro: `สวัสดีคุณ ${escapeHtml(d.customerName)} ร้านจัดส่งชุดในออเดอร์ของคุณแล้ว
+    heading: goodsOnly ? 'สินค้าของคุณออกเดินทางแล้ว' : 'ชุดของคุณออกเดินทางแล้ว',
+    intro: goodsOnly
+      ? `สวัสดีคุณ ${escapeHtml(d.customerName)} ร้านจัดส่งสินค้าในออเดอร์ของคุณแล้ว
+        ถ้าสินค้าชำรุดหรือส่งผิด แจ้งร้านพร้อมรูปภายใน 7 วันหลังได้รับ`
+      : `สวัสดีคุณ ${escapeHtml(d.customerName)} ร้านจัดส่งชุดในออเดอร์ของคุณแล้ว
         เมื่อได้รับ <b>ลองใส่ทันที</b> ถ้าไซส์ไม่ได้หรือชุดมีปัญหา แจ้งร้านภายในวันนั้น`,
     rows: [
       row('เลขออเดอร์', escapeHtml(d.orderNumber)),
@@ -26,20 +34,25 @@ export function shippedEmail(d: ShippedEmailData) {
       row('เลขพัสดุ', `<span style="color:${BRAND};font-size:17px">${escapeHtml(d.trackingNo)}</span>`),
       d.returnBy ? row('ส่งชุดคืนภายใน', escapeHtml(d.returnBy)) : '',
     ],
-    after: items
-      ? `<p style="margin:16px 0 6px;font-size:14px;color:${MUTED}">ชุดในออเดอร์นี้</p><ul style="margin:0;padding-left:20px;font-size:15px">${items}</ul>`
-      : '',
+    after:
+      (items
+        ? `<p style="margin:16px 0 6px;font-size:14px;color:${MUTED}">ชุดในออเดอร์นี้</p><ul style="margin:0;padding-left:20px;font-size:15px">${items}</ul>`
+        : '') +
+      (goodsItems
+        ? `<p style="margin:16px 0 6px;font-size:14px;color:${MUTED}">สินค้าซื้อขาด (ไม่ต้องส่งคืน)</p><ul style="margin:0;padding-left:20px;font-size:15px">${goodsItems}</ul>`
+        : ''),
     orderUrl,
     buttonLabel: 'ดูออเดอร์และติดตามพัสดุ',
   });
 
   const text = [
     `สวัสดีคุณ ${d.customerName}`,
-    `ร้านจัดส่งชุดออเดอร์ ${d.orderNumber} แล้ว`,
+    `ร้านจัดส่ง${goodsOnly ? 'สินค้า' : 'ชุด'}ออเดอร์ ${d.orderNumber} แล้ว`,
     `ขนส่ง: ${d.carrierName}`,
     `เลขพัสดุ: ${d.trackingNo}`,
     d.returnBy ? `ส่งชุดคืนภายใน: ${d.returnBy}` : '',
     d.productNames.length ? `ชุด: ${d.productNames.join(', ')}` : '',
+    goods.length ? `สินค้า (ไม่ต้องส่งคืน): ${goods.join(', ')}` : '',
     orderUrl ? `ดูออเดอร์: ${orderUrl}` : '',
   ]
     .filter(Boolean)

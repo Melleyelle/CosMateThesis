@@ -19,6 +19,7 @@ import {
   ImageIcon,
   MapPinIcon,
   MinusCircleIcon,
+  PackageIcon,
   PhoneIcon,
   ProhibitIcon,
   ReceiptIcon,
@@ -44,9 +45,13 @@ import {
   fetchPackChecklist,
   fullAddress,
   handoverOrder,
+  isGoodsCheck,
   lateDays,
+  markGoodsRefund,
   markRefund,
   receiveAndInspect,
+  refundKindOf,
+  refundPurchase,
   returnByDate,
   setOrderStatus,
   setPieceSourcing,
@@ -131,7 +136,12 @@ export default function OrderPanel({ order, settings, today, position, onDone }:
           <InspectForm key={order.id} order={order} detail={detail} settings={settings} today={today} lostOnly={task === 'lost'} onDone={onDone} />
         )
       )}
-      {task === 'refund' && <RefundForm key={order.id} order={order} detail={detail} onDone={onDone} />}
+      {task === 'refund' &&
+        (refundKindOf(order) === 'goods' ? (
+          <GoodsRefundForm key={order.id} order={order} onDone={onDone} />
+        ) : (
+          <RefundForm key={order.id} order={order} detail={detail} onDone={onDone} />
+        ))}
       {task === 'view' && !walkIn && <WaitingNote order={order} today={today} />}
       {canWalkIn && !walkIn && (task === 'view' || task === 'lost') && (
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-subtle bg-canvas px-5 py-3">
@@ -143,7 +153,7 @@ export default function OrderPanel({ order, settings, today, position, onDone }:
         </div>
       )}
 
-      <OrderDetails order={order} detail={detail} openByDefault={task === 'view'} />
+      <OrderDetails order={order} detail={detail} openByDefault={task === 'view'} onDone={onDone} />
     </section>
   )
 }
@@ -581,7 +591,7 @@ function PackForm({ order, onDone }: { order: OrderSummary; onDone: PanelProps['
 
         <Step
           n={1}
-          title="หยิบชุดจากชั้น"
+          title={order.lines.length > 0 ? (order.purchases.length > 0 ? 'หยิบชุดและสินค้า' : 'หยิบชุดจากชั้น') : 'หยิบสินค้า'}
           hint={
             receiveBy
               ? pickup
@@ -604,6 +614,19 @@ function PackForm({ order, onDone }: { order: OrderSummary; onDone: PanelProps['
                     {l.itemCode}
                   </span>
                 )}
+              </li>
+            ))}
+            {/* สินค้าซื้อขาด (Step 44): สต็อกถูกตัดไปแล้วตอนสั่ง · ไม่ต้องคืน */}
+            {order.purchases.map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-line-subtle px-3 py-2.5">
+                <span className="inline-flex items-center gap-2 text-ink">
+                  <PackageIcon size={18} className="flex-none text-brand-strong" />
+                  <span className="font-semibold">{p.name}</span>
+                  <span className="text-sm text-secondary">สินค้าซื้อขาด</span>
+                </span>
+                <span className="whitespace-nowrap rounded-lg border border-dashed border-line px-3 py-1 text-[15px] font-bold tabular-nums text-ink">
+                  × {p.qty}
+                </span>
               </li>
             ))}
           </ul>
@@ -662,7 +685,7 @@ function PackForm({ order, onDone }: { order: OrderSummary; onDone: PanelProps['
           missing.length ? (
             <>ยังขาด: <b className="text-ink">{missing.join(' · ')}</b></>
           ) : pickup ? (
-            'ครบแล้ว ออเดอร์จะเปลี่ยนเป็น "ลูกค้าได้รับชุดแล้ว" ทันที'
+            order.hasRental ? 'ครบแล้ว ออเดอร์จะเปลี่ยนเป็น "ลูกค้าได้รับชุดแล้ว" ทันที' : 'ครบแล้ว ออเดอร์ซื้อสินค้าจะเสร็จสิ้นทันที'
           ) : (
             'ครบแล้ว ลูกค้าจะเห็นเลขพัสดุ รูป และเช็กลิสต์ทันที'
           )
@@ -796,7 +819,11 @@ function InspectForm({
   useEffect(() => {
     if (detail && !packing) fetchPackChecklist(order).then(setFallbackList)
   }, [detail, packing, order])
-  const checklist = useMemo(() => packing?.checklist.map((c) => c.name) ?? fallbackList ?? [], [packing, fallbackList])
+  // สินค้าซื้อขาดไม่ต้องคืน → ตัดออกจากเช็กลิสต์รับคืน
+  const checklist = useMemo(
+    () => (packing?.checklist.map((c) => c.name) ?? fallbackList ?? []).filter((n) => !isGoodsCheck(n)),
+    [packing, fallbackList],
+  )
   const isReceived = (name: string) => received[name] !== false
 
   function toggleReceived(name: string) {
@@ -1173,6 +1200,70 @@ function RefundForm({ order, detail, onDone }: { order: OrderSummary; detail: Or
   )
 }
 
+// คืนเงินค่าสินค้าหลังได้รับของ (Step 44) · แยกจากมัดจำ: goods_refund_* ไม่ถูก admin_receive_and_inspect เขียนทับ
+function GoodsRefundForm({ order, onDone }: { order: OrderSummary; onDone: PanelProps['onDone'] }) {
+  const { copied, copy } = useCopy()
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const refunded = order.purchases.filter((p) => p.refundedQty > 0)
+
+  async function mark(status: 'transferred' | 'failed') {
+    if (status === 'failed' && !confirm(`บันทึกว่าโอนคืนค่าสินค้า ${order.orderNumber} ไม่สำเร็จ? (เช่น เลขบัญชีผิด)`)) return
+    setSaving(true)
+    setError(null)
+    const { error: err } = await markGoodsRefund(order.id, status)
+    setSaving(false)
+    if (err) return setError(translateRpcError(err))
+    onDone(status === 'failed' ? `บันทึกว่าโอนคืนค่าสินค้า ${order.orderNumber} ไม่สำเร็จ` : `บันทึกโอนคืนค่าสินค้า ${order.orderNumber} แล้ว`)
+  }
+
+  return (
+    <>
+      <div className="flex flex-col gap-3 p-5 text-[15px]">
+        {order.goodsRefundStatus === 'failed' && <ErrorBox>โอนครั้งก่อนไม่สำเร็จ ตรวจเลขบัญชีกับลูกค้าก่อนโอนใหม่</ErrorBox>}
+        <div className="flex items-baseline justify-between">
+          <span className="text-secondary">คืนเงินค่าสินค้า</span>
+          <span className="text-2xl font-bold text-brand-strong">{formatBaht(order.goodsRefundAmount)}</span>
+        </div>
+        {order.refundAccountNumber ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-line px-4 py-3">
+            <div>
+              <p className="font-semibold text-ink">{order.refundAccountName}</p>
+              <p className="text-secondary">
+                {order.refundBank} · <span className="font-mono font-semibold text-ink">{order.refundAccountNumber}</span>
+              </p>
+            </div>
+            <button type="button" onClick={() => copy('acc', order.refundAccountNumber ?? '')} className={secondaryButtonClass}>
+              {copied === 'acc' ? <CheckIcon size={16} weight="bold" /> : <CopyIcon size={16} />}
+              {copied === 'acc' ? 'คัดลอกแล้ว' : 'คัดลอกเลขบัญชี'}
+            </button>
+          </div>
+        ) : (
+          <ErrorBox>ลูกค้ายังไม่ได้ระบุบัญชีรับเงินคืน ติดต่อลูกค้าที่ {order.shipPhone}</ErrorBox>
+        )}
+        {refunded.length > 0 && (
+          <div className="flex flex-col gap-1 rounded-control bg-canvas px-4 py-3 text-sm">
+            {refunded.map((p) => (
+              <Row key={p.id} label={`${p.name} × ${p.refundedQty}${p.refundReason ? ` · ${p.refundReason}` : ''}`} value={formatBaht(p.refundAmount)} />
+            ))}
+          </div>
+        )}
+        {error && <ErrorBox>{error}</ErrorBox>}
+      </div>
+      <Footer hint="โอนผ่านแอปธนาคารก่อน แล้วค่อยกดบันทึก">
+        {order.goodsRefundStatus === 'pending' && (
+          <button type="button" onClick={() => mark('failed')} disabled={saving} className="rounded-full px-3 py-2 text-sm font-medium text-danger hover:bg-danger-subtle">
+            โอนไม่สำเร็จ
+          </button>
+        )}
+        <button type="button" onClick={() => mark('transferred')} disabled={saving || !order.refundAccountNumber} className={primaryButtonClass}>
+          {saving ? 'กำลังบันทึก…' : 'โอนสำเร็จ'}
+        </button>
+      </Footer>
+    </>
+  )
+}
+
 // ---------------------------------------------------------------------------
 // สถานะที่ร้านไม่ต้องทำอะไร: บอกว่ากำลังรออะไร
 // ---------------------------------------------------------------------------
@@ -1180,6 +1271,15 @@ function RefundForm({ order, detail, onDone }: { order: OrderSummary; detail: Or
 function WaitingNote({ order, today }: { order: OrderSummary; today: string }) {
   const late = lateDays(order, today)
   const returnBy = returnByDate(order)
+  if (!order.hasRental && (order.status === 'shipped' || order.status === 'pending_payment')) {
+    return (
+      <p className="px-5 py-5 text-[15px] text-secondary">
+        {order.status === 'shipped'
+          ? `สินค้ากำลังเดินทาง (${order.shipTrackingNo ?? 'ไม่มีเลขพัสดุ'}) รอลูกค้ากดได้รับ ถ้าไม่กด ระบบปิดออเดอร์ให้เองหลังส่ง 7 วัน`
+          : 'รอลูกค้าชำระเงิน ถ้าเลยเวลาระบบจะตั้งหมดอายุและคืนสินค้าเข้าสต็อกให้เอง'}
+      </p>
+    )
+  }
   const text: Record<string, string> = {
     pending_payment: 'รอลูกค้าชำระเงิน ถ้าเลยเวลาระบบจะตั้งหมดอายุและปลดล็อกชุดให้เอง',
     shipped: `ชุดกำลังเดินทาง (${order.shipTrackingNo ?? 'ไม่มีเลขพัสดุ'}) รอลูกค้ากดได้รับ หรือถึงวันใช้งานระบบจะเปลี่ยนให้เอง`,
@@ -1202,7 +1302,17 @@ function WaitingNote({ order, today }: { order: OrderSummary; today: string }) {
 // ข้อมูลประกอบ (พับไว้): ที่อยู่ ยอดเงิน หลักฐาน ไทม์ไลน์
 // ---------------------------------------------------------------------------
 
-function OrderDetails({ order, detail, openByDefault }: { order: OrderSummary; detail: OrderDetail | null; openByDefault: boolean }) {
+function OrderDetails({
+  order,
+  detail,
+  openByDefault,
+  onDone,
+}: {
+  order: OrderSummary
+  detail: OrderDetail | null
+  openByDefault: boolean
+  onDone: PanelProps['onDone']
+}) {
   return (
     <details open={openByDefault} className="group border-t border-line-subtle">
       <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-0.5 px-5 py-3 text-sm font-semibold text-ink hover:bg-sunken [&::-webkit-details-marker]:hidden">
@@ -1213,6 +1323,7 @@ function OrderDetails({ order, detail, openByDefault }: { order: OrderSummary; d
       <div className="grid gap-x-8 gap-y-7 px-5 pb-6 pt-2 text-sm md:grid-cols-2">
         {/* ซ้าย: ของและเงิน (เรื่องที่แอดมินถูกถามบ่อยสุด) */}
         <div className="flex min-w-0 flex-col gap-7">
+          {order.lines.length > 0 && (
           <DetailGroup icon={<TShirtIcon size={16} />} title={`ชุด (${order.lines.length})`}>
             <ul className="flex flex-col gap-3">
               {order.lines.map((l) => (
@@ -1240,12 +1351,20 @@ function OrderDetails({ order, detail, openByDefault }: { order: OrderSummary; d
               ))}
             </ul>
           </DetailGroup>
+          )}
+
+          {order.purchases.length > 0 && <PurchasesGroup order={order} onDone={onDone} />}
 
           <DetailGroup icon={<ReceiptIcon size={16} />} title="ยอดที่ลูกค้าจ่าย">
             <dl className="flex flex-col gap-1.5">
-              <MoneyRow label="ค่าเช่า" value={order.rentalTotal} />
-              <MoneyRow label="มัดจำ" value={order.depositTotal} />
+              {order.hasRental && (
+                <>
+                  <MoneyRow label="ค่าเช่า" value={order.rentalTotal} />
+                  <MoneyRow label="มัดจำ" value={order.depositTotal} />
+                </>
+              )}
               {order.laundryTotal > 0 && <MoneyRow label="ค่าซักรีด" value={order.laundryTotal} />}
+              {order.goodsTotal > 0 && <MoneyRow label="ค่าสินค้า" value={order.goodsTotal} />}
               <MoneyRow label="ค่าส่ง" value={order.shippingFee} />
               <div className="mt-1 flex items-baseline justify-between border-t border-line-subtle pt-2">
                 <dt className="font-semibold text-ink">รวม</dt>
@@ -1345,6 +1464,148 @@ function OrderDetails({ order, detail, openByDefault }: { order: OrderSummary; d
   )
 }
 
+// สินค้าซื้อขาด (Step 44) + คืนเงินรายบรรทัดหลังลูกค้าได้รับของ
+// ก่อนส่งของใช้ "ยกเลิกออเดอร์" แทน (คืนเงินทั้งก้อนและคืนสต็อกให้เอง)
+const GOODS_REFUNDABLE: OrderSummary['status'][] = ['shipped', 'active', 'returned', 'inspecting', 'completed']
+
+function PurchasesGroup({ order, onDone }: { order: OrderSummary; onDone: PanelProps['onDone'] }) {
+  const [openId, setOpenId] = useState<string | null>(null)
+  const canRefund = GOODS_REFUNDABLE.includes(order.status)
+  const goodsRefundLabel =
+    order.goodsRefundStatus === 'transferred'
+      ? `โอนคืนค่าสินค้าแล้ว${order.goodsRefundedAt ? ` · ${formatDateTime(order.goodsRefundedAt)}` : ''}`
+      : order.goodsRefundStatus === 'failed'
+        ? 'โอนคืนค่าสินค้าไม่สำเร็จ'
+        : order.goodsRefundStatus === 'pending'
+          ? 'รอโอนคืนค่าสินค้า'
+          : null
+
+  return (
+    <DetailGroup icon={<PackageIcon size={16} />} title={`สินค้าซื้อขาด (${order.purchases.length})`}>
+      <ul className="flex flex-col gap-3">
+        {order.purchases.map((p) => {
+          const left = p.qty - p.refundedQty
+          return (
+            <li key={p.id}>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-semibold text-ink">{p.name}</p>
+                  <p className="tabular-nums text-secondary">
+                    {p.qty} × {formatBaht(p.unitPrice)} · <span className="font-semibold text-ink">{formatBaht(p.lineTotal)}</span>
+                  </p>
+                  {p.refundedQty > 0 && (
+                    <p className="text-warning">
+                      คืนเงินแล้ว {p.refundedQty} ชิ้น {formatBaht(p.refundAmount)}
+                      {p.refundReason && <span className="text-secondary"> · {p.refundReason}</span>}
+                    </p>
+                  )}
+                  {p.restockedQty > 0 && <p className="text-xs text-muted">คืนเข้าสต็อก {p.restockedQty} ชิ้น</p>}
+                </div>
+                {canRefund && left > 0 && openId !== p.id && (
+                  <button type="button" onClick={() => setOpenId(p.id)} className="whitespace-nowrap text-sm font-semibold text-brand-strong hover:underline">
+                    คืนเงิน
+                  </button>
+                )}
+              </div>
+              {openId === p.id && (
+                <PurchaseRefundForm
+                  purchase={p}
+                  max={left}
+                  onCancel={() => setOpenId(null)}
+                  onDone={(msg) => {
+                    setOpenId(null)
+                    onDone(msg)
+                  }}
+                />
+              )}
+            </li>
+          )
+        })}
+      </ul>
+      {goodsRefundLabel && (
+        <p className="mt-2 flex items-center justify-between gap-3 rounded-control bg-sunken px-3 py-2 text-secondary">
+          <span>{goodsRefundLabel}</span>
+          <span className="font-semibold tabular-nums text-ink">{formatBaht(order.goodsRefundAmount)}</span>
+        </p>
+      )}
+    </DetailGroup>
+  )
+}
+
+function PurchaseRefundForm({
+  purchase,
+  max,
+  onCancel,
+  onDone,
+}: {
+  purchase: OrderSummary['purchases'][number]
+  max: number
+  onCancel: () => void
+  onDone: (message: string) => void
+}) {
+  const [qty, setQty] = useState(max)
+  const [reason, setReason] = useState('')
+  const [restock, setRestock] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const amount = purchase.unitPrice * qty
+
+  async function submit() {
+    if (!reason.trim()) return setError('กรุณาใส่เหตุผล')
+    if (!confirm(`คืนเงิน ${purchase.name} × ${qty} = ${formatBaht(amount)}?${restock ? '\nคืนเข้าสต็อกด้วย' : ''}`)) return
+    setSaving(true)
+    setError(null)
+    const { error: err } = await refundPurchase(purchase.id, qty, reason, restock)
+    setSaving(false)
+    if (err) return setError(translateRpcError(err))
+    onDone(`ตั้งคืนเงิน ${purchase.name} ${formatBaht(amount)} แล้ว · อยู่ในคิวรอโอนเงินคืน`)
+  }
+
+  const fieldClass =
+    'h-10 rounded-control border border-line bg-white px-3 text-ink outline-none placeholder:text-muted focus:ring-[3px] focus:ring-brand/25'
+
+  return (
+    <div className="mt-2 flex flex-col gap-2 rounded-control border border-line-subtle bg-canvas p-3">
+      <div className="grid gap-2 sm:grid-cols-[90px_minmax(0,1fr)]">
+        <label className="flex flex-col gap-1">
+          <span className="text-xs text-secondary">จำนวน (สูงสุด {max})</span>
+          <input
+            type="number"
+            min={1}
+            max={max}
+            value={qty}
+            onChange={(e) => setQty(Math.min(max, Math.max(1, Math.floor(Number(e.target.value) || 1))))}
+            className={`${fieldClass} tabular-nums`}
+          />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-xs text-secondary">เหตุผล (ลูกค้าเห็น)</span>
+          <input
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="เช่น ส่งผิดสี / ชำรุด / คืนเพราะยังไม่แกะซีล"
+            maxLength={300}
+            className={fieldClass}
+          />
+        </label>
+      </div>
+      <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
+        <input type="checkbox" checked={restock} onChange={(e) => setRestock(e.target.checked)} className="h-4 w-4 accent-brand-strong" />
+        ได้ของคืนมา สภาพขายต่อได้ · คืนเข้าสต็อก
+      </label>
+      {error && <ErrorBox>{error}</ErrorBox>}
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <button type="button" onClick={onCancel} className="rounded-full px-3 py-2 text-sm font-medium text-secondary hover:bg-sunken">
+          ยกเลิก
+        </button>
+        <button type="button" onClick={submit} disabled={saving} className={primaryButtonClass}>
+          {saving ? 'กำลังบันทึก…' : `คืนเงิน ${formatBaht(amount)}`}
+        </button>
+      </div>
+    </div>
+  )
+}
+
 function DetailGroup({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
   return (
     <section>
@@ -1387,7 +1648,7 @@ function RefundInfo({ order, detail }: { order: OrderSummary; detail: OrderDetai
     state = { tone: 'bg-warning-subtle text-warning', icon: <ClockIcon size={20} weight="fill" />, title: `รอโอนคืน${what}` }
   else if (order.refundStatus === 'failed')
     state = { tone: 'bg-danger-subtle text-danger', icon: <WarningCircleIcon size={20} weight="fill" />, title: 'โอนคืนไม่สำเร็จ' }
-  else if (order.status === 'completed')
+  else if (order.status === 'completed' && order.hasRental)
     state =
       order.depositTotal > 0
         ? { tone: 'bg-sunken text-ink', icon: <ProhibitIcon size={20} />, title: 'ยึดมัดจำ ไม่มียอดคืน' }

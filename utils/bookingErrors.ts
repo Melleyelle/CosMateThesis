@@ -60,6 +60,19 @@ const MESSAGES: Record<string, string> = {
   SHOE_SOURCING_NOT_FOUND: 'รายการนี้ไม่มีรองเท้าที่ต้องจัดหา ลองรีเฟรชหน้า',
   SHOE_SOURCING_BAD_STATUS: 'สถานะจัดหารองเท้าไม่ถูกต้อง',
   admin_set_shoe_sourcing: 'ยังไม่ได้รัน SQL Step 29 (cosmate_step29_shoe_sourcing.sql)',
+  // Step 44 · สินค้าซื้อขาด
+  OUT_OF_STOCK: 'สินค้าบางรายการเพิ่งหมดหรือเหลือไม่พอ กลับไปตะกร้าเพื่อปรับจำนวน',
+  INVALID_PURCHASES: 'ข้อมูลรายการสินค้าไม่ถูกต้อง กรุณากลับไปตะกร้าแล้วลองใหม่',
+  create_order: 'ยังไม่ได้รัน SQL Step 44 (cosmate_step44_consumables.sql)',
+  PURCHASE_ORDER_NO_RETURN: 'ออเดอร์ซื้อสินค้าอย่างเดียวไม่มีขั้นส่งคืนหรือตรวจสภาพ',
+  PURCHASE_NOT_FOUND: 'ไม่พบรายการสินค้านี้ ลองรีเฟรชหน้า',
+  REASON_REQUIRED: 'กรุณาใส่เหตุผล',
+  INVALID_QTY: 'จำนวนไม่ถูกต้อง',
+}
+
+// สินค้าที่หมดตอนกดยืนยัน (OUT_OF_STOCK:<id>) → id ของสินค้านั้น
+export function outOfStockId(message: string | null | undefined): string | null {
+  return message?.match(/OUT_OF_STOCK:([0-9a-f-]{36})/i)?.[1] ?? null
 }
 
 export function translateRpcError(message: string | null | undefined): string {

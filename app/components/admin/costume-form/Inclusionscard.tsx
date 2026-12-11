@@ -4,25 +4,19 @@ import { useEffect, useState } from 'react'
 import { createClient } from '@/utils/client'
 import SectionCard from './Sectioncard'
 import ImageUploadTile from './ImageUploadTile'
-import { PIECE_WEIGHTS, type PieceRentMode, type PieceWeight, type ProductInclusion, type ProductPricing } from './types'
-import { piecePrices, type PieceSettings } from '@/utils/customer/rentalPrice'
-import { PHASE_LABEL, type PricePhase } from '@/utils/rentalTiers'
-import { isPieceOpen, pieceRulesOf } from '@/utils/saveInclusionPrices'
-import { formatBaht } from '@/utils/dateUtils'
+import type { PieceRentMode, ProductInclusion } from './types'
+import { isPieceOpen } from '@/utils/saveInclusionPrices'
 import { PIECE_SLOTS, isPieceSlot } from '@/utils/pieceSlots'
 
 type Props = {
   inclusions: ProductInclusion[]
   onChange: (inclusions: ProductInclusion[]) => void
-  pricing: ProductPricing // ค่าเช่า 3 ช่วงของชุด ใช้พรีวิวราคาชิ้น
-  pieceSettings: PieceSettings
   excludeProductId?: string // หน้าแก้ไข: ไม่ให้เลือกตัวเองเป็นรองเท้า
 }
 
 const RENT_MODES: { value: PieceRentMode; label: string }[] = [
   { value: 'off', label: 'ไม่เปิดเช่าแยก' },
-  { value: 'auto', label: 'ระบบคำนวณตามระดับ' },
-  { value: 'manual', label: 'กำหนดราคาเอง' },
+  { value: 'manual', label: 'เปิดเช่าแยก' },
 ]
 
 const selectClass =
@@ -74,36 +68,16 @@ function makeId() {
   return crypto.randomUUID()
 }
 
-export default function InclusionsCard({ inclusions, onChange, pricing, pieceSettings, excludeProductId }: Props) {
+export default function InclusionsCard({ inclusions, onChange, excludeProductId }: Props) {
   const shoeOptions = useShoeOptions(excludeProductId)
   const shoeRowId = inclusions.find((inc) => inc.shoeProductId)?.id ?? null
-
-  // พรีวิวราคาชิ้นตามค่าเช่า 3 ช่วงที่กรอกใน "ต้นทุน ค่าเช่า และมัดจำ"
-  const rules = pieceRulesOf(inclusions)
-  const phasePrices = (['new', 'normal', 'old'] as const).flatMap((phase: PricePhase) => {
-    const unitPrice = { new: pricing.priceNew, normal: pricing.priceNormal, old: pricing.priceOld }[phase]
-    return unitPrice.trim() ? [{ phase, prices: piecePrices(rules, Number(unitPrice), pieceSettings) }] : []
-  })
-  const hasAuto = inclusions.some((inc) => inc.rentMode === 'auto')
-  const manualRows = inclusions.filter((inc) => inc.rentMode === 'manual' && !inc.shoeProductId)
-  const unweighted = inclusions.filter(
-    (inc) => inc.rentMode === 'off' && !inc.weight && (inc.name.trim() || inc.imageUrl),
-  ).length
 
   function addInclusion() {
     // รายการใหม่อยู่บนสุด ไม่ต้องเลื่อนลงไปกรอกท้ายรายการ
     onChange([
-      { id: makeId(), name: '', imageUrl: '', rentMode: 'off', weight: 2, price: '', laundryFee: '', shoeProductId: '', noSubstitute: false, slot: '' },
+      { id: makeId(), name: '', imageUrl: '', rentMode: 'off', price: '', laundryFee: '', shoeProductId: '', noSubstitute: false, slot: '' },
       ...inclusions,
     ])
-  }
-
-  function applySuggestedAll() {
-    onChange(
-      inclusions.map((inc) =>
-        inc.rentMode === 'manual' && !inc.shoeProductId ? { ...inc, rentMode: 'auto', weight: inc.weight ?? 2 } : inc,
-      ),
-    )
   }
 
   // เลือกรองเท้าจากคลัง → เติมชื่อ/รูป/ราคาจากสินค้ารองเท้าให้ในช่องที่ยังว่าง (แก้ต่อได้)
@@ -112,7 +86,7 @@ export default function InclusionsCard({ inclusions, onChange, pricing, pieceSet
     updateInclusion(item.id, {
       shoeProductId,
       // รองเท้าเป็นราคาตายตัวเสมอ เพราะเป็นส่วนลดตอนไม่รับรองเท้าด้วย
-      ...(shoeProductId ? { rentMode: 'manual' as const, weight: null } : {}),
+      ...(shoeProductId ? { rentMode: 'manual' as const } : {}),
       ...(shoe && !item.name.trim() ? { name: shoe.name } : {}),
       ...(shoe && !item.imageUrl && shoe.coverImageUrl ? { imageUrl: shoe.coverImageUrl } : {}),
       ...(shoe && !item.price.trim() && shoe.minPrice != null ? { price: String(shoe.minPrice) } : {}),
@@ -130,7 +104,7 @@ export default function InclusionsCard({ inclusions, onChange, pricing, pieceSet
   return (
     <SectionCard
       title="สิ่งที่รวมอยู่ในชุดนี้"
-      subtitle="เช่น เสื้อคลุม, สายรัด, ปลอกแขน — แสดงเป็น Checklist ในหน้ารายละเอียดสินค้า เลือกระดับของแต่ละชิ้น แล้วเปิดเช่าแยกเฉพาะชิ้นที่ต้องการ ระบบแบ่งราคาจากค่าเช่าทั้งชุดและลดตามช่วงของชุดจริงให้เอง · ชุดที่มีรองเท้า: เพิ่มรองเท้าเป็นสินค้ารองเท้าในคลังก่อน แล้วเลือกในช่อง &quot;เป็นรองเท้าจากคลัง&quot;"
+      subtitle="เช่น เสื้อคลุม, สายรัด, ปลอกแขน — แสดงเป็น Checklist ในหน้ารายละเอียดสินค้า เปิดเช่าแยกเฉพาะชิ้นที่ต้องการ แล้วกรอกราคาเช่าแยกของแต่ละชิ้นเอง · ชุดที่มีรองเท้า: เพิ่มรองเท้าเป็นสินค้ารองเท้าในคลังก่อน แล้วเลือกในช่อง &quot;เป็นรองเท้าจากคลัง&quot;"
       action={
         <button
           type="button"
@@ -147,28 +121,6 @@ export default function InclusionsCard({ inclusions, onChange, pricing, pieceSet
         </p>
       ) : (
         <div className="space-y-3">
-          {manualRows.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#FAFAFB] px-4 py-2.5">
-              <p className="text-xs text-gray-600">{manualRows.length} ชิ้นกำหนดราคาเอง ราคาคงที่ ไม่ลดตามช่วงของชุด</p>
-              <button
-                type="button"
-                onClick={applySuggestedAll}
-                className="rounded-full border border-gray-300 bg-white px-4 py-1.5 text-xs font-semibold text-gray-700 hover:border-gray-400"
-              >
-                ให้ระบบคำนวณทุกชิ้น
-              </button>
-            </div>
-          )}
-          {hasAuto && phasePrices.length < 3 && (
-            <p className="rounded-xl bg-[#FFF8EB] px-4 py-2.5 text-xs text-[#875200]">
-              กรอกค่าเช่าทั้ง 3 ช่วงก่อน ระบบจึงจะแสดงราคาชิ้นครบ
-            </p>
-          )}
-          {hasAuto && unweighted > 0 && (
-            <p className="rounded-xl bg-[#FFF8EB] px-4 py-2.5 text-xs text-[#875200]">
-              ยังมี {unweighted} ชิ้นที่ไม่เปิดเช่าแยกและไม่ได้เลือกระดับ ชิ้นอื่นจึงได้สัดส่วนราคาสูงเกินจริง
-            </p>
-          )}
           {inclusions.map((item, index) => (
             <div key={item.id} className="flex items-start gap-4 rounded-xl border border-gray-200 p-3">
               <div className="flex-shrink-0">
@@ -233,30 +185,14 @@ export default function InclusionsCard({ inclusions, onChange, pricing, pieceSet
                     <SelectField
                       label="การเช่าแยก"
                       value={item.rentMode}
-                      onChange={(rentMode) =>
-                        updateInclusion(item.id, {
-                          rentMode: rentMode as PieceRentMode,
-                          ...(rentMode === 'auto' && !item.weight ? { weight: 2 as const } : {}),
-                        })
-                      }
+                      onChange={(rentMode) => updateInclusion(item.id, { rentMode: rentMode as PieceRentMode })}
                       options={RENT_MODES.map((m) => ({ value: m.value, label: m.label }))}
-                    />
-                  )}
-                  {item.rentMode !== 'manual' && (
-                    <SelectField
-                      label="ระดับชิ้น"
-                      value={String(item.weight ?? '')}
-                      onChange={(v) => updateInclusion(item.id, { weight: v ? (Number(v) as PieceWeight) : null })}
-                      options={[
-                        ...(item.weight ? [] : [{ value: '', label: 'เลือกระดับ' }]),
-                        ...PIECE_WEIGHTS.map((w) => ({ value: String(w.value), label: w.label })),
-                      ]}
                     />
                   )}
                   {item.rentMode === 'manual' && (
                     <MoneyField
-                      label={item.shoeProductId ? 'ราคาเช่าแยกชิ้น *' : 'ราคาเช่าแยกชิ้น'}
-                      hint={item.shoeProductId ? 'ส่วนลดเมื่อไม่รับรองเท้า' : 'คงที่ทุกช่วง'}
+                      label="ราคาเช่าแยกชิ้น *"
+                      hint={item.shoeProductId ? 'ส่วนลดเมื่อไม่รับรองเท้า' : ''}
                       value={item.price}
                       onChange={(v) => updateInclusion(item.id, { price: v })}
                     />
@@ -301,11 +237,6 @@ export default function InclusionsCard({ inclusions, onChange, pricing, pieceSet
                   </label>
                 )}
 
-                {item.rentMode === 'auto' && phasePrices.length > 0 && (
-                  <p className="text-xs tabular-nums text-gray-600">
-                    {phasePrices.map(({ phase, prices }) => `${PHASE_LABEL[phase]} ${formatBaht(prices[item.id] ?? 0)}`).join(' · ')}
-                  </p>
-                )}
               </div>
             </div>
           ))}

@@ -523,6 +523,40 @@ export default function HowItWorksPage() {
           </div>
         </section>
 
+        {/* สินค้าซื้อขาด (Step 44): นโยบายยกเลิกและคืนสินค้า · ที่มา docs/consumables-plan.md */}
+        <section id="goods-return" className="scroll-mt-24 border-t border-line py-12 lg:grid lg:grid-cols-12 lg:gap-12">
+          <div className="lg:col-span-4">
+            <h2 className="text-h1 font-bold">ซื้อสินค้าแล้วคืนได้ไหม</h2>
+            <p className="mt-2 text-body text-secondary">
+              สินค้าใน{' '}
+              <Link href="/shop" className="font-semibold text-brand underline-offset-2 hover:underline">
+                หน้าสินค้า
+              </Link>{' '}
+              เป็นของซื้อขาด ไม่ต้องส่งคืน ไม่มีมัดจำ ซื้อพร้อมชุดเช่าได้โดยไม่เสียค่าส่งเพิ่ม
+            </p>
+          </div>
+
+          <ul className="mt-8 divide-y divide-line-subtle border-y border-line-subtle text-body lg:col-span-8 lg:mt-1">
+            <Rule when="ยังไม่ได้จ่ายเงิน">
+              ยกเลิกได้ทันที หรือปล่อยให้หมดอายุใน {PENDING_EXPIRE_MINUTES} นาที <b className="font-semibold text-brand">ไม่เสียอะไรเลย</b>
+            </Rule>
+            <Rule when="จ่ายแล้ว ร้านยังไม่ส่ง">
+              ยกเลิกได้ <b className="font-semibold text-brand">ได้ค่าสินค้าคืนเต็มจำนวน</b>
+            </Rule>
+            <Rule when="ได้ของผิด ชำรุด หรือไม่ครบ">
+              แจ้งร้านพร้อมรูป<b className="font-semibold text-brand">ภายใน 7 วัน</b>หลังได้รับ ร้านคืนเงินหรือส่งชิ้นใหม่ให้
+              และร้านออกค่าส่งเอง
+            </Rule>
+            <Rule when="เปลี่ยนใจ ยังไม่แกะซีล">
+              คืนได้<b className="font-semibold text-brand">ภายใน 7 วัน</b> คุณออกค่าส่งคืน ร้านตรวจสภาพแล้วโอนเงินคืน
+            </Rule>
+            <Rule when="เปลี่ยนใจ แกะแล้ว">
+              สินค้าที่มีป้าย &ldquo;แกะแล้วคืนไม่ได้&rdquo; เช่น เครื่องสำอาง คอนแทคเลนส์ เน็ตคลุมผม กาวติดวิก{' '}
+              <b className="font-semibold text-ink">คืนไม่ได้</b> เพื่อสุขอนามัยของลูกค้าคนต่อไป
+            </Rule>
+          </ul>
+        </section>
+
         {/* ควรทำ / อย่าทำ */}
         <section className="border-t border-line py-12">
           <h2 className="text-h1 font-bold">ดูแลชุดยังไงให้ได้มัดจำคืนครบ</h2>

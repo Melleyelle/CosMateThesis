@@ -45,7 +45,7 @@ export default function NewCostumePage() {
   const supabase = createClient()
 
   const [formData, setFormData] = useState<CostumeFormData>(EMPTY_FORM_DATA)
-  const [{ tiers, phase, pieceSettings, error: pricingConfigError }, setPhase] = usePricingConfig()
+  const { tiers, error: pricingConfigError } = usePricingConfig()
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   // กดบันทึกตอนยังไม่ครบ → แสดงสิ่งที่ขาดบนการ์ดและในแถบความคืบหน้า (ก่อนหน้านั้นไม่ขึ้นแดงใส่ระหว่างกรอก)
@@ -98,8 +98,8 @@ export default function NewCostumePage() {
       })),
       p_variants: variants.map((v) => ({
         size: v.size,
-        // ราคาเท่ากันทุกไซส์ (Step 25) — ระบบเปลี่ยนเป็นราคาเริ่มต้นของตัวที่ถูกสุดให้เองหลังบันทึกราคา
-        package_price: formData.pricing.priceNormal,
+        // ราคาเท่ากันทุกไซส์ (Step 25)
+        package_price: formData.pricing.price,
         package_days: v.packageDays || 1, // เลิกใช้แล้ว (v2) ลูกค้าเลือกจำนวนวันเอง
         deposit_amount: variantDepositOf(formData.pricing, tiers),
         deposit_return_hours: DEFAULT_DEPOSIT_RETURN_HOURS, // คอลัมน์เลิกใช้แล้ว (Step 32) RPC ยังรับค่านี้อยู่
@@ -133,7 +133,7 @@ export default function NewCostumePage() {
       : 'บันทึกช่วงไซส์ไม่สำเร็จ: หาชุดที่เพิ่งสร้างไม่พบ'
     if (sizeError) followUpErrors.push(sizeError)
 
-    // ต้นทุน ราคา 3 ช่วง มัดจำกำหนดเอง ล็อกราคา (Step 25)
+    // ต้นทุน ค่าเช่า มัดจำกำหนดเอง (Step 25/43)
     const pricingError = productId
       ? await saveProductPricing(productId, formData.pricing)
       : 'บันทึกราคาไม่สำเร็จ: หาชุดที่เพิ่งสร้างไม่พบ'
@@ -141,7 +141,7 @@ export default function NewCostumePage() {
 
     if (inclusions.some(isPieceOpen)) {
       const priceError = productId
-        ? await saveInclusionPrices(productId, inclusions, formData.pricing, pieceSettings)
+        ? await saveInclusionPrices(productId, inclusions)
         : 'บันทึกราคาแยกชิ้นไม่สำเร็จ: หาชุดที่เพิ่งสร้างไม่พบ'
       if (priceError) followUpErrors.push(priceError)
     }
@@ -217,15 +217,11 @@ export default function NewCostumePage() {
                 pricing={formData.pricing}
                 onChange={(p) => setFormData((f) => ({ ...f, pricing: p }))}
                 tiers={tiers}
-                phase={phase}
-                onPhaseChange={setPhase}
                 configError={pricingConfigError}
               />
             </FormSection>
             <FormSection id="inclusions" error={errorOf('inclusions')}>
               <InclusionsCard
-                pricing={formData.pricing}
-                pieceSettings={pieceSettings}
                 inclusions={formData.inclusions}
                 onChange={(inclusions) => setFormData((f) => ({ ...f, inclusions }))}
               />

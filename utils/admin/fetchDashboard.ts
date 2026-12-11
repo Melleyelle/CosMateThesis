@@ -158,7 +158,11 @@ export function utilization(data: DashboardData, fromISO: string, days: number):
   return locked / (rentable.length * days)
 }
 
-// รายได้ค่าเช่า + ค่าซักต่อสัปดาห์ (เริ่มวันจันทร์) ย้อนหลัง n สัปดาห์ นับตามวันที่สั่ง
+// ยอดขายสินค้าซื้อขาดสุทธิของออเดอร์ (Step 44) = ค่าสินค้า − ที่คืนเงินไปแล้ว
+export const goodsNet = (o: OrderSummary) => Math.max(0, o.goodsTotal - o.goodsRefundAmount)
+
+// รายได้ต่อสัปดาห์ (เริ่มวันจันทร์) ย้อนหลัง n สัปดาห์ นับตามวันที่สั่ง
+//   rental = ค่าเช่า + ค่าซัก · goods = ขายสินค้าสุทธิ · ไม่รวมมัดจำและค่าส่ง
 export function weeklyRevenue(orders: OrderSummary[], weeks: number) {
   const today = parseISODate(todayISO())
   const monday = new Date(today)
@@ -166,7 +170,7 @@ export function weeklyRevenue(orders: OrderSummary[], weeks: number) {
   const buckets = Array.from({ length: weeks }, (_, i) => {
     const start = new Date(monday)
     start.setDate(monday.getDate() - 7 * (weeks - 1 - i))
-    return { start: toISODate(start), total: 0, orders: 0 }
+    return { start: toISODate(start), rental: 0, goods: 0, total: 0, orders: 0 }
   })
   const firstStart = buckets[0].start
   for (const o of orders) {
@@ -174,7 +178,11 @@ export function weeklyRevenue(orders: OrderSummary[], weeks: number) {
     const day = toISODate(new Date(o.createdAt))
     if (day < firstStart) continue
     const idx = Math.min(weeks - 1, Math.floor(dayDiff(firstStart, day) / 7))
-    buckets[idx].total += o.rentalTotal + o.laundryTotal
+    const rental = o.rentalTotal + o.laundryTotal
+    const goods = goodsNet(o)
+    buckets[idx].rental += rental
+    buckets[idx].goods += goods
+    buckets[idx].total += rental + goods
     buckets[idx].orders += 1
   }
   return buckets

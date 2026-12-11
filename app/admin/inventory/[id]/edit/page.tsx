@@ -58,7 +58,7 @@ export default function EditCostumePage() {
   const supabase = createClient()
 
   const [formData, setFormData] = useState<CostumeFormData>(EMPTY_FORM_DATA)
-  const [{ tiers, phase, pieceSettings, error: pricingConfigError }, setPhase] = usePricingConfig()
+  const { tiers, error: pricingConfigError } = usePricingConfig()
   const [originalVariantIds, setOriginalVariantIds] = useState<Set<string>>(new Set())
   const [originalItemIds, setOriginalItemIds] = useState<Set<string>>(new Set())
   // รหัสอ้างอิงที่บันทึกไว้ — รหัสรูปแบบเดิม (ไม่มีสี) ใช้ต่อได้ถ้าไม่ได้เปลี่ยน
@@ -153,8 +153,8 @@ export default function EditCostumePage() {
       p_variants: variants.map((v) => ({
         id: originalVariantIds.has(v.id) ? v.id : null,
         size: v.size,
-        // ราคาเท่ากันทุกไซส์ (Step 25) — ระบบเปลี่ยนเป็นราคาเริ่มต้นของตัวที่ถูกสุดให้เองหลังบันทึกราคา
-        package_price: formData.pricing.priceNormal,
+        // ราคาเท่ากันทุกไซส์ (Step 25)
+        package_price: formData.pricing.price,
         package_days: v.packageDays || 1, // เลิกใช้แล้ว (v2) — คงค่าเดิมของไซส์ที่มีอยู่
         deposit_amount: variantDepositOf(formData.pricing, tiers),
         deposit_return_hours: DEFAULT_DEPOSIT_RETURN_HOURS, // คอลัมน์เลิกใช้แล้ว (Step 32) RPC ยังรับค่านี้อยู่
@@ -184,8 +184,8 @@ export default function EditCostumePage() {
     }
 
     const sizeError = await saveSizeDetails(productId, basicInfo.sizeSystem, variants)
-    const priceError = await saveInclusionPrices(productId, inclusions, formData.pricing, pieceSettings)
-    // ต้นทุน ราคา 3 ช่วง มัดจำกำหนดเอง ล็อกราคา (Step 25) — บันทึกทุกครั้งเพื่อให้ลบค่าเดิมออกได้
+    const priceError = await saveInclusionPrices(productId, inclusions)
+    // ต้นทุน ค่าเช่า มัดจำกำหนดเอง (Step 25/43) — บันทึกทุกครั้งเพื่อให้ลบค่าเดิมออกได้
     const pricingError = await saveProductPricing(productId, formData.pricing)
     setSaving(false)
     const followUpError = [sizeError, priceError, pricingError].filter(Boolean).join(' · ')
@@ -309,16 +309,12 @@ export default function EditCostumePage() {
                 pricing={formData.pricing}
                 onChange={(p) => setFormData((f) => ({ ...f, pricing: p }))}
                 tiers={tiers}
-                phase={phase}
-                onPhaseChange={setPhase}
                 configError={pricingConfigError}
               />
             </FormSection>
             <FormSection id="inclusions" error={errorOf('inclusions')}>
               <InclusionsCard
                 excludeProductId={productId}
-                pricing={formData.pricing}
-                pieceSettings={pieceSettings}
                 inclusions={formData.inclusions}
                 onChange={(inclusions) => setFormData((f) => ({ ...f, inclusions }))}
               />

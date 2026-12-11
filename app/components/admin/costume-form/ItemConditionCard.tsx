@@ -7,7 +7,7 @@ import { createClient } from '@/utils/client'
 import type { Tone } from '@/utils/admin/statusTone'
 import { compareSize } from '@/utils/customer/labels'
 import { formatThaiDateWithWeekday, todayISO } from '@/utils/dateUtils'
-import { PHASE_LABEL, type PricePhase } from '@/utils/rentalTiers'
+import type { PricePhase } from '@/utils/rentalTiers'
 
 // สภาพชุดจริงรายตัว — บันทึกทันทีที่เปลี่ยน (แยกจากปุ่ม "บันทึกการแก้ไข" ของฟอร์ม)
 // เพราะเป็นงานประจำวันหลังตรวจสภาพชุดคืน ไม่ใช่การแก้ข้อมูลสินค้า
@@ -249,9 +249,7 @@ export default function ItemConditionCard({
                     <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs tabular-nums text-gray-500">
                       เช่าสำเร็จ {u.stats.completed} รอบ
                       {u.stats.wear != null && u.stats.wear !== u.stats.completed && ` (นับการใช้งาน ${u.stats.wear} รอบ)`} ·{' '}
-                      {u.stats.phase && u.stats.nextPrice != null
-                        ? `${PHASE_LABEL[u.stats.phase]} ค่าเช่า ฿${u.stats.nextPrice.toLocaleString('th-TH')} · `
-                        : ''}
+                      {u.stats.nextPrice != null ? `ค่าเช่า ฿${u.stats.nextPrice.toLocaleString('th-TH')} · ` : ''}
                       มัดจำรอบถัดไป ฿{u.stats.nextDeposit.toLocaleString('th-TH')}
                       {costPrice != null && costPrice > 0 && (
                         <>

@@ -120,7 +120,7 @@ function AdminOrdersInner() {
       .filter((o) => inDateRange(o.createdAt, range))
       .filter((o) => {
         if (!keyword) return true
-        return [o.orderNumber, o.shipName, o.shipPhone, o.shipTrackingNo ?? '', o.returnTrackingNo ?? '', ...o.lines.map((l) => `${l.productName} ${l.itemCode ?? ''}`)]
+        return [o.orderNumber, o.shipName, o.shipPhone, o.shipTrackingNo ?? '', o.returnTrackingNo ?? '', ...o.lines.map((l) => `${l.productName} ${l.itemCode ?? ''}`), ...o.purchases.map((p) => p.name)]
           .join(' ')
           .toLowerCase()
           .includes(keyword)
@@ -291,7 +291,13 @@ function AdminOrdersInner() {
                   const active = o.id === selectedId
                   const first = o.lines[0]
                   const badge = orderBadge(o)
-                  const item = first ? `${first.productName}${first.size ? ` · ${first.size}` : ''}${o.lines.length > 1 ? ` +${o.lines.length - 1}` : ''}` : '—'
+                  // ซื้ออย่างเดียว (Step 44): แสดงสินค้าชิ้นแรกแทน · มีทั้งสองอย่าง = บอกจำนวนสินค้าต่อท้าย
+                  const goods = o.purchases
+                  const item = first
+                    ? `${first.productName}${first.size ? ` · ${first.size}` : ''}${o.lines.length > 1 ? ` +${o.lines.length - 1}` : ''}${goods.length ? ` · สินค้า ${goods.length}` : ''}`
+                    : goods[0]
+                      ? `สินค้า: ${goods[0].name} × ${goods[0].qty}${goods.length > 1 ? ` +${goods.length - 1}` : ''}`
+                      : '—'
                   const dueText = due.text && (
                     <span className={`whitespace-nowrap text-xs font-semibold ${due.tone === 'late' ? 'text-danger' : due.tone === 'urgent' ? 'text-warning' : 'text-secondary'}`}>
                       {due.text}

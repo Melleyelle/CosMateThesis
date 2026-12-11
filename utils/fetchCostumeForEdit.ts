@@ -1,6 +1,5 @@
 import { createClient } from '@/utils/client'
-import { EMPTY_PRICING, type CostumeFormData, type PieceWeight, type ProductPricing } from '@/app/components/admin/costume-form/types'
-import { isAutoCost, suggestedPrices } from '@/utils/rentalTiers'
+import { EMPTY_PRICING, type CostumeFormData, type ProductPricing } from '@/app/components/admin/costume-form/types'
 import { isPieceSlot } from '@/utils/pieceSlots'
 
 // โหลดข้อมูลชุดเดิมทั้งหมดมาใส่ในฟอร์มเดียวกับหน้า "เพิ่มชุดใหม่" เพื่อแก้ไข
@@ -64,12 +63,6 @@ export async function fetchCostumeForEdit(productId: string): Promise<{
     .select('id, shoe_product_id')
     .eq('product_id', productId)
   const shoeById = new Map((shoeRows ?? []).map((r) => [r.id, (r.shoe_product_id as string | null) ?? '']))
-  // ระดับชิ้น (Step 30) ดึงแยก — ยังไม่ได้รัน SQL ก็เปิดฟอร์มได้ (ราคาตายตัวตามเดิม)
-  const { data: weightRows, error: weightError } = await supabase
-    .from('product_inclusions')
-    .select('id, price_weight')
-    .eq('product_id', productId)
-  const weightById = new Map((weightError ? [] : (weightRows ?? [])).map((r) => [r.id, r.price_weight as PieceWeight | null]))
   // หาของแทนไม่ได้ (Step 41) ดึงแยก — ยังไม่ได้รัน SQL ก็เปิดฟอร์มได้ (ไม่ติ๊ก)
   const { data: subRows, error: subError } = await supabase
     .from('product_inclusions')
@@ -88,13 +81,12 @@ export async function fetchCostumeForEdit(productId: string): Promise<{
     .sort((a, b) => a.display_order - b.display_order)
     .map((inc) => {
       const price = priceById.get(inc.id) ?? ''
-      const weight = weightById.get(inc.id) ?? null
       return {
         id: inc.id,
         name: inc.name,
         imageUrl: inc.image_url ?? '',
-        rentMode: !price ? ('off' as const) : weight ? ('auto' as const) : ('manual' as const),
-        weight,
+        // ชิ้นที่เคยให้ระบบคำนวณตามระดับ (Step 30) → rental_price คือราคาช่วงปกติ ใช้เป็นราคากรอกเองต่อได้เลย
+        rentMode: !price ? ('off' as const) : ('manual' as const),
         price,
         laundryFee: laundryById.get(inc.id) ?? '',
         shoeProductId: shoeById.get(inc.id) ?? '',
@@ -116,7 +108,7 @@ export async function fetchCostumeForEdit(productId: string): Promise<{
     // ต้นทุน ราคา 3 ช่วง มัดจำกำหนดเอง ล็อกราคา (Step 25) — ยังไม่ได้รัน SQL ก็เปิดฟอร์มได้ (ราคาว่าง)
     supabase
       .from('products')
-      .select('cost_price, deposit_override, price_new, price_normal, price_old, price_locked')
+      .select('cost_price, deposit_override, price_normal')
       .eq('id', productId)
       .maybeSingle(),
   ])
@@ -207,32 +199,16 @@ export async function fetchCostumeForEdit(productId: string): Promise<{
 type PricingRow = {
   cost_price: number | string | null
   deposit_override: number | string | null
-  price_new: number | string | null
   price_normal: number | string | null
-  price_old: number | string | null
-  price_locked: boolean | null
 }
 
-// ราคาไม่ตรงกับที่ระบบแนะนำจากต้นทุน = แอดมินเคยแก้เอง → แก้ต้นทุนแล้วไม่เติมราคาทับ
+// ค่าเช่า = ราคาปกติ (ชุดที่ตั้ง 3 ช่วงไว้ก่อน Step 43 ใช้ราคาปกติเป็นราคาเดียว)
 function pricingOf(row: PricingRow | null): ProductPricing {
   if (!row) return EMPTY_PRICING
   const s = (v: number | string | null) => (v == null ? '' : String(Number(v)))
-  const pricing: ProductPricing = {
+  return {
     costPrice: s(row.cost_price),
     depositOverride: s(row.deposit_override),
-    priceNew: s(row.price_new),
-    priceNormal: s(row.price_normal),
-    priceOld: s(row.price_old),
-    priceLocked: row.price_locked ?? false,
-    manual: true,
+    price: s(row.price_normal),
   }
-  const cost = row.cost_price == null ? null : Number(row.cost_price)
-  if (isAutoCost(cost)) {
-    const suggested = suggestedPrices(cost)
-    pricing.manual =
-      Number(pricing.priceNew) !== suggested.new ||
-      Number(pricing.priceNormal) !== suggested.normal ||
-      Number(pricing.priceOld) !== suggested.old
-  }
-  return pricing
 }

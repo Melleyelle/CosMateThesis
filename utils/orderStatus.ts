@@ -72,6 +72,33 @@ export function customerStepIndex(status: OrderStatus): number {
   }
 }
 
+// ออเดอร์ซื้ออย่างเดียว (Step 44): ไม่มีช่วงใช้งาน/ส่งคืน · ส่งถึงหรือส่งมอบแล้ว = เสร็จสิ้น
+export const PURCHASE_STEPS: { label: string }[] = [
+  { label: 'ชำระเงิน' },
+  { label: 'ตรวจสอบยอด' },
+  { label: 'เตรียมสินค้า' },
+  { label: 'จัดส่ง' },
+  { label: 'ได้รับสินค้า' },
+]
+
+export function purchaseStepIndex(status: OrderStatus): number {
+  switch (status) {
+    case 'pending_payment':
+      return 0
+    case 'manual_review':
+      return 1
+    case 'paid':
+      return 2
+    case 'shipped':
+      return 3
+    case 'active':
+    case 'completed':
+      return 4
+    default:
+      return -1
+  }
+}
+
 export type AdminAction = {
   to: OrderStatus
   label: string

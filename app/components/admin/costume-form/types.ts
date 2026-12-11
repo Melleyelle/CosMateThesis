@@ -47,23 +47,15 @@ export type ProductImage = {
   error: string | null
 }
 
-// off = ไม่เปิดเช่าแยก · auto = ระบบคำนวณจากระดับชิ้นและลดตามช่วงชุด · manual = ราคาตายตัว
-export type PieceRentMode = 'off' | 'auto' | 'manual'
-export type PieceWeight = 1 | 2 | 3
-
-export const PIECE_WEIGHTS: { value: PieceWeight; label: string }[] = [
-  { value: 3, label: 'ชิ้นหลัก' },
-  { value: 2, label: 'ชิ้นรอง' },
-  { value: 1, label: 'ชิ้นเสริม' },
-]
+// off = ไม่เปิดเช่าแยก · manual = เปิดเช่าแยก ราคาที่แอดมินกรอก (เลิกระบบคำนวณตามระดับชิ้นแล้ว — Step 43)
+export type PieceRentMode = 'off' | 'manual'
 
 export type ProductInclusion = {
   id: string
   name: string
   imageUrl: string
   rentMode: PieceRentMode
-  weight: PieceWeight | null // ระดับชิ้น ใช้แบ่งค่าเช่าเต็มชุด (product_inclusions.price_weight, Step 30)
-  price: string // ราคาตายตัวเมื่อ rentMode = 'manual' (product_inclusions.rental_price)
+  price: string // ราคาเช่าแยกชิ้นเมื่อ rentMode = 'manual' (product_inclusions.rental_price)
   laundryFee: string // ค่าซักรีดเมื่อเช่าแยกชิ้น (ไม่บังคับ, ว่าง = 0) (product_inclusions.laundry_fee)
   // ชิ้นนี้คือรองเท้าที่มากับชุด → id สินค้ารองเท้าในคลัง ('' = ชิ้นส่วนทั่วไป) (product_inclusions.shoe_product_id, Step 19)
   shoeProductId: string
@@ -103,27 +95,18 @@ export type ProductItem = {
   itemCode: string
 }
 
-// ต้นทุน ค่าเช่า 3 ช่วง และมัดจำ (Step 25) — ตรงกับ products.cost_price / price_new / price_normal / price_old /
-// price_locked / deposit_override · ใช้กับทุกไซส์ (ไม่ตั้งราคาแยกไซส์แล้ว) · มัดจำคิดจากตาราง deposit_tiers
+// ต้นทุน ค่าเช่า และมัดจำ — แอดมินกรอกค่าเช่าเอง ราคาเดียวใช้กับทุกไซส์และทุกรอบเช่า (Step 43 เลิกราคา 3 ช่วงตามรอบ)
+// ตอนบันทึกส่งราคาเดียวกันลง products.price_new / price_normal / price_old · มัดจำคิดจากตาราง deposit_tiers
 export type ProductPricing = {
-  costPrice: string
+  costPrice: string // ใช้ดูการคืนทุนเท่านั้น ไม่ได้ใช้คิดราคา
   depositOverride: string // ว่าง = ตามตารางมัดจำ
-  priceNew: string
-  priceNormal: string
-  priceOld: string
-  priceLocked: boolean
-  // แอดมินแก้ราคาเอง → แก้ต้นทุนแล้วไม่เติมราคาที่แนะนำทับ
-  manual: boolean
+  price: string
 }
 
 export const EMPTY_PRICING: ProductPricing = {
   costPrice: '',
   depositOverride: '',
-  priceNew: '',
-  priceNormal: '',
-  priceOld: '',
-  priceLocked: false,
-  manual: false,
+  price: '',
 }
 
 export type CostumeFormData = {

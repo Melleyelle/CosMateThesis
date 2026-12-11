@@ -15,6 +15,9 @@ const DAY_W = 34
 const LABEL_W = 208
 const PAST_DAYS = 3
 const SPAN_DAYS = 21
+// สูงสุดราว 10 แถว (แถวละ 44px + หัววันที่) · เกินนี้เลื่อนในกรอบ หน้า dashboard จะไม่ยาวตามจำนวนชุด
+const MAX_VISIBLE_ROWS = 10
+const MAX_BODY_H = 60 + 44 * MAX_VISIBLE_ROWS
 
 type SegType = 'transit' | 'use' | 'return' | 'buffer'
 
@@ -144,10 +147,11 @@ export default function OccupancyBoard({ data }: { data: DashboardData }) {
         </p>
       ) : (
         <div ref={boxRef} className="relative" onMouseLeave={() => setTip(null)}>
-          <div className="overflow-x-auto pb-2">
+          {/* เลื่อนได้ทั้งแนวนอนและแนวตั้งในกรอบเดียว → หัววันที่ (sticky top) และชื่อชุด (sticky left) ค้างอยู่ */}
+          <div className="overflow-auto pb-2" style={{ maxHeight: MAX_BODY_H }} onScroll={() => tip && setTip(null)}>
             <div style={{ width: LABEL_W + DAY_W * SPAN_DAYS }} className="relative">
               {/* หัวตาราง: วันที่ */}
-              <div className="flex border-y border-[#EEEDF2] bg-[#FAFAFC]">
+              <div className="sticky top-0 z-30 flex border-y border-[#EEEDF2] bg-[#FAFAFC]">
                 <div
                   style={{ width: LABEL_W }}
                   className="sticky left-0 z-20 flex items-end border-r border-[#EEEDF2] bg-[#FAFAFC] px-5 py-2 text-xs font-medium text-[#6B7280]"
@@ -265,6 +269,12 @@ export default function OccupancyBoard({ data }: { data: DashboardData }) {
               })}
             </div>
           </div>
+
+          {rows.length > MAX_VISIBLE_ROWS && (
+            <p className="border-t border-[#EEEDF2] px-5 py-2 text-xs text-[#6B7280]">
+              {rows.length} แถว · เลื่อนในกรอบเพื่อดูชุดที่เหลือ
+            </p>
+          )}
 
           {tip && (
             <div

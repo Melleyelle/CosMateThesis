@@ -68,8 +68,18 @@ export default function AdminDashboardPage() {
         when: o.refundStatus === 'failed' ? 'โอนคืนไม่สำเร็จ' : `คืนเงิน ${formatBaht(o.refundAmount ?? 0)}`,
         sort: -1e15 + Date.parse(o.updatedAt),
       }))
+    // คืนเงินค่าสินค้าหลังได้รับของ (Step 44) · แยกจากมัดจำ
+    const goodsRefunds: Task[] = data.orders
+      .filter((o) => o.goodsRefundStatus === 'pending' || o.goodsRefundStatus === 'failed')
+      .map((o) => ({
+        order: o,
+        tone: (o.goodsRefundStatus === 'failed' ? 'problem' : 'action') as Tone,
+        when: o.goodsRefundStatus === 'failed' ? 'โอนคืนค่าสินค้าไม่สำเร็จ' : `คืนค่าสินค้า ${formatBaht(o.goodsRefundAmount)}`,
+        sort: -1e15 + Date.parse(o.updatedAt),
+      }))
     const review: Task[] = [
       ...refunds,
+      ...goodsRefunds,
       ...data.orders
         .filter((o) => o.status === 'manual_review')
         .map((o) => ({ order: o, tone: 'action' as Tone, when: `แจ้งโอน ${relativeHours(o.updatedAt)}`, sort: Date.parse(o.updatedAt) })),
@@ -87,6 +97,17 @@ export default function AdminDashboardPage() {
         return { order: o, tone: (diff < 0 ? 'problem' : diff === 0 ? 'action' : 'waiting') as Tone, when, sort: diff }
       })
       .sort((a, b) => a.sort - b.sort)
+    // ซื้ออย่างเดียว (Step 44): ไม่มีวันใช้งาน ส่งได้ทันที · ต่อท้ายคิวที่มีกำหนดวันส่ง
+    ship.push(
+      ...data.orders
+        .filter((o) => o.status === 'paid' && o.lines.length === 0 && o.purchases.length > 0)
+        .map((o) => ({
+          order: o,
+          tone: 'waiting' as Tone,
+          when: o.deliveryMethod === 'pickup' ? 'สินค้า · รอลูกค้ามารับ' : 'สินค้า · ส่งได้เลย',
+          sort: Number.MAX_SAFE_INTEGER,
+        })),
+    )
 
     const back: Task[] = data.orders
       .flatMap((o): Task[] => {
@@ -186,11 +207,20 @@ export default function AdminDashboardPage() {
         {/* ================= ทุกสัปดาห์ ================= */}
         <SectionHeading eyebrow="ทุกสัปดาห์" title="เงินกับคิวเป็นยังไง" />
 
-        <MetricStrip>
+        <MetricStrip cols={5}>
           <Metric
             label="รายได้ค่าเช่า + ค่าซัก เดือนนี้"
             value={weekly ? formatBaht(weekly.income.rental) : '—'}
             note={weekly ? `เดือนก่อน ${formatBaht(weekly.incomeLast.rental)}` : undefined}
+          />
+          <Metric
+            label="ยอดขายสินค้า เดือนนี้"
+            value={weekly ? formatBaht(weekly.income.goods) : '—'}
+            note={
+              weekly
+                ? `${weekly.income.goodsQty.toLocaleString('th-TH')} ชิ้น · เดือนก่อน ${formatBaht(weekly.incomeLast.goods)} · หักที่คืนเงินแล้ว`
+                : undefined
+            }
           />
           <Metric
             label="ค่าปรับ + หักมัดจำ เดือนนี้"
@@ -260,7 +290,7 @@ export default function AdminDashboardPage() {
           className="mt-4"
           bodyClassName=""
           title="รายได้รายสัปดาห์"
-          description="ค่าเช่า + ค่าซัก จากออเดอร์ที่ชำระแล้ว ตามวันที่สั่ง (ไม่รวมมัดจำ) → ดูแนวโน้ม เทียบกับช่วงที่มีงานอีเวนต์"
+          description="ค่าเช่า + ค่าซัก และยอดขายสินค้า จากออเดอร์ที่ชำระแล้ว ตามวันที่สั่ง (ไม่รวมมัดจำและค่าส่ง) → ดูแนวโน้ม เทียบกับช่วงที่มีงานอีเวนต์"
         >
           {data ? <WeeklyRevenueChart weeks={weeks} /> : skeleton()}
         </Panel>

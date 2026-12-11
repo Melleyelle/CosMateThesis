@@ -1,7 +1,7 @@
 // ตัวเลขของ dashboard ที่ตอบ "ดูแล้วจะทำอะไรต่อ" (docs: dashboard-requirements)
 // คำนวณจากข้อมูลที่ fetchDashboard() โหลดมาแล้วทั้งหมด ไม่ยิง query เพิ่ม
 import type { OrderSummary } from '@/utils/customer/fetchOrders'
-import { REVENUE, type DashboardData } from '@/utils/admin/fetchDashboard'
+import { REVENUE, goodsNet, type DashboardData } from '@/utils/admin/fetchDashboard'
 import { returnByDate } from '@/utils/admin/orderOps'
 import { addDays, toISODate } from '@/utils/dateUtils'
 
@@ -16,12 +16,14 @@ const isIn = <T extends string>(list: readonly T[], v: string): v is T => (list 
 // ทุกสัปดาห์ — เงิน
 // ---------------------------------------------------------------------------
 
-// รายได้ตามที่มา: ค่าเช่า+ค่าซัก (ตามวันที่สั่ง) / ค่าปรับคืนช้า / หักมัดจำ (ตามวันที่บันทึก)
+// รายได้ตามที่มา: ค่าเช่า+ค่าซัก / ขายสินค้าสุทธิ (ตามวันที่สั่ง) / ค่าปรับคืนช้า / หักมัดจำ (ตามวันที่บันทึก)
 export function incomeBySource(data: DashboardData, fromISO: string, toISOExclusive: string) {
   const inRange = (day: string) => day >= fromISO && day < toISOExclusive
-  const rental = data.orders
-    .filter((o) => REVENUE.includes(o.status) && inRange(createdDay(o)))
-    .reduce((s, o) => s + o.rentalTotal + o.laundryTotal, 0)
+  const paid = data.orders.filter((o) => REVENUE.includes(o.status) && inRange(createdDay(o)))
+  const rental = paid.reduce((s, o) => s + o.rentalTotal + o.laundryTotal, 0)
+  // สินค้า (Step 44): หักยอดที่คืนเงินแล้ว · จำนวนชิ้นนับเฉพาะที่ไม่ได้คืนเงิน
+  const goods = paid.reduce((s, o) => s + goodsNet(o), 0)
+  const goodsQty = paid.reduce((s, o) => s + o.purchases.reduce((n, p) => n + p.qty - p.refundedQty, 0), 0)
   let lateFee = 0
   let damage = 0
   for (const d of data.deductions) {
@@ -29,7 +31,7 @@ export function incomeBySource(data: DashboardData, fromISO: string, toISOExclus
     if (d.type === 'late_return') lateFee += d.amount
     else damage += d.amount
   }
-  return { rental, lateFee, damage }
+  return { rental, goods, goodsQty, lateFee, damage }
 }
 
 // มัดจำที่ร้านถืออยู่ = เงินของลูกค้า ต้องเตรียมไว้โอนคืน
@@ -40,6 +42,10 @@ export function depositsHeld(data: DashboardData, today: string, days = 7) {
   let dueSoon = 0
   const soon = addDays(today, days)
   for (const o of data.orders) {
+    // คืนค่าสินค้าที่รอโอน (Step 44) ไม่ใช่มัดจำ แต่เป็นเงินที่ต้องโอนออกเหมือนกัน
+    if (o.goodsRefundStatus === 'pending' || o.goodsRefundStatus === 'failed') {
+      pendingNow += o.goodsRefundAmount
+    }
     if (o.refundStatus === 'pending' || o.refundStatus === 'failed') {
       const amount = o.refundAmount ?? 0
       held += amount

@@ -99,6 +99,27 @@ export type OrderSummary = {
   handedOverAt: string | null
   returnMethod: 'ship' | 'walk_in' | null
   lines: OrderLine[]
+  // สินค้าซื้อขาด (Step 44) · ยังไม่รัน Step 44 = hasRental true, purchases []
+  hasRental: boolean
+  goodsTotal: number
+  goodsRefundAmount: number
+  goodsRefundStatus: 'pending' | 'transferred' | 'failed' | null
+  goodsRefundedAt: string | null
+  purchases: OrderPurchase[]
+}
+
+export type OrderPurchase = {
+  id: string
+  consumableId: string | null
+  name: string // ชื่อ ณ ตอนซื้อ
+  imageUrl: string | null
+  unitPrice: number
+  qty: number
+  lineTotal: number
+  restockedQty: number
+  refundedQty: number
+  refundAmount: number
+  refundReason: string | null
 }
 
 type OrderRow = {
@@ -136,6 +157,26 @@ type OrderRow = {
   handover_to?: string | null
   handed_over_at?: string | null
   return_method?: 'ship' | 'walk_in' | null
+  has_rental?: boolean | null
+  goods_total?: number | string | null
+  goods_refund_amount?: number | string | null
+  goods_refund_status?: 'pending' | 'transferred' | 'failed' | null
+  goods_refunded_at?: string | null
+  order_purchases?:
+    | {
+        id: string
+        consumable_id: string | null
+        name: string
+        image_url: string | null
+        unit_price: number | string
+        qty: number
+        line_total: number | string
+        restocked_qty: number
+        refunded_qty: number
+        refund_amount: number | string
+        refund_reason: string | null
+      }[]
+    | null
   order_items:
     | {
         id: string
@@ -185,6 +226,13 @@ const ORDER_COLUMNS = `
 `
 // ship_carrier ต้องรัน SQL Step 20 ก่อน
 
+// Step 44 · สินค้าซื้อขาด (ยังไม่รัน = ดึงแบบไม่มี ดู selectOrders)
+const GOODS_COLUMNS = `
+  has_rental, goods_total, goods_refund_amount, goods_refund_status, goods_refunded_at,
+  order_purchases ( id, consumable_id, name, image_url, unit_price, qty, line_total,
+    restocked_qty, refunded_qty, refund_amount, refund_reason, created_at )
+`
+
 // parent_item_id ต้องรัน SQL Step 19 ก่อน · shoe_sourcing_* ต้องรัน Step 29 · ของทดแทน/ข้อความถึงลูกค้าต้องรัน Step 41
 // (ยังไม่รัน = ดึงแบบไม่มี ดู selectOrders) · โน้ตจัดหาเป็นของร้าน ดึงเฉพาะฝั่งแอดมิน
 // level: 0 = ก่อน Step 29 · 1 = Step 29 · 2 = Step 41
@@ -204,6 +252,8 @@ async function selectOrders<T>(
   admin: boolean,
   run: (columns: string) => PromiseLike<{ data: T; error: { message: string } | null }>,
 ): Promise<{ data: T; error: { message: string } | null }> {
+  const goods = await run(`${ORDER_COLUMNS}, ${GOODS_COLUMNS}, order_items ( ${lineColumns(admin, 2)} )`)
+  if (!goods.error || !/order_purchases|has_rental|goods_/.test(goods.error.message)) return goods
   const latest = await run(`${ORDER_COLUMNS}, order_items ( ${lineColumns(admin, 2)} )`)
   if (!latest.error || !/order_item_substitutes|shoe_sourcing_message/.test(latest.error.message)) return latest
   const res = await run(`${ORDER_COLUMNS}, order_items ( ${lineColumns(admin, 1)} )`)
@@ -252,6 +302,24 @@ function mapOrder(o: OrderRow): OrderSummary {
     handedOverAt: o.handed_over_at ?? null,
     returnMethod: o.return_method ?? null,
     lines: orderLines(o.order_items ?? []),
+    hasRental: o.has_rental ?? true,
+    goodsTotal: Number(o.goods_total ?? 0),
+    goodsRefundAmount: Number(o.goods_refund_amount ?? 0),
+    goodsRefundStatus: o.goods_refund_status ?? null,
+    goodsRefundedAt: o.goods_refunded_at ?? null,
+    purchases: (o.order_purchases ?? []).map((p) => ({
+      id: p.id,
+      consumableId: p.consumable_id,
+      name: p.name,
+      imageUrl: p.image_url,
+      unitPrice: Number(p.unit_price),
+      qty: p.qty,
+      lineTotal: Number(p.line_total),
+      restockedQty: p.restocked_qty,
+      refundedQty: p.refunded_qty,
+      refundAmount: Number(p.refund_amount),
+      refundReason: p.refund_reason,
+    })),
   }
 }
 

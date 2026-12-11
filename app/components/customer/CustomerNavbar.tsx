@@ -15,6 +15,7 @@ import {
 } from '@phosphor-icons/react'
 import { createClient } from '@/utils/client'
 import { useCart } from '@/utils/customer/cart'
+import { useGoodsCart } from '@/utils/customer/goodsCart'
 import { useFavorites } from '@/utils/customer/favorites'
 import { AVATAR_CHANGE_EVENT } from '@/utils/customer/account'
 import CosMateLogo from './CosMateLogo'
@@ -22,6 +23,7 @@ import CosMateLogo from './CosMateLogo'
 const NAV_LINKS = [
   { href: '/', label: 'หน้าหลัก' },
   { href: '/costumes', label: 'สำรวจชุด' },
+  { href: '/shop', label: 'สินค้า' },
   { href: '/events', label: 'อีเวนต์' },
 ]
 
@@ -29,6 +31,9 @@ export default function CustomerNavbar() {
   const router = useRouter()
   const pathname = usePathname()
   const { items: cartItems } = useCart()
+  const { lines: goodsLines } = useGoodsCart()
+  // ตะกร้านับทั้งรายการเช่าและสินค้าซื้อ (คนละที่เก็บ)
+  const cartCount = cartItems.length + goodsLines.length
   const favorites = useFavorites()
 
   const [email, setEmail] = useState<string | null>(null)
@@ -152,7 +157,7 @@ export default function CustomerNavbar() {
               weight={isActive('/cart') ? 'fill' : 'regular'}
               className={isActive('/cart') ? 'text-brand' : undefined}
             />
-            {cartItems.length > 0 && <Badge count={cartItems.length} />}
+            {cartCount > 0 && <Badge count={cartCount} />}
           </Link>
 
           {!ready ? (

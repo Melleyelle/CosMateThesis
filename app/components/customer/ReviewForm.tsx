@@ -4,11 +4,13 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { CameraIcon, ImageIcon, SpinnerGapIcon, XIcon } from '@phosphor-icons/react'
 import { StarInput } from './StarRating'
-import { SIZE_FIT_LABEL, submitReview, uploadReviewImage, type SizeFit } from '@/utils/customer/reviews'
+import { SIZE_FIT_LABEL, submitConsumableReview, submitReview, uploadReviewImage, type SizeFit } from '@/utils/customer/reviews'
 import { translateRpcError } from '@/utils/bookingErrors'
 
+// รีวิวชุดเช่า = orderItemId · รีวิวสินค้าซื้อขาด (Step 44) = purchaseId (ไม่ถามเรื่องไซส์)
 type Props = {
-  orderItemId: string
+  orderItemId?: string
+  purchaseId?: string
   productName: string
   size: string | null
   coverImageUrl: string | null
@@ -21,8 +23,9 @@ type Upload = { id: string; preview: string; url: string | null; error: string |
 const MAX_IMAGES = 3
 const MAX_COMMENT = 1000
 
-// กล่องเขียนรีวิว (เปิดจากหน้าออเดอร์ที่จบการเช่าแล้ว)
-export default function ReviewForm({ orderItemId, productName, size, coverImageUrl, onClose, onSubmitted }: Props) {
+// กล่องเขียนรีวิว (เปิดจากหน้าออเดอร์ที่จบการเช่าแล้ว หรือได้รับสินค้าแล้ว)
+export default function ReviewForm({ orderItemId, purchaseId, productName, size, coverImageUrl, onClose, onSubmitted }: Props) {
+  const goods = !!purchaseId
   const [rating, setRating] = useState(0)
   const [sizeFit, setSizeFit] = useState<SizeFit | null>(null)
   const [comment, setComment] = useState('')
@@ -75,15 +78,18 @@ export default function ReviewForm({ orderItemId, productName, size, coverImageU
     }
     setSubmitting(true)
     setError(null)
-    const { error: rpcError } = await submitReview({
-      orderItemId,
-      rating,
-      sizeFit,
-      comment,
-      imageUrls: uploads.filter((u) => u.url).map((u) => u.url as string),
-      heightCm: null, // เลิกถามส่วนสูงในฟอร์มแล้ว
-      anonymous,
-    })
+    const imageUrls = uploads.filter((u) => u.url).map((u) => u.url as string)
+    const { error: rpcError } = purchaseId
+      ? await submitConsumableReview({ purchaseId, rating, comment, imageUrls, anonymous })
+      : await submitReview({
+          orderItemId: orderItemId ?? '',
+          rating,
+          sizeFit,
+          comment,
+          imageUrls,
+          heightCm: null, // เลิกถามส่วนสูงในฟอร์มแล้ว
+          anonymous,
+        })
     setSubmitting(false)
 
     if (rpcError) {
@@ -112,7 +118,7 @@ export default function ReviewForm({ orderItemId, productName, size, coverImageU
           <XIcon size={20} weight="bold" />
         </button>
 
-        <h2 className="text-xl font-bold text-[#263544]">รีวิวชุดที่เช่า</h2>
+        <h2 className="text-xl font-bold text-[#263544]">{goods ? 'รีวิวสินค้า' : 'รีวิวชุดที่เช่า'}</h2>
         <div className="mt-4 flex items-center gap-3 rounded-2xl bg-[#FFFAFC] p-3">
           <div className="h-16 w-14 flex-shrink-0 overflow-hidden rounded-lg bg-[#FDE3EE]">
             {coverImageUrl ? (
@@ -136,6 +142,7 @@ export default function ReviewForm({ orderItemId, productName, size, coverImageU
           <StarInput value={rating} onChange={setRating} />
         </section>
 
+        {!goods && (
         <section className="mt-5">
           <p className="mb-2 text-base font-semibold text-[#263544]">ไซส์เป็นยังไงบ้าง?</p>
           <div className="grid grid-cols-3 gap-2">
@@ -154,6 +161,7 @@ export default function ReviewForm({ orderItemId, productName, size, coverImageU
             ))}
           </div>
         </section>
+        )}
 
         <section className="mt-5">
           <p className="mb-2 text-base font-semibold text-[#263544]">เล่าประสบการณ์ (ไม่บังคับ)</p>
@@ -162,7 +170,7 @@ export default function ReviewForm({ orderItemId, productName, size, coverImageU
             maxLength={MAX_COMMENT}
             value={comment}
             onChange={(e) => setComment(e.target.value)}
-            placeholder="สภาพชุด เนื้อผ้า ใส่ไปงานไหน ถ่ายรูปออกมาเป็นยังไง..."
+            placeholder={goods ? 'คุณภาพ ใช้งานจริงเป็นยังไง ติดทนไหม คุ้มราคาไหม...' : 'สภาพชุด เนื้อผ้า ใส่ไปงานไหน ถ่ายรูปออกมาเป็นยังไง...'}
             className="w-full rounded-control border border-line bg-white px-3 py-2.5 text-base outline-none placeholder:text-muted focus:border-brand-strong focus:ring-[3px] focus:ring-brand/25"
           />
           <p className="text-right text-base text-[#263544]/40">
@@ -172,7 +180,7 @@ export default function ReviewForm({ orderItemId, productName, size, coverImageU
 
         <section className="mt-2">
           <p className="mb-2 text-base font-semibold text-[#263544]">
-            รูปตอนใส่ชุด (ไม่บังคับ สูงสุด {MAX_IMAGES} รูป)
+            {goods ? 'รูปสินค้าหรือตอนใช้งาน' : 'รูปตอนใส่ชุด'} (ไม่บังคับ สูงสุด {MAX_IMAGES} รูป)
           </p>
           <div className="flex flex-wrap gap-2">
             {uploads.map((u) => (
@@ -245,7 +253,7 @@ export default function ReviewForm({ orderItemId, productName, size, coverImageU
         >
           {submitting ? 'กำลังส่งรีวิว...' : uploading ? 'กำลังอัปโหลดรูป...' : 'ส่งรีวิว'}
         </button>
-        <p className="mt-2 text-center text-base text-[#263544]/50">ส่งแล้วแก้ไขไม่ได้ รีวิวจะแสดงในหน้าชุดทันที</p>
+        <p className="mt-2 text-center text-base text-[#263544]/50">ส่งแล้วแก้ไขไม่ได้ รีวิวจะแสดงในหน้า{goods ? 'สินค้า' : 'ชุด'}ทันที</p>
       </form>
     </div>
   )

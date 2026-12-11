@@ -22,7 +22,7 @@ import {
 import CustomerLayout from '@/app/components/customer/CustomerLayout'
 import ReviewForm from '@/app/components/customer/ReviewForm'
 import { StarDisplay } from '@/app/components/customer/StarRating'
-import { fetchMyReviewsByOrderItem, type Review } from '@/utils/customer/reviews'
+import { fetchMyConsumableReviews, fetchMyReviewsByOrderItem, type Review } from '@/utils/customer/reviews'
 import { createClient } from '@/utils/client'
 import { fetchOrder, type OrderSummary } from '@/utils/customer/fetchOrders'
 import { translateRpcError } from '@/utils/bookingErrors'
@@ -30,12 +30,15 @@ import {
   CUSTOMER_STEPS,
   ORDER_STATUS_BADGE,
   ORDER_STATUS_LABEL,
+  PURCHASE_STEPS,
   customerStepIndex,
+  purchaseStepIndex,
 } from '@/utils/orderStatus'
 import { addDays, formatBaht, formatDateTime, formatThaiDateWithWeekday } from '@/utils/dateUtils'
 import { DEFAULT_BOOKING_SETTINGS, fetchBookingSettings, type PickupLocation } from '@/utils/customer/bookingSettings'
 import { RETURN_CARRIERS, normalizeTracking, shipCarrierName, trackingProblem, trackingUrl } from '@/utils/tracking'
 import { submitSlip } from '@/utils/submitSlip'
+import { isGoodsCheck } from '@/utils/admin/orderOps'
 
 const SLIP_MAX_BYTES = 5 * 1024 * 1024
 
@@ -52,6 +55,9 @@ export default function OrderPage() {
   const [actionError, setActionError] = useState<string | null>(null)
   const [myReviews, setMyReviews] = useState<Record<string, Review>>({})
   const [reviewingId, setReviewingId] = useState<string | null>(null)
+  // รีวิวสินค้าซื้อขาด (Step 44): { purchaseId: คะแนน }
+  const [goodsReviews, setGoodsReviews] = useState<Record<string, number>>({})
+  const [reviewingPurchaseId, setReviewingPurchaseId] = useState<string | null>(null)
   const [reviewThanks, setReviewThanks] = useState(false)
   const [slip, setSlip] = useState<{ name: string; url: string; file: File } | null>(null)
   const [slipError, setSlipError] = useState<string | null>(null)
@@ -74,18 +80,21 @@ export default function OrderPage() {
   // ดึงข้อมูลครบก่อน แล้วค่อย set state ทีเดียว (effect จะได้ set state เฉพาะใน callback)
   const fetchPageData = useCallback(async () => {
     const [res, settings] = await Promise.all([fetchOrder(orderId), fetchBookingSettings()])
-    const reviews =
-      res.data?.status === 'completed' ? await fetchMyReviewsByOrderItem(res.data.lines.map((l) => l.id)) : null
-    return { res, settings, reviews }
+    const [reviews, goodsReviews] = await Promise.all([
+      res.data?.status === 'completed' ? fetchMyReviewsByOrderItem(res.data.lines.map((l) => l.id)) : null,
+      res.data && GOODS_REVIEWABLE.includes(res.data.status) ? fetchMyConsumableReviews(res.data.purchases.map((p) => p.id)) : null,
+    ])
+    return { res, settings, reviews, goodsReviews }
   }, [orderId])
 
-  const apply = useCallback(({ res, settings, reviews }: Awaited<ReturnType<typeof fetchPageData>>) => {
+  const apply = useCallback(({ res, settings, reviews, goodsReviews }: Awaited<ReturnType<typeof fetchPageData>>) => {
     setBufferBefore(settings.bufferDaysBefore)
     setPickupLocation(settings.pickupLocation)
     if (res.error || !res.data) setLoadError(res.error ?? 'ไม่พบออเดอร์นี้')
     else {
       setOrder(res.data)
       if (reviews) setMyReviews(reviews)
+      if (goodsReviews) setGoodsReviews(goodsReviews)
     }
     setLoading(false)
   }, [])
@@ -103,7 +112,11 @@ export default function OrderPage() {
   async function runAction(kind: 'pay' | 'cancel') {
     const supabase = createClient()
     if (!supabase || !order) return
-    if (kind === 'cancel' && !confirm('ยกเลิกออเดอร์นี้? ชุดจะถูกปล่อยให้คนอื่นจองได้ทันที')) return
+    if (
+      kind === 'cancel' &&
+      !confirm(order.hasRental ? 'ยกเลิกออเดอร์นี้? ชุดจะถูกปล่อยให้คนอื่นจองได้ทันที' : 'ยกเลิกออเดอร์นี้?')
+    )
+      return
 
     setActing(kind)
     setActionError(null)
@@ -126,7 +139,10 @@ export default function OrderPage() {
     setActing(null)
   }
 
-  const stepIndex = order ? customerStepIndex(order.status) : -1
+  // ซื้ออย่างเดียว (Step 44): ขั้นตอนสั้น ไม่มีใช้งาน/ส่งคืน
+  const purchaseOnly = order ? !order.hasRental : false
+  const steps = purchaseOnly ? PURCHASE_STEPS : CUSTOMER_STEPS
+  const stepIndex = order ? (purchaseOnly ? purchaseStepIndex(order.status) : customerStepIndex(order.status)) : -1
   const firstUseDate = useMemo(() => order?.lines[0]?.startDate ?? null, [order])
   // รับเองที่ร้าน: ไม่มีวันขนส่ง วันรับชุด = วันใส่
   const isPickup = order?.deliveryMethod === 'pickup'
@@ -228,7 +244,7 @@ export default function OrderPage() {
         </div>
       ) : (
         <ol className="mb-6 flex overflow-x-auto rounded-card border border-line bg-white p-4">
-          {CUSTOMER_STEPS.map((step, i) => {
+          {steps.map((step, i) => {
             const done = i < stepIndex
             const current = i === stepIndex
             return (
@@ -247,7 +263,7 @@ export default function OrderPage() {
                     {done ? <CheckIcon size={14} weight="bold" /> : i + 1}
                   </span>
                   <span
-                    className={`h-0.5 flex-1 ${i === CUSTOMER_STEPS.length - 1 ? 'invisible' : done ? 'bg-[#E5457F]' : 'bg-gray-200'}`}
+                    className={`h-0.5 flex-1 ${i === steps.length - 1 ? 'invisible' : done ? 'bg-[#E5457F]' : 'bg-gray-200'}`}
                   />
                 </div>
                 <span className={`mt-1.5 text-sm ${current ? 'font-bold text-[#263544]' : 'text-[#263544]/50'}`}>
@@ -364,7 +380,9 @@ export default function OrderPage() {
               <div>
                 <h2 className="font-bold text-[#263544]">ได้รับแจ้งชำระเงินแล้ว</h2>
                 <p className="mt-1 text-base text-[#263544]/70">
-                  {isPickup
+                  {purchaseOnly
+                    ? `ร้านกำลังตรวจสอบยอดเงิน เมื่อยืนยันแล้ว${isPickup ? 'มารับสินค้าที่ร้านได้เลย' : 'ร้านจะแพ็กและส่งสินค้าให้'}`
+                    : isPickup
                     ? `ร้านกำลังตรวจสอบยอดเงิน เมื่อยืนยันแล้วมารับชุดที่ร้านได้${firstUseDate ? `ในวันที่ ${formatThaiDateWithWeekday(firstUseDate)}` : ''}`
                     : <>
                         ร้านกำลังตรวจสอบยอดเงิน เมื่อยืนยันแล้วสถานะจะเปลี่ยนเป็น &quot;ชำระแล้ว รอจัดส่ง&quot;
@@ -381,7 +399,9 @@ export default function OrderPage() {
               <StorefrontIcon size={32} className="flex-shrink-0 text-[#263544]" />
               <div className="min-w-0 text-base">
                 <h2 className="font-bold text-[#263544]">
-                  มารับชุดได้{firstUseDate ? `วันที่ ${formatThaiDateWithWeekday(firstUseDate)}` : 'ในวันใส่'}
+                  {purchaseOnly
+                    ? 'มารับสินค้าที่ร้านได้หลังร้านยืนยันยอด'
+                    : `มารับชุดได้${firstUseDate ? `วันที่ ${formatThaiDateWithWeekday(firstUseDate)}` : 'ในวันใส่'}`}
                 </h2>
                 {pickupLocation ? (
                   <p className="mt-1 text-[#263544]/80">
@@ -390,10 +410,10 @@ export default function OrderPage() {
                     {pickupLocation.phone && ` · โทร ${pickupLocation.phone}`}
                   </p>
                 ) : (
-                  <p className="mt-1 text-[#263544]/80">ติดต่อร้านเพื่อนัดเวลารับชุด</p>
+                  <p className="mt-1 text-[#263544]/80">ติดต่อร้านเพื่อนัดเวลารับ{purchaseOnly ? 'สินค้า' : 'ชุด'}</p>
                 )}
                 <p className="mt-2 text-[#263544]/80">
-                  แสดงเลขออเดอร์ <b className="font-mono">{order.orderNumber}</b> ให้พนักงาน และตรวจชุดต่อหน้าพนักงานก่อนรับ
+                  แสดงเลขออเดอร์ <b className="font-mono">{order.orderNumber}</b> ให้พนักงาน และตรวจ{purchaseOnly ? 'สินค้า' : 'ชุด'}ต่อหน้าพนักงานก่อนรับ
                 </p>
                 <p className="mt-1 text-[#263544]/60">
                   ให้ไรเดอร์มารับแทน: ส่งเลขออเดอร์และชื่อผู้จอง ({order.shipName}) ให้ไรเดอร์
@@ -431,10 +451,18 @@ export default function OrderPage() {
               <StarIcon size={32} weight="fill" className="flex-shrink-0 text-[#F5B400]" />
               <div>
                 <h2 className="font-bold text-[#263544]">
-                  {reviewThanks ? 'ขอบคุณสำหรับรีวิว!' : 'จบการเช่าเรียบร้อย ขอบคุณที่ใช้บริการ'}
+                  {reviewThanks
+                    ? 'ขอบคุณสำหรับรีวิว!'
+                    : purchaseOnly
+                      ? 'ได้รับสินค้าเรียบร้อย ขอบคุณที่ใช้บริการ'
+                      : 'จบการเช่าเรียบร้อย ขอบคุณที่ใช้บริการ'}
                 </h2>
                 <p className="mt-1 text-base text-[#263544]/70">
-                  {order.lines.every((l) => myReviews[l.id])
+                  {purchaseOnly
+                    ? order.purchases.every((p) => goodsReviews[p.id] || !canReviewGoods(p))
+                      ? 'ถ้าสินค้าชำรุดหรือส่งผิด ทักร้านพร้อมรูปภายใน 7 วันหลังได้รับ'
+                      : 'ช่วยรีวิวสินค้าหน่อยนะ จะช่วยคนที่กำลังตัดสินใจได้มาก · ถ้าสินค้าชำรุดหรือส่งผิด ทักร้านพร้อมรูปภายใน 7 วัน'
+                    : order.lines.every((l) => myReviews[l.id])
                     ? 'คุณรีวิวครบทุกชุดแล้ว รีวิวของคุณช่วยให้คนอื่นเลือกชุดและไซส์ได้ง่ายขึ้น'
                     : 'ช่วยรีวิวชุดที่เช่าหน่อยนะ โดยเฉพาะเรื่องไซส์และสภาพชุด จะช่วยคนที่กำลังตัดสินใจได้มาก'}
                 </p>
@@ -443,6 +471,7 @@ export default function OrderPage() {
           )}
 
           {/* รายการชุด */}
+          {order.lines.length > 0 && (
           <section className="rounded-3xl bg-[#F7F7F8] p-6">
             <h2 className="mb-4 text-lg font-bold text-[#263544]">ชุดที่เช่า</h2>
             <ul className="space-y-4">
@@ -543,15 +572,114 @@ export default function OrderPage() {
               ))}
             </ul>
           </section>
+          )}
+
+          {/* สินค้าซื้อขาด (Step 44) · ชื่อและราคา ณ ตอนซื้อ */}
+          {order.purchases.length > 0 && (
+            <section className="rounded-3xl bg-[#F7F7F8] p-6">
+              <h2 className="mb-4 text-lg font-bold text-[#263544]">
+                สินค้าที่ซื้อ <span className="text-base font-normal text-[#263544]/60">· ไม่ต้องส่งคืน</span>
+              </h2>
+              <ul className="space-y-4">
+                {order.purchases.map((p) => (
+                  <li key={p.id} className="flex gap-4">
+                    <div className="h-24 w-20 flex-shrink-0 overflow-hidden rounded-xl bg-[#FDE3EE]">
+                      {p.imageUrl ? (
+                        <img src={p.imageUrl} alt="" className="h-full w-full object-cover" />
+                      ) : (
+                        <div className="flex h-full items-center justify-center text-[#E5457F]/40">
+                          <ImageIcon size={24} />
+                        </div>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1 text-base">
+                      {p.consumableId ? (
+                        <Link href={`/shop/${p.consumableId}`} className="font-bold text-[#263544] hover:underline">
+                          {p.name}
+                        </Link>
+                      ) : (
+                        <p className="font-bold text-[#263544]">{p.name}</p>
+                      )}
+                      <p className="text-[#263544]/60">
+                        {p.qty} × {formatBaht(p.unitPrice)} · {formatBaht(p.lineTotal)}
+                      </p>
+                      {p.refundedQty > 0 && (
+                        <p className="text-[#263544]/60">
+                          คืนเงิน {p.refundedQty} ชิ้น {formatBaht(p.refundAmount)}
+                          {p.refundReason && ` · ${p.refundReason}`}
+                        </p>
+                      )}
+
+                      {/* รีวิวได้เมื่อได้รับของแล้ว และยังไม่ได้คืนเงินทั้งบรรทัด (ตรงกับ submit_consumable_review) */}
+                      {GOODS_REVIEWABLE.includes(order.status) &&
+                        canReviewGoods(p) &&
+                        (goodsReviews[p.id] ? (
+                          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-white px-3 py-2">
+                            <StarDisplay value={goodsReviews[p.id]} size={14} />
+                            <span className="text-base font-medium text-[#263544]">รีวิวแล้ว</span>
+                            <Link
+                              href={`/shop/${p.consumableId}#reviews`}
+                              className="ml-auto text-base font-semibold text-[#E5457F] hover:underline"
+                            >
+                              ดูในหน้าสินค้า
+                            </Link>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setReviewingPurchaseId(p.id)}
+                            className="lift focus-ring mt-3 inline-flex items-center gap-1.5 rounded-full border border-line bg-brand px-4 py-1.5 text-base font-bold text-white active:bg-brand-strong"
+                          >
+                            <StarIcon size={14} weight="fill" />
+                            เขียนรีวิว
+                          </button>
+                        ))}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
 
         <aside className="h-fit space-y-4">
+          {order.goodsRefundStatus && (
+            <section
+              className={`rounded-card border px-5 py-4 text-base ${
+                order.goodsRefundStatus === 'transferred'
+                  ? 'border-[#B8E2C8] bg-[#E3F5EA] text-[#1B6E45]'
+                  : order.goodsRefundStatus === 'failed'
+                    ? 'border-[#F5C2C0] bg-[#FDE8E8] text-[#B42318]'
+                    : 'border-line bg-[#FFF3B0] text-[#263544]'
+              }`}
+            >
+              <p className="font-bold">
+                {order.goodsRefundStatus === 'transferred'
+                  ? `คืนเงินค่าสินค้า ${formatBaht(order.goodsRefundAmount)} เรียบร้อยแล้ว`
+                  : order.goodsRefundStatus === 'failed'
+                    ? 'โอนเงินคืนค่าสินค้าไม่สำเร็จ'
+                    : `ร้านกำลังโอนเงินคืนค่าสินค้า ${formatBaht(order.goodsRefundAmount)}`}
+              </p>
+              <p className="mt-1">
+                {order.goodsRefundStatus === 'transferred'
+                  ? `โอนเมื่อ ${order.goodsRefundedAt ? formatDateTime(order.goodsRefundedAt) : '—'}`
+                  : order.goodsRefundStatus === 'failed'
+                    ? 'กรุณาตรวจเลขบัญชีในหน้า "บัญชีของฉัน" แล้วติดต่อร้าน'
+                    : 'เข้าบัญชีที่ระบุไว้ตอนสั่ง'}
+              </p>
+            </section>
+          )}
           <section className="rounded-3xl bg-[#F7F7F8] p-5">
             <h2 className="mb-3 font-bold text-[#263544]">สรุปยอด</h2>
             <dl className="space-y-1.5 text-base">
-              <PriceRow label="ค่าเช่าชุด" value={order.rentalTotal} />
-              <PriceRow label="ค่ามัดจำ (ได้คืน)" value={order.depositTotal} />
+              {order.hasRental && (
+                <>
+                  <PriceRow label="ค่าเช่าชุด" value={order.rentalTotal} />
+                  <PriceRow label="ค่ามัดจำ (ได้คืน)" value={order.depositTotal} />
+                </>
+              )}
               {order.laundryTotal > 0 && <PriceRow label="ค่าซักรีด" value={order.laundryTotal} />}
+              {order.goodsTotal > 0 && <PriceRow label="ค่าสินค้า" value={order.goodsTotal} />}
               <PriceRow label={isPickup ? 'ค่าจัดส่ง (รับเองที่ร้าน)' : 'ค่าจัดส่ง'} value={order.shippingFee} />
               <div className="flex items-center justify-between border-t border-dashed border-line-subtle pt-2">
                 <dt className="font-bold text-[#263544]">รวมทั้งหมด</dt>
@@ -608,10 +736,33 @@ export default function OrderPage() {
             />
           )
         })()}
+      {reviewingPurchaseId &&
+        (() => {
+          const p = order.purchases.find((x) => x.id === reviewingPurchaseId)
+          if (!p) return null
+          return (
+            <ReviewForm
+              purchaseId={p.id}
+              productName={p.name}
+              size={null}
+              coverImageUrl={p.imageUrl}
+              onClose={() => setReviewingPurchaseId(null)}
+              onSubmitted={async () => {
+                setReviewingPurchaseId(null)
+                setReviewThanks(true)
+                setGoodsReviews(await fetchMyConsumableReviews(order.purchases.map((x) => x.id)))
+              }}
+            />
+          )
+        })()}
       </div>
     </CustomerLayout>
   )
 }
+
+// รีวิวสินค้าได้เมื่อได้รับของแล้ว (ตรงกับ submit_consumable_review)
+const GOODS_REVIEWABLE: OrderSummary['status'][] = ['active', 'returned', 'inspecting', 'completed']
+const canReviewGoods = (p: OrderSummary['purchases'][number]) => !!p.consumableId && p.refundedQty < p.qty
 
 // รูปและเช็กลิสต์ที่ร้านบันทึกตอนแพ็ก (ฝั่งแอดมินบอกว่า "ลูกค้าเห็นรูปนี้")
 // แสดงเฉพาะช่วงที่ใช้จริง: ตอนชุดกำลังมาส่ง (เทียบตอนเปิดกล่อง) และตอนต้องส่งคืน (เช็กก่อนแพ็กกลับ)
@@ -636,7 +787,8 @@ function PackingProof({ orderId, returning }: { orderId: string; returning: bool
 
   if (packing === undefined) return <div className="h-40 animate-pulse rounded-card bg-sunken" />
   if (!packing) return null
-  const items = packing.checklist.filter((c) => c.checked)
+  // ตอนส่งคืน: สินค้าซื้อขาดไม่ต้องคืน จึงไม่อยู่ในรายการที่ต้องเทียบ
+  const items = packing.checklist.filter((c) => c.checked && !(returning && isGoodsCheck(c.name)))
   if (packing.photos.length === 0 && items.length === 0) return null
 
   return (
@@ -723,10 +875,10 @@ function TrackingSection({
       <section className="rounded-card border border-line bg-white p-6">
         <h2 className="mb-4 flex items-center gap-2 text-lg font-bold text-[#263544]">
           <TruckIcon size={22} className="text-[#E5457F]" />
-          ชุดกำลังเดินทางไปหาคุณ
+          {order.hasRental ? 'ชุดกำลังเดินทางไปหาคุณ' : 'สินค้ากำลังเดินทางไปหาคุณ'}
         </h2>
         <div className="rounded-2xl bg-[#F7F7F8] p-4 text-base">
-          <p className="text-[#263544]/60">ร้านส่งชุดให้คุณด้วย {carrierName}</p>
+          <p className="text-[#263544]/60">ร้านส่ง{order.hasRental ? 'ชุด' : 'สินค้า'}ให้คุณด้วย {carrierName}</p>
           {order.shipTrackingNo ? (
             <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
               <p className="font-mono text-lg font-bold tracking-wide text-[#263544]">{order.shipTrackingNo}</p>
@@ -740,7 +892,7 @@ function TrackingSection({
             <p className="mt-1 text-[#263544]/50">ร้านยังไม่ได้ระบุเลขพัสดุ</p>
           )}
         </div>
-        <ConfirmReceived orderId={order.id} onSaved={onSaved} />
+        <ConfirmReceived orderId={order.id} onSaved={onSaved} purchaseOnly={!order.hasRental} />
       </section>
     )
   }
@@ -831,7 +983,16 @@ function TrackingSection({
 }
 
 // ลูกค้ากดยืนยันว่าได้รับชุด (ถ้าไม่กด ระบบเปลี่ยนให้เองเมื่อถึงวันใช้งาน)
-function ConfirmReceived({ orderId, onSaved }: { orderId: string; onSaved: () => Promise<void> }) {
+// ซื้ออย่างเดียว: กดแล้วออเดอร์จบทันที (trigger Step 44) · ไม่กด ระบบปิดให้เองหลังส่ง 7 วัน
+function ConfirmReceived({
+  orderId,
+  onSaved,
+  purchaseOnly,
+}: {
+  orderId: string
+  onSaved: () => Promise<void>
+  purchaseOnly: boolean
+}) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -854,9 +1015,13 @@ function ConfirmReceived({ orderId, onSaved }: { orderId: string; onSaved: () =>
         disabled={saving}
         className="lift focus-ring rounded-full border border-line bg-brand px-6 py-2.5 text-base font-bold text-white active:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-40"
       >
-        {saving ? 'กำลังบันทึก...' : 'ได้รับชุดแล้ว'}
+        {saving ? 'กำลังบันทึก...' : purchaseOnly ? 'ได้รับสินค้าแล้ว' : 'ได้รับชุดแล้ว'}
       </button>
-      <p className="text-base text-[#263544]/60">เปิดกล่องเช็กของให้ครบ ถ้าไม่ครบหรือเสียหายให้ทักร้านภายใน 24 ชม.</p>
+      <p className="text-base text-[#263544]/60">
+        {purchaseOnly
+          ? 'เปิดกล่องเช็กของให้ครบ ถ้าชำรุดหรือส่งผิดให้ทักร้านพร้อมรูปภายใน 7 วัน'
+          : 'เปิดกล่องเช็กของให้ครบ ถ้าไม่ครบหรือเสียหายให้ทักร้านภายใน 24 ชม.'}
+      </p>
       {error && (
         <p role="alert" className="w-full rounded-xl bg-red-50 px-4 py-2.5 text-base text-red-600">
           {error}

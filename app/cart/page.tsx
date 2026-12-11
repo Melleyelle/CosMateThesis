@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ImageIcon, TrashIcon, WarningCircleIcon } from '@phosphor-icons/react'
+import { ImageIcon, MinusIcon, PlusIcon, TrashIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import CustomerLayout from '@/app/components/customer/CustomerLayout'
 import EmptyState from '@/app/components/EmptyState'
 import CostumeGridCard from '@/app/components/customer/CostumeGridCard'
@@ -40,6 +40,8 @@ import {
   type BookingSettings,
 } from '@/utils/customer/bookingSettings'
 import { addDays, formatBaht, formatThaiDateLong, todayISO } from '@/utils/dateUtils'
+import { MAX_QTY_PER_LINE, encodeGoods, removeGoods, setGoodsQty, useGoodsCart, type GoodsLine } from '@/utils/customer/goodsCart'
+import { fetchShopItemsByIds, type ShopItem } from '@/utils/customer/shop'
 
 type ItemStatus = 'ok' | 'closed' | 'pieces_changed' | 'too_soon' | 'booked' | 'bad_days' | 'shoe_busy'
 
@@ -52,10 +54,49 @@ const STATUS_MESSAGE: Record<Exclude<ItemStatus, 'ok'>, string> = {
   shoe_busy: 'รองเท้าไซส์ที่เลือกไม่ว่างช่วงนี้ เลือกไซส์อื่น หรือให้ร้านจัดหาคู่ใกล้เคียงให้',
 }
 
+type GoodsStatus = 'ok' | 'closed' | 'out' | 'short'
+
 export default function CartPage() {
   const router = useRouter()
   const loggedIn = useRequireLogin()
   const { items: cart, delivery: cartDelivery, ready } = useCart()
+  const { lines: goodsLines, ready: goodsReady } = useGoodsCart()
+
+  // สินค้าซื้อขาด (Step 44): ราคา/สต็อกล่าสุดจากฐานข้อมูลทุกครั้งที่เปิดตะกร้า
+  const [shopItems, setShopItems] = useState<Record<string, ShopItem> | null>(null)
+  const [goodsError, setGoodsError] = useState<string | null>(null)
+  // เก็บรายการที่ "ไม่เลือก" แทน → สินค้าในตะกร้าถูกเลือกไว้ให้เป็นค่าเริ่มต้น
+  const [goodsExcluded, setGoodsExcluded] = useState<string[]>([])
+  const goodsKey = useMemo(() => goodsLines.map((l) => l.consumableId).sort().join(','), [goodsLines])
+
+  useEffect(() => {
+    if (!goodsReady) return
+    let cancelled = false
+    fetchShopItemsByIds(goodsKey ? goodsKey.split(',') : []).then(({ data, error }) => {
+      if (cancelled) return
+      setShopItems(Object.fromEntries(data.map((g) => [g.id, g])))
+      setGoodsError(error)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [goodsReady, goodsKey])
+
+  function goodsStatusOf(line: GoodsLine): GoodsStatus {
+    const g = shopItems?.[line.consumableId]
+    if (!g) return 'closed'
+    if (g.stockQty <= 0) return 'out'
+    if (line.qty > g.stockQty) return 'short'
+    return 'ok'
+  }
+  const selectedGoods = goodsLines.filter((l) => !goodsExcluded.includes(l.consumableId) && goodsStatusOf(l) === 'ok')
+  const goodsTotal = selectedGoods.reduce((sum, l) => sum + (shopItems?.[l.consumableId]?.price ?? 0) * l.qty, 0)
+  const okGoodsIds = goodsLines.filter((l) => goodsStatusOf(l) === 'ok').map((l) => l.consumableId)
+  const allGoodsSelected = okGoodsIds.length > 0 && okGoodsIds.every((id) => !goodsExcluded.includes(id))
+
+  function toggleGoods(id: string) {
+    setGoodsExcluded((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+  }
 
   const [variants, setVariants] = useState<Record<string, VariantSummary>>({})
   const [unavailable, setUnavailable] = useState<Record<string, Set<string>>>({})
@@ -191,8 +232,11 @@ export default function CartPage() {
     },
     { rental: 0, deposit: 0, laundry: 0 },
   )
-  const shipping = selectedItems.length > 0 ? shippingFee(settings, delivery) : 0
-  const grandTotal = totals.rental + totals.deposit + totals.laundry + shipping
+  const hasRental = selectedItems.length > 0
+  const selectedCount = selectedItems.length + selectedGoods.length
+  // ค่าส่งคิดต่อออเดอร์: สินค้าที่ซื้อส่งไปกล่องเดียวกับชุด ไม่คิดเพิ่ม
+  const shipping = selectedCount > 0 ? shippingFee(settings, delivery) : 0
+  const grandTotal = totals.rental + totals.deposit + totals.laundry + goodsTotal + shipping
 
   // เลือกรายการกลุ่มอื่น = ย้ายไปจองกลุ่มนั้น รายการกลุ่มเดิมหลุดจากที่เลือก
   function toggleItem(item: CartItem) {
@@ -227,11 +271,17 @@ export default function CartPage() {
   }
 
   function handleCheckout() {
-    if (selectedItems.length === 0 || needsConsent) return
-    router.push(`/checkout?items=${encodeCheckoutItems(selectedItems)}&delivery=${delivery}`)
+    if (selectedCount === 0 || needsConsent) return
+    const params = new URLSearchParams()
+    if (hasRental) params.set('items', encodeCheckoutItems(selectedItems))
+    if (selectedGoods.length > 0) params.set('goods', encodeGoods(selectedGoods))
+    params.set('delivery', delivery)
+    router.push(`/checkout?${params.toString()}`)
   }
 
-  const showSkeleton = !loggedIn || !ready || (cart.length > 0 && loading)
+  const cartEmpty = cart.length === 0 && goodsLines.length === 0
+  const showSkeleton =
+    !loggedIn || !ready || !goodsReady || (cart.length > 0 && loading) || (goodsLines.length > 0 && shopItems === null)
 
   return (
     <CustomerLayout>
@@ -247,11 +297,11 @@ export default function CartPage() {
           </div>
           <div className="h-80 animate-pulse rounded-card bg-sunken" />
         </div>
-      ) : cart.length === 0 ? (
+      ) : cartEmpty ? (
         <EmptyState
           className="rounded-3xl"
           title="ตะกร้ายังว่างอยู่เลย"
-          description={<>ไปเลือกชุดที่ชอบ กำหนดวันใช้งาน แล้วกด &quot;เพิ่มลงตะกร้า&quot; ได้เลยนะ</>}
+          description={<>ไปเลือกชุดที่ชอบหรือสินค้าที่ต้องใช้ แล้วกด &quot;เพิ่มลงตะกร้า&quot; ได้เลยนะ</>}
           action={
             <Link
               href="/costumes"
@@ -427,17 +477,144 @@ export default function CartPage() {
                   </section>
                 )
               })}
+
+              {goodsLines.length > 0 && (
+                <section>
+                  <label className="mb-4 flex w-fit cursor-pointer items-center gap-2.5 text-base font-semibold text-[#263544]">
+                    <input
+                      type="checkbox"
+                      checked={allGoodsSelected}
+                      onChange={() => setGoodsExcluded(allGoodsSelected ? okGoodsIds : [])}
+                      disabled={okGoodsIds.length === 0}
+                      className="h-5 w-5 accent-[#E5457F]"
+                    />
+                    สินค้าซื้อขาด · ไม่ต้องส่งคืน{' '}
+                    <span className="font-normal text-[#263544]/60">({okGoodsIds.length})</span>
+                  </label>
+                  {goodsError && (
+                    <p className="mb-4 rounded-xl bg-[#FFF3B0] px-3 py-2 text-base text-[#263544]">{goodsError}</p>
+                  )}
+                  <ul className="space-y-4">
+                    {goodsLines.map((line) => {
+                      const g = shopItems?.[line.consumableId]
+                      const status = goodsStatusOf(line)
+                      const isSelected = status === 'ok' && !goodsExcluded.includes(line.consumableId)
+                      const maxQty = g ? Math.min(MAX_QTY_PER_LINE, g.stockQty) : 0
+                      return (
+                        <li
+                          key={line.consumableId}
+                          className={`flex gap-4 rounded-card border bg-white p-4 transition ${
+                            isSelected ? 'border-line' : 'border-line-subtle'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            disabled={status !== 'ok'}
+                            onChange={() => toggleGoods(line.consumableId)}
+                            aria-label="เลือกรายการนี้"
+                            className="mt-1 h-5 w-5 flex-shrink-0 accent-[#E5457F] disabled:opacity-30"
+                          />
+                          <div className="h-28 w-24 flex-shrink-0 overflow-hidden rounded-xl border border-line bg-[#FDE3EE] sm:h-32 sm:w-28">
+                            {g?.imageUrls[0] ? (
+                              <img src={g.imageUrls[0]} alt="" className="h-full w-full object-cover" />
+                            ) : (
+                              <div className="flex h-full items-center justify-center text-[#E5457F]/40">
+                                <ImageIcon size={28} />
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="min-w-0">
+                                {g ? (
+                                  <Link
+                                    href={`/shop/${g.id}`}
+                                    className="line-clamp-2 text-lg font-bold text-[#263544] underline-offset-2 hover:underline"
+                                  >
+                                    {g.name}
+                                  </Link>
+                                ) : (
+                                  <p className="text-lg font-semibold text-[#263544]/50">สินค้าที่ไม่ขายแล้ว</p>
+                                )}
+                                {g?.category && <p className="text-base text-[#263544]/70">{g.category}</p>}
+                                {g && <p className="text-base text-[#263544]/70">ชิ้นละ {formatBaht(g.price)}</p>}
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => removeGoods([line.consumableId])}
+                                aria-label="ลบออกจากตะกร้า"
+                                className="nudge flex-shrink-0 rounded-full p-1.5 text-[#263544]/60 hover:text-red-600"
+                              >
+                                <TrashIcon size={22} />
+                              </button>
+                            </div>
+
+                            {g && status !== 'out' && (
+                              <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
+                                <div className="flex items-center rounded-full border border-line bg-white">
+                                  <button
+                                    type="button"
+                                    onClick={() => setGoodsQty(line.consumableId, line.qty - 1)}
+                                    disabled={line.qty <= 1}
+                                    aria-label="ลดจำนวน"
+                                    className="focus-ring rounded-full p-2.5 text-[#263544] disabled:opacity-30"
+                                  >
+                                    <MinusIcon size={16} weight="bold" />
+                                  </button>
+                                  <span className="w-8 text-center text-base font-bold tabular-nums text-[#263544]">{line.qty}</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => setGoodsQty(line.consumableId, line.qty + 1)}
+                                    disabled={line.qty >= maxQty}
+                                    aria-label="เพิ่มจำนวน"
+                                    className="focus-ring rounded-full p-2.5 text-[#263544] disabled:opacity-30"
+                                  >
+                                    <PlusIcon size={16} weight="bold" />
+                                  </button>
+                                </div>
+                                <p className="text-xl font-extrabold text-brand">{formatBaht(g.price * line.qty)}</p>
+                              </div>
+                            )}
+
+                            {status !== 'ok' && (
+                              <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-[#FFF3B0] px-3 py-2 text-base text-[#263544]">
+                                <WarningCircleIcon size={16} className="flex-shrink-0" />
+                                {status === 'closed'
+                                  ? 'สินค้านี้ไม่ขายแล้ว'
+                                  : status === 'out'
+                                    ? 'สินค้าหมดแล้ว'
+                                    : `เหลือเพียง ${g?.stockQty} ชิ้น`}
+                                {status === 'short' && g && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setGoodsQty(line.consumableId, g.stockQty)}
+                                    className="font-semibold underline"
+                                  >
+                                    ปรับเป็น {g.stockQty} ชิ้น
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </section>
+              )}
             </div>
           </div>
 
           <aside className="h-fit rounded-card border border-line bg-white p-6 lg:sticky lg:top-24">
             <h2 className="mb-4 border-b border-line-subtle pb-4 text-2xl font-bold text-[#263544]">
-              สรุปยอด <span className="text-[#E5457F]">{selectedItems.length} รายการ</span>
+              สรุปยอด <span className="text-[#E5457F]">{selectedCount} รายการ</span>
             </h2>
             {settings.pickupLocation && (
               <fieldset className="mb-5 border-b border-line-subtle pb-5">
-                <legend className="mb-2 text-base font-semibold text-[#263544]">รับชุดยังไง</legend>
-                <div role="radiogroup" aria-label="วิธีรับชุด" className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-white p-1">
+                <legend className="mb-2 text-base font-semibold text-[#263544]">{cart.length > 0 ? 'รับชุดยังไง' : 'รับสินค้ายังไง'}</legend>
+                <div role="radiogroup" aria-label="วิธีรับของ" className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-white p-1">
                   {(
                     [
                       ['ship', 'จัดส่ง'],
@@ -459,17 +636,26 @@ export default function CartPage() {
                   ))}
                 </div>
                 <p className="mt-2 text-sm text-[#263544]/60">
-                  {delivery === 'pickup'
-                    ? `รับชุดวันใส่ที่ ${settings.pickupLocation.name} · ให้ไรเดอร์มารับแทนได้`
-                    : `ได้รับชุด ${settings.bufferDaysBefore} วันก่อนวันใส่`}
+                  {cart.length === 0
+                    ? delivery === 'pickup'
+                      ? `รับที่ ${settings.pickupLocation.name} หลังชำระเงิน · ให้ไรเดอร์มารับแทนได้`
+                      : 'ส่งหลังชำระเงิน'
+                    : delivery === 'pickup'
+                      ? `รับชุดวันใส่ที่ ${settings.pickupLocation.name} · ให้ไรเดอร์มารับแทนได้`
+                      : `ได้รับชุด ${settings.bufferDaysBefore} วันก่อนวันใส่`}
                   {' · '}ใช้วิธีเดียวกันทั้งตะกร้า
                 </p>
               </fieldset>
             )}
             <dl className="space-y-2 text-base">
-              <Row label="ค่าเช่าชุด" value={formatBaht(totals.rental)} />
-              <Row label="ค่ามัดจำ (ได้คืนหลังตรวจชุด)" value={formatBaht(totals.deposit)} />
-              <Row label="ค่าซักรีด" value={formatBaht(totals.laundry)} />
+              {cart.length > 0 && (
+                <>
+                  <Row label="ค่าเช่าชุด" value={formatBaht(totals.rental)} />
+                  <Row label="ค่ามัดจำ (ได้คืนหลังตรวจชุด)" value={formatBaht(totals.deposit)} />
+                  <Row label="ค่าซักรีด" value={formatBaht(totals.laundry)} />
+                </>
+              )}
+              {goodsLines.length > 0 && <Row label="ค่าสินค้า" value={formatBaht(goodsTotal)} />}
               <Row
                 label={delivery === 'ship' && shippingFeeVaries(settings) ? 'ค่าจัดส่ง (เริ่มต้น)' : 'ค่าจัดส่ง'}
                 value={formatBaht(shipping)}
@@ -479,13 +665,16 @@ export default function CartPage() {
                 <dd className="text-3xl font-extrabold text-brand">{formatBaht(grandTotal)}</dd>
               </div>
             </dl>
+            {hasRental && selectedGoods.length > 0 && (
+              <p className="mt-3 text-sm text-[#263544]/60">สินค้าที่ซื้อ{delivery === 'pickup' ? 'รับพร้อมชุด' : 'ส่งไปกล่องเดียวกับชุด'} ไม่เสียค่าส่งเพิ่ม</p>
+            )}
             <button
               type="button"
               onClick={handleCheckout}
-              disabled={selectedItems.length === 0 || needsConsent}
+              disabled={selectedCount === 0 || needsConsent}
               className="lift focus-ring mt-5 w-full rounded-full border border-line bg-brand py-4 text-lg font-bold text-white active:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-40"
             >
-              {selectedItems.length === 0 ? 'เลือกรายการก่อน' : needsConsent ? 'ยอมรับของทดแทนก่อน' : 'ไปชำระเงิน'}
+              {selectedCount === 0 ? 'เลือกรายการก่อน' : needsConsent ? 'ยอมรับของทดแทนก่อน' : 'ไปชำระเงิน'}
             </button>
           </aside>
         </div>

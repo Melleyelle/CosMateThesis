@@ -18,6 +18,7 @@ type OrderRow = {
   ship_carrier: string | null;
   ship_tracking_no: string | null;
   order_items: { end_date: string; product_variants: { products: { name: string } | null } | null }[] | null;
+  order_purchases?: { name: string; qty: number }[] | null; // Step 44
 };
 
 export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -26,11 +27,12 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   if (admin instanceof NextResponse) return admin;
 
   // ออเดอร์ต้องอยู่ในสถานะจัดส่งแล้ว และมีเลขพัสดุ
-  const { data } = await admin
-    .from('orders')
-    .select('id, user_id, order_number, status, ship_name, ship_carrier, ship_tracking_no, order_items ( end_date, product_variants ( products ( name ) ) )')
-    .eq('id', orderId)
-    .maybeSingle();
+  const base = 'id, user_id, order_number, status, ship_name, ship_carrier, ship_tracking_no, order_items ( end_date, product_variants ( products ( name ) ) )';
+  // รวมสินค้าซื้อขาด (Step 44) · ฐานข้อมูลที่ยังไม่รัน Step 44 ดึงแบบเดิม
+  const first = await admin.from('orders').select(`${base}, order_purchases ( name, qty )`).eq('id', orderId).maybeSingle();
+  const { data } = first.error && /order_purchases/.test(first.error.message)
+    ? await admin.from('orders').select(base).eq('id', orderId).maybeSingle()
+    : first;
   const order = data as unknown as OrderRow | null;
   if (!order) return NextResponse.json({ error: 'ORDER_NOT_FOUND' }, { status: 404 });
   if (order.status !== 'shipped' || !order.ship_tracking_no) {
@@ -47,6 +49,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     trackingNo: order.ship_tracking_no,
     productNames: [...new Set(items.map((i) => i.product_variants?.products?.name).filter((n): n is string => !!n))],
     returnBy: returnBy ? formatThaiDateLong(returnBy) : null,
+    goods: (order.order_purchases ?? []).map((p) => `${p.name} × ${p.qty}`),
   });
   return mailCustomer(admin, order.user_id, mail, 'notify-shipped');
 }

@@ -23,8 +23,16 @@ export function lateDays(order: OrderSummary, today: string): number {
   return Math.max(0, dayDiff(due, back))
 }
 
+// เงินที่ต้องโอนคืน: deposit = มัดจำ/ยกเลิก (refund_*) · goods = คืนค่าสินค้าหลังได้รับของ (goods_refund_*, Step 44)
+// มีทั้งสองอย่าง → ทำ deposit ก่อน goods ค้างในคิวต่อ
+export function refundKindOf(order: OrderSummary): 'deposit' | 'goods' | null {
+  if (order.refundStatus === 'pending' || order.refundStatus === 'failed') return 'deposit'
+  if (order.goodsRefundStatus === 'pending' || order.goodsRefundStatus === 'failed') return 'goods'
+  return null
+}
+
 export function taskOf(order: OrderSummary, today: string): OrderTask {
-  if (order.refundStatus === 'pending' || order.refundStatus === 'failed') return 'refund'
+  if (refundKindOf(order)) return 'refund'
   if (order.status === 'manual_review') return 'slip'
   if (order.status === 'paid') return 'pack'
   if (order.status === 'returned' || order.status === 'inspecting') return 'inspect'
@@ -41,9 +49,19 @@ export function dueOf(
 ): { text: string; tone: 'urgent' | 'late' | 'normal'; sortKey: string } {
   const task = taskOf(order, today)
   if (task === 'refund') {
-    return { text: `โอนคืน ฿${(order.refundAmount ?? 0).toLocaleString('th-TH')}`, tone: order.refundStatus === 'failed' ? 'late' : 'normal', sortKey: order.updatedAt }
+    const goods = refundKindOf(order) === 'goods'
+    const amount = goods ? order.goodsRefundAmount : (order.refundAmount ?? 0)
+    const failed = (goods ? order.goodsRefundStatus : order.refundStatus) === 'failed'
+    return { text: `${goods ? 'คืนค่าสินค้า' : 'โอนคืน'} ฿${amount.toLocaleString('th-TH')}`, tone: failed ? 'late' : 'normal', sortKey: order.updatedAt }
   }
   if (task === 'slip') return { text: 'ตรวจสลิป', tone: 'urgent', sortKey: order.createdAt }
+  // ซื้ออย่างเดียว (Step 44): ไม่มีวันใช้งาน ส่งได้ทันทีหลังชำระ · เรียงตามเวลาสั่ง
+  if (task === 'pack' && !order.hasRental) {
+    return { text: order.deliveryMethod === 'pickup' ? 'สินค้า · รอมารับ' : 'สินค้า · ส่งได้เลย', tone: 'normal', sortKey: toISODate(new Date(order.createdAt)) }
+  }
+  if (!order.hasRental && order.status === 'shipped') {
+    return { text: 'รอลูกค้าได้รับ', tone: 'normal', sortKey: order.updatedAt }
+  }
   if (task === 'pack') {
     const pickup = order.deliveryMethod === 'pickup'
     const shipBy = order.lines.map((l) => shipByDate(l.startDate, s, order.deliveryMethod)).sort()[0] ?? today
@@ -168,7 +186,12 @@ export async function fetchOrderDetail(orderId: string): Promise<OrderDetail> {
   }
 }
 
+// สินค้าซื้อขาดในเช็กลิสต์แพ็ก ขึ้นต้นด้วยคำนี้ → ตอนรับคืนตัดออก (ลูกค้าไม่ต้องส่งคืน)
+export const GOODS_CHECK_PREFIX = 'สินค้า: '
+export const isGoodsCheck = (name: string) => name.startsWith(GOODS_CHECK_PREFIX)
+
 // เช็กลิสต์ของในกล่อง: เช่าแยกชิ้น = ชิ้นที่เช่า · เช่าทั้งชุด = "สิ่งที่รวมในชุด" · ไม่มีข้อมูล = ตัวชุดเอง
+// ตามด้วยสินค้าซื้อขาด (Step 44) หนึ่งบรรทัดต่อรายการ พร้อมจำนวน
 export async function fetchPackChecklist(order: OrderSummary): Promise<string[]> {
   const supabase = createClient()
   const productIds = [...new Set(order.lines.filter((l) => !l.pieceNames && l.productId).map((l) => l.productId as string))]
@@ -184,10 +207,12 @@ export async function fetchPackChecklist(order: OrderSummary): Promise<string[]>
     }
   }
   const multi = order.lines.length > 1
-  return order.lines.flatMap((l) => {
+  const rental = order.lines.flatMap((l) => {
     const names = l.pieceNames ?? (l.productId ? byProduct.get(l.productId) : undefined) ?? [l.productName]
     return names.map((n) => (multi ? `${l.productName} · ${n}` : n))
   })
+  const goods = order.purchases.map((p) => `${GOODS_CHECK_PREFIX}${p.name} × ${p.qty}`)
+  return [...rental, ...goods]
 }
 
 // ย่อรูปฝั่งเบราว์เซอร์ก่อนอัปโหลด (ด้านยาวไม่เกิน 1600px, JPEG) — รูปมือถือ 5–10 MB เหลือราว 300 KB
@@ -321,6 +346,26 @@ export async function setPieceSourcing(id: string, status: ShoeSourcingStatus, n
     p_note: note.trim() || null,
     p_message: message.trim() || null,
   })
+  return { error: error?.message ?? null }
+}
+
+// คืนเงินค่าสินค้าหลังได้รับของ (Step 44) · restock = ของกลับมาสภาพขายต่อได้ คืนเข้าสต็อก
+export async function refundPurchase(purchaseId: string, qty: number, reason: string, restock: boolean) {
+  const supabase = createClient()
+  if (!supabase) return { error: 'Supabase ยังไม่ได้ตั้งค่า' }
+  const { error } = await supabase.rpc('admin_refund_purchase', {
+    p_purchase_id: purchaseId,
+    p_qty: qty,
+    p_reason: reason.trim(),
+    p_restock: restock,
+  })
+  return { error: error?.message ?? null }
+}
+
+export async function markGoodsRefund(orderId: string, status: 'transferred' | 'failed') {
+  const supabase = createClient()
+  if (!supabase) return { error: 'Supabase ยังไม่ได้ตั้งค่า' }
+  const { error } = await supabase.rpc('admin_mark_goods_refund', { p_order_id: orderId, p_status: status })
   return { error: error?.message ?? null }
 }
 

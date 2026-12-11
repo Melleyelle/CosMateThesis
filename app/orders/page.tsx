@@ -9,13 +9,14 @@ import EmptyState from '@/app/components/EmptyState'
 import { fetchMyOrders, type OrderSummary } from '@/utils/customer/fetchOrders'
 import { ORDER_STATUS_BADGE, ORDER_STATUS_LABEL } from '@/utils/orderStatus'
 import { formatBaht, formatThaiDateWithWeekday } from '@/utils/dateUtils'
-import { fetchMyReviewsByOrderItem } from '@/utils/customer/reviews'
+import { fetchMyConsumableReviews, fetchMyReviewsByOrderItem } from '@/utils/customer/reviews'
 
 export default function MyOrdersPage() {
   const [orders, setOrders] = useState<OrderSummary[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [reviewedItemIds, setReviewedItemIds] = useState<Set<string>>(new Set())
+  const [reviewedPurchaseIds, setReviewedPurchaseIds] = useState<Set<string>>(new Set())
 
   useEffect(() => {
     fetchMyOrders().then(async ({ data, error }) => {
@@ -23,8 +24,16 @@ export default function MyOrdersPage() {
       else {
         setOrders(data)
         const completedItemIds = data.filter((o) => o.status === 'completed').flatMap((o) => o.lines.map((l) => l.id))
-        const reviews = await fetchMyReviewsByOrderItem(completedItemIds)
+        // สินค้าซื้อขาด (Step 44): นับเฉพาะออเดอร์ที่จบแล้ว ให้ป้าย "รอรีวิว" ขึ้นที่เดียวกับชุด
+        const completedPurchaseIds = data
+          .filter((o) => o.status === 'completed')
+          .flatMap((o) => o.purchases.filter((p) => p.consumableId && p.refundedQty < p.qty).map((p) => p.id))
+        const [reviews, goodsReviews] = await Promise.all([
+          fetchMyReviewsByOrderItem(completedItemIds),
+          fetchMyConsumableReviews(completedPurchaseIds),
+        ])
         setReviewedItemIds(new Set(Object.keys(reviews)))
+        setReviewedPurchaseIds(new Set(Object.keys(goodsReviews)))
       }
       setLoading(false)
     })
@@ -32,7 +41,9 @@ export default function MyOrdersPage() {
 
   const pendingCount = orders.filter((o) => o.status === 'pending_payment').length
   const needsReview = (o: OrderSummary) =>
-    o.status === 'completed' && o.lines.some((l) => !l.bundledWith && !reviewedItemIds.has(l.id))
+    o.status === 'completed' &&
+    (o.lines.some((l) => !l.bundledWith && !reviewedItemIds.has(l.id)) ||
+      o.purchases.some((p) => p.consumableId && p.refundedQty < p.qty && !reviewedPurchaseIds.has(p.id)))
   const toReviewCount = orders.filter(needsReview).length
 
   return (
@@ -85,6 +96,9 @@ export default function MyOrdersPage() {
         <ul className="space-y-3">
           {orders.map((order) => {
             const first = order.lines[0]
+            // ออเดอร์ซื้ออย่างเดียว (Step 44): ไม่มีรายการเช่า ใช้สินค้าชิ้นแรกแทน
+            const firstGoods = first ? null : order.purchases[0]
+            const goodsCount = order.purchases.length
             return (
               <li key={order.id}>
                 <Link
@@ -92,8 +106,8 @@ export default function MyOrdersPage() {
                   className="lift focus-ring flex items-center gap-4 rounded-card border border-line bg-white p-4"
                 >
                   <div className="h-20 w-16 flex-shrink-0 overflow-hidden rounded-xl bg-[#FDE3EE]">
-                    {first?.coverImageUrl ? (
-                      <img src={first.coverImageUrl} alt="" className="h-full w-full object-cover" />
+                    {first?.coverImageUrl || firstGoods?.imageUrl ? (
+                      <img src={first?.coverImageUrl ?? firstGoods?.imageUrl ?? ''} alt="" className="h-full w-full object-cover" />
                     ) : (
                       <div className="flex h-full items-center justify-center text-[#E5457F]/40">
                         <ImageIcon size={22} />
@@ -114,8 +128,14 @@ export default function MyOrdersPage() {
                       )}
                     </div>
                     <p className="mt-1 truncate text-base text-[#263544]">
-                      {first ? `${first.productName}${first.size ? ` · ไซส์ ${first.size}` : ''}` : '—'}
+                      {first
+                        ? `${first.productName}${first.size ? ` · ไซส์ ${first.size}` : ''}`
+                        : firstGoods
+                          ? `${firstGoods.name} × ${firstGoods.qty}`
+                          : '—'}
                       {order.lines.length > 1 && ` และอีก ${order.lines.length - 1} ชุด`}
+                      {first && goodsCount > 0 && ` · สินค้า ${goodsCount} รายการ`}
+                      {!first && goodsCount > 1 && ` และอีก ${goodsCount - 1} รายการ`}
                     </p>
                     {first && (
                       <p className="text-base text-[#263544]/60">ใช้งาน {formatThaiDateWithWeekday(first.startDate)}</p>

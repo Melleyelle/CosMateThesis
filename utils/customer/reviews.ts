@@ -197,6 +197,34 @@ export async function submitReview(input: ReviewInput): Promise<{ error: string 
   return { error: error?.message ?? null }
 }
 
+// ---------------------------------------------------------------------------
+// รีวิวสินค้าซื้อขาด (Step 44) · หนึ่งบรรทัดซื้อ = หนึ่งรีวิว · ไม่มีเรื่องไซส์
+// ---------------------------------------------------------------------------
+
+export type ConsumableReviewInput = { purchaseId: string; rating: number; comment: string; imageUrls: string[]; anonymous: boolean }
+
+export async function submitConsumableReview(input: ConsumableReviewInput): Promise<{ error: string | null }> {
+  const supabase = createClient()
+  if (!supabase) return { error: 'Supabase ยังไม่ได้ถูกตั้งค่า' }
+  const { error } = await supabase.rpc('submit_consumable_review', {
+    p_purchase_id: input.purchaseId,
+    p_rating: input.rating,
+    p_comment: input.comment.trim() || null,
+    p_image_urls: input.imageUrls,
+    p_anonymous: input.anonymous,
+  })
+  return { error: error?.message ?? null }
+}
+
+// รีวิวของฉันตามบรรทัดซื้อ → { purchaseId: คะแนน } (รู้ว่ารายการไหนรีวิวแล้ว)
+export async function fetchMyConsumableReviews(purchaseIds: string[]): Promise<Record<string, number>> {
+  const supabase = createClient()
+  if (!supabase || purchaseIds.length === 0) return {}
+  const { data, error } = await supabase.from('consumable_reviews').select('purchase_id, rating').in('purchase_id', purchaseIds)
+  if (error || !data) return {}
+  return Object.fromEntries((data as { purchase_id: string; rating: number }[]).map((r) => [r.purchase_id, r.rating]))
+}
+
 const MAX_FILE_SIZE = 5 * 1024 * 1024 // ต้องตรงกับ file_size_limit ของ bucket review-images
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 

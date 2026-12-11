@@ -9,6 +9,7 @@ import {
   ClipboardIcon,
   DressIcon,
   ListIcon,
+  PackageIcon,
   RulerIcon,
   SignOutIcon,
   SquaresFourIcon,
@@ -35,6 +36,7 @@ const NAV: NavItem[] = [
   { href: '/admin', label: 'ภาพรวม', icon: SquaresFourIcon, exact: true },
   { href: '/admin/orders', label: 'ออเดอร์', icon: ClipboardIcon, badgeKey: 'orders' },
   { href: '/admin/inventory', label: 'คลังชุด', icon: DressIcon },
+  { href: '/admin/consumables', label: 'สินค้าขาย', icon: PackageIcon },
   { href: '/admin/events', label: 'อีเวนต์', icon: CalendarStarIcon },
   { href: '/admin/members', label: 'สมาชิก', icon: UsersThreeIcon },
   { href: '/admin/size-defaults', label: 'ไซส์มาตรฐาน', icon: RulerIcon },
@@ -67,7 +69,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     supabase
       .from('orders')
       .select('id', { count: 'exact', head: true })
-      .or('status.in.(manual_review,paid,returned,inspecting),refund_status.eq.pending')
+      .or('status.in.(manual_review,paid,returned,inspecting),refund_status.eq.pending,goods_refund_status.eq.pending')
       .then(({ count }) => setBadges({ orders: count ?? 0 }))
   }, [pathname])
 

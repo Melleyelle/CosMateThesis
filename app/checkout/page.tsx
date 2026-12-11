@@ -29,7 +29,9 @@ import {
   type DeliveryMethod,
 } from '@/utils/customer/bookingSettings'
 import type { ShipCarrier } from '@/utils/tracking'
-import { isDateProblem, translateRpcError } from '@/utils/bookingErrors'
+import { isDateProblem, outOfStockId, translateRpcError } from '@/utils/bookingErrors'
+import { decodeGoods, removeGoods } from '@/utils/customer/goodsCart'
+import { fetchShopItemsByIds, type ShopItem } from '@/utils/customer/shop'
 import { addDays, formatBaht, formatThaiDateLong, isISODate, todayISO } from '@/utils/dateUtils'
 import {
   BANKS,
@@ -80,11 +82,15 @@ function CheckoutInner() {
     const date = searchParams.get('date')
     return decodeCheckoutItems(variantId && isISODate(date) ? `${variantId}:${date}:${searchParams.get('days') ?? 1}` : null)
   }, [searchParams])
-  const fromCart = !!searchParams.get('items')
+  // สินค้าซื้อขาด (Step 44): ?goods=id:qty,id:qty · มาจากตะกร้าเท่านั้น
+  const goodsReq = useMemo(() => decodeGoods(searchParams.get('goods')), [searchParams])
+  const hasRental = requested.length > 0
+  const fromCart = !!searchParams.get('items') || goodsReq.length > 0
   const requestedDelivery = parseDelivery(searchParams.get('delivery'))
 
   const [variants, setVariants] = useState<Record<string, VariantSummary>>({})
   const [pieces, setPieces] = useState<Record<string, PieceInfo>>({})
+  const [shopItems, setShopItems] = useState<Record<string, ShopItem>>({})
   const [settings, setSettings] = useState<BookingSettings>(DEFAULT_BOOKING_SETTINGS)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -108,13 +114,14 @@ function CheckoutInner() {
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [dateProblem, setDateProblem] = useState(false)
+  const [stockProblem, setStockProblem] = useState(false)
 
   useEffect(() => {
     let cancelled = false
 
     async function load() {
-      if (requested.length === 0) {
-        setLoadError('ไม่พบรายการเช่า กรุณาเลือกชุดและวันใช้งานใหม่')
+      if (requested.length === 0 && goodsReq.length === 0) {
+        setLoadError('ไม่พบรายการที่จะสั่ง กรุณาเลือกชุดหรือสินค้าใหม่')
         setLoading(false)
         return
       }
@@ -125,17 +132,19 @@ function CheckoutInner() {
         return
       }
 
-      const [variantRes, s, userRes] = await Promise.all([
+      const [variantRes, s, userRes, goodsRes] = await Promise.all([
         // ไซส์รองเท้าที่มากับชุดโหลดมาด้วย เพื่อแสดงไซส์และรู้ว่ารองเท้ายังเปิดให้เช่าอยู่ไหม
         fetchVariantSummaries(requested.flatMap((r) => (r.shoeVariantId ? [r.variantId, r.shoeVariantId] : [r.variantId]))),
         fetchBookingSettings(),
         supabase.auth.getUser(),
+        fetchShopItemsByIds(goodsReq.map((g) => g.consumableId)),
       ])
       const pieceRes = await fetchPieces(Object.values(variantRes.data).map((v) => v.productId))
       if (cancelled) return
       setSettings(s)
-      if (variantRes.error) setLoadError(variantRes.error)
+      if (variantRes.error || goodsRes.error) setLoadError(variantRes.error ?? goodsRes.error)
       setVariants(variantRes.data)
+      setShopItems(Object.fromEntries(goodsRes.data.map((g) => [g.id, g])))
       setPieces(pieceRes)
 
       // เติมที่อยู่/บัญชีคืนมัดจำให้อัตโนมัติ จากที่อยู่หลักและออเดอร์ล่าสุด
@@ -209,7 +218,7 @@ function CheckoutInner() {
     return () => {
       cancelled = true
     }
-  }, [requested, requestedDelivery])
+  }, [requested, goodsReq, requestedDelivery])
 
   // ร้านปิดรับเอง (ไม่มีข้อมูลร้าน) → จัดส่งเท่านั้น
   const delivery: DeliveryMethod = settings.pickupLocation ? requestedDelivery : 'ship'
@@ -258,7 +267,22 @@ function CheckoutInner() {
                 : null,
     }
   })
-  const hasProblem = lines.some((l) => l.problem)
+  const goodsLines = goodsReq.map((g) => {
+    const item = shopItems[g.consumableId]
+    return {
+      ...g,
+      item,
+      problem: !item
+        ? 'สินค้านี้ไม่ขายแล้ว'
+        : item.stockQty <= 0
+          ? 'สินค้าหมดแล้ว'
+          : g.qty > item.stockQty
+            ? `เหลือเพียง ${item.stockQty} ชิ้น กลับไปตะกร้าเพื่อปรับจำนวน`
+            : null,
+    }
+  })
+  const goodsTotal = goodsLines.reduce((sum, g) => sum + (g.item?.price ?? 0) * g.qty, 0)
+  const hasProblem = lines.some((l) => l.problem) || goodsLines.some((g) => g.problem)
   const totals = lines.reduce(
     (acc, l) =>
       l.price
@@ -270,7 +294,7 @@ function CheckoutInner() {
         : acc,
     { rental: 0, deposit: 0, laundry: 0 },
   )
-  const grandTotal = totals.rental + totals.deposit + totals.laundry + shipping
+  const grandTotal = totals.rental + totals.deposit + totals.laundry + goodsTotal + shipping
   const latestReturn = lines.reduce<string | null>(
     (max, l) => (l.timeline && (!max || l.timeline.returnBy > max) ? l.timeline.returnBy : max),
     null,
@@ -304,8 +328,10 @@ function CheckoutInner() {
     setSubmitting(true)
     setSubmitError(null)
     setDateProblem(false)
+    setStockProblem(false)
 
-    const { data, error } = await supabase.rpc('create_booking', {
+    // create_order (Step 44) = create_booking เดิม + รายการซื้อ ในทรานแซกชันเดียว · ซื้ออย่างเดียวส่ง p_items ว่าง
+    const { data, error } = await supabase.rpc('create_order', {
       p_items: requested.map((r) => ({
         variant_id: r.variantId,
         start_date: r.startDate,
@@ -317,6 +343,7 @@ function CheckoutInner() {
         // ยอมรับของทดแทนของชิ้นในชุด (Step 41)
         ...(r.substitute ? { substitute: true } : {}),
       })),
+      p_purchases: goodsReq.map((g) => ({ consumable_id: g.consumableId, qty: g.qty })),
       p_ship_name: address.name.trim(),
       p_ship_phone: address.phone,
       // รับเองที่ร้าน: เก็บแค่ชื่อ/เบอร์ผู้ติดต่อ ไม่ส่งที่อยู่
@@ -334,6 +361,13 @@ function CheckoutInner() {
       setSubmitting(false)
       setSubmitError(translateRpcError(error.message))
       setDateProblem(isDateProblem(error.message))
+      const soldOut = outOfStockId(error.message)
+      if (soldOut) {
+        setStockProblem(true)
+        // ของหมดกลางทาง → โหลดสต็อกล่าสุดมาแสดงในสรุป
+        const fresh = await fetchShopItemsByIds(goodsReq.map((g) => g.consumableId))
+        setShopItems(Object.fromEntries(fresh.data.map((g) => [g.id, g])))
+      }
       return
     }
 
@@ -358,6 +392,7 @@ function CheckoutInner() {
     }
 
     removeFromCart(requested)
+    removeGoods(goodsReq.map((g) => g.consumableId))
     router.push(`/orders/${orderId}`)
   }
 
@@ -370,7 +405,7 @@ function CheckoutInner() {
     )
   }
 
-  if (loadError && lines.every((l) => !l.variant)) {
+  if (loadError && lines.every((l) => !l.variant) && goodsLines.every((g) => !g.item)) {
     return (
       <div className="rounded-3xl bg-[#F7F7F8] px-6 py-16 text-center">
         <p className="text-[#263544]/60">{loadError}</p>
@@ -400,7 +435,7 @@ function CheckoutInner() {
               <MapPinIcon size={26} weight="fill" className="flex-shrink-0 text-[#E5457F]" />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-lg font-bold text-[#263544]">{pickup ? 'รับชุดที่ร้าน' : 'ที่อยู่สำหรับจัดส่ง'}</h2>
+                  <h2 className="text-lg font-bold text-[#263544]">{pickup ? (hasRental ? 'รับชุดที่ร้าน' : 'รับสินค้าที่ร้าน') : 'ที่อยู่สำหรับจัดส่ง'}</h2>
                   {!editingAddress && (
                     <EditButton
                       onClick={() => setEditingAddress(true)}
@@ -422,7 +457,7 @@ function CheckoutInner() {
                       </a>
                     )}
                     <p className="mt-1 text-sm text-[#263544]/60">
-                      มารับได้ในวันใส่ แสดงเลขออเดอร์ให้พนักงาน · ให้ไรเดอร์มารับแทนได้
+                      {hasRental ? 'มารับได้ในวันใส่' : 'มารับได้หลังชำระเงิน'} แสดงเลขออเดอร์ให้พนักงาน · ให้ไรเดอร์มารับแทนได้
                     </p>
                   </div>
                 )}
@@ -606,7 +641,9 @@ function CheckoutInner() {
 
           {/* ---------------- บัญชีรับเงินมัดจำคืน ---------------- */}
           <div>
-            <h2 className="mb-3 text-lg font-bold text-[#263544]">ช่องทางรับเงินมัดจำคืน</h2>
+            <h2 className="mb-3 text-lg font-bold text-[#263544]">
+              {hasRental ? 'ช่องทางรับเงินมัดจำคืน' : 'บัญชีรับเงินคืน'}
+            </h2>
             <section className={cardClass}>
               <div className="flex items-start gap-3">
                 <BankIcon size={24} weight="fill" className="mt-1 flex-shrink-0 text-[#E5457F]" />
@@ -675,7 +712,9 @@ function CheckoutInner() {
                           ใช้บัญชีนี้
                         </button>
                         <p className="text-base text-[#263544]/60">
-                          ร้านโอนมัดจำคืนภายใน {settings.depositReturnHours} ชม. หลังได้รับชุดคืนและตรวจสภาพเรียบร้อย
+                          {hasRental
+                            ? `ร้านโอนมัดจำคืนภายใน ${settings.depositReturnHours} ชม. หลังได้รับชุดคืนและตรวจสภาพเรียบร้อย`
+                            : 'ใช้เมื่อร้านต้องคืนเงิน เช่น ยกเลิกออเดอร์ หรือสินค้าชำรุด'}
                         </p>
                       </div>
                     </div>
@@ -706,7 +745,8 @@ function CheckoutInner() {
         {/* ---------------- สรุปการเช่า ---------------- */}
         <aside className={`${cardClass} h-fit p-6 lg:sticky lg:top-24`}>
           <h2 className="mb-5 border-b border-line-subtle pb-4 text-2xl font-bold text-[#263544]">
-            สรุปการเช่า <span className="text-[#E5457F]">{lines.length} รายการ</span>
+            {hasRental ? 'สรุปการเช่า' : 'สรุปคำสั่งซื้อ'}{' '}
+            <span className="text-[#E5457F]">{lines.length + goodsLines.length} รายการ</span>
           </h2>
 
           <ul className="space-y-5">
@@ -776,11 +816,55 @@ function CheckoutInner() {
             ))}
           </ul>
 
+          {goodsLines.length > 0 && (
+            <>
+              {hasRental && (
+                <h3 className="mb-3 mt-6 text-base font-bold text-[#263544]">
+                  สินค้าซื้อขาด <span className="font-normal text-[#263544]/60">· ไม่ต้องส่งคืน</span>
+                </h3>
+              )}
+              <ul className="space-y-4">
+                {goodsLines.map((g) => (
+                  <li key={g.consumableId} className="flex gap-4">
+                    <div className="h-20 w-16 flex-shrink-0 overflow-hidden rounded-xl border border-line bg-[#FDE3EE]">
+                      {g.item?.imageUrls[0] ? (
+                        <img src={g.item.imageUrls[0]} alt="" className="h-full w-full object-cover" />
+                      ) : (
+                        <div className="flex h-full items-center justify-center text-[#E5457F]/40">
+                          <ImageIcon size={22} />
+                        </div>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1 text-base">
+                      <p className="font-semibold leading-snug text-[#263544]">{g.item?.name ?? 'สินค้าที่ไม่ขายแล้ว'}</p>
+                      {g.item && (
+                        <p className="text-[#263544]/80">
+                          {g.qty} × {formatBaht(g.item.price)} · {formatBaht(g.item.price * g.qty)}
+                        </p>
+                      )}
+                      {g.problem && (
+                        <p className="mt-2 flex gap-1.5 rounded-xl bg-[#FFF3B0] px-3 py-2 text-base text-[#263544]">
+                          <WarningCircleIcon size={14} className="mt-0.5 flex-shrink-0" />
+                          {g.problem}
+                        </p>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+
           <div className="my-5 border-t border-line-subtle" />
           <dl className="space-y-2 text-base">
-            <PriceRow label="ค่าเช่าชุด" value={totals.rental} />
-            <PriceRow label="ค่ามัดจำ (ได้คืนหลังตรวจชุด)" value={totals.deposit} />
-            <PriceRow label="ค่าซักรีด" value={totals.laundry} />
+            {hasRental && (
+              <>
+                <PriceRow label="ค่าเช่าชุด" value={totals.rental} />
+                <PriceRow label="ค่ามัดจำ (ได้คืนหลังตรวจชุด)" value={totals.deposit} />
+                <PriceRow label="ค่าซักรีด" value={totals.laundry} />
+              </>
+            )}
+            {goodsLines.length > 0 && <PriceRow label="ค่าสินค้า" value={goodsTotal} />}
             <PriceRow label={pickup ? 'ค่าจัดส่ง (รับเองที่ร้าน)' : `ค่าจัดส่ง (${carrier.name})`} value={shipping} />
             <div className="flex items-center justify-between border-t border-dashed border-line-subtle pt-3">
               <dt className="font-bold text-[#263544]">ยอดชำระทั้งหมด</dt>
@@ -796,9 +880,20 @@ function CheckoutInner() {
               className="mt-1 h-5 w-5 flex-shrink-0 accent-[#E5457F]"
             />
             <span>
-              ยอมรับเงื่อนไขการเช่า: ส่งชุดคืน
-              {latestReturn ? `ภายใน ${formatThaiDateLong(latestReturn)}` : 'ตามวันที่กำหนด'} หากคืนช้าคิดค่าปรับวันละ{' '}
-              {formatBaht(settings.lateFeePerDay)} และได้รับมัดจำคืนหลังร้านตรวจสภาพชุดเรียบร้อย
+              {hasRental && (
+                <>
+                  ยอมรับเงื่อนไขการเช่า: ส่งชุดคืน
+                  {latestReturn ? `ภายใน ${formatThaiDateLong(latestReturn)}` : 'ตามวันที่กำหนด'} หากคืนช้าคิดค่าปรับวันละ{' '}
+                  {formatBaht(settings.lateFeePerDay)} และได้รับมัดจำคืนหลังร้านตรวจสภาพชุดเรียบร้อย
+                </>
+              )}
+              {hasRental && goodsLines.length > 0 && <br />}
+              {goodsLines.length > 0 && (
+                <>
+                  {hasRental ? 'สินค้าซื้อขาด' : 'ยอมรับเงื่อนไขการซื้อ: สินค้าซื้อขาด'} ไม่ต้องส่งคืน · ของชำรุดหรือส่งผิดแจ้งพร้อมรูปภายใน 7 วันหลังได้รับ ·
+                  เปลี่ยนใจคืนได้ภายใน 7 วันถ้ายังไม่แกะซีล (ลูกค้าออกค่าส่งคืน) · สินค้าที่แกะแล้ว เช่น เครื่องสำอาง คอนแทคเลนส์ ไม่รับคืน
+                </>
+              )}
             </span>
           </label>
 
@@ -808,6 +903,11 @@ function CheckoutInner() {
               {dateProblem && (
                 <Link href={backHref} className="mt-1 block font-semibold underline">
                   {fromCart ? 'กลับไปตะกร้าเพื่อเลือกวันใหม่' : 'กลับไปเลือกวันใหม่'}
+                </Link>
+              )}
+              {stockProblem && (
+                <Link href="/cart" className="mt-1 block font-semibold underline">
+                  กลับไปตะกร้าเพื่อปรับจำนวน
                 </Link>
               )}
               {submitError.includes('ยังไม่ได้ชำระเงิน') && (
@@ -823,7 +923,7 @@ function CheckoutInner() {
             disabled={submitting || !accepted || hasProblem}
             className="lift focus-ring mt-5 w-full rounded-full border border-line bg-brand py-4 text-lg font-bold text-white active:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-40"
           >
-            {submitting ? 'กำลังจองชุด...' : 'ยืนยันการเช่า'}
+            {submitting ? 'กำลังสร้างออเดอร์...' : hasRental ? 'ยืนยันการเช่า' : 'ยืนยันการสั่งซื้อ'}
           </button>
           {hasProblem && (
             <p className="mt-2 text-center text-base text-red-600">มีบางรายการจองไม่ได้ กรุณากลับไปแก้ไขก่อน</p>
