@@ -28,7 +28,7 @@ import {
   type BookingSettings,
   type DeliveryMethod,
 } from '@/utils/customer/bookingSettings'
-import type { ShipCarrier } from '@/utils/tracking'
+import { isBangkokOnly, isBangkokProvince, type ShipCarrier } from '@/utils/tracking'
 import { isDateProblem, outOfStockId, translateRpcError } from '@/utils/bookingErrors'
 import { decodeGoods, removeGoods } from '@/utils/customer/goodsCart'
 import { fetchShopItemsByIds, type ShopItem } from '@/utils/customer/shop'
@@ -223,9 +223,14 @@ function CheckoutInner() {
   // ร้านปิดรับเอง (ไม่มีข้อมูลร้าน) → จัดส่งเท่านั้น
   const delivery: DeliveryMethod = settings.pickupLocation ? requestedDelivery : 'ship'
   const pickup = delivery === 'pickup' ? settings.pickupLocation : null
-  // ยังไม่เลือก หรือเจ้าที่เลือกถูกปิดไป → เจ้าแรกที่เปิดอยู่
+  // ไรเดอร์ส่งด่วนเลือกได้เฉพาะที่อยู่ในกรุงเทพฯ (Step 46)
+  const inBangkok = isBangkokProvince(address.province)
+  const carrierOpen = (code: ShipCarrier) => !isBangkokOnly(code) || inBangkok
+  // ยังไม่เลือก, เจ้าที่เลือกถูกปิดไป หรือที่อยู่ไม่อยู่ในพื้นที่ → เจ้าแรกที่เลือกได้
   const carrier =
-    settings.shipCarriers.find((c) => c.code === carrierChoice) ?? settings.shipCarriers[0]
+    settings.shipCarriers.find((c) => c.code === carrierChoice && carrierOpen(c.code)) ??
+    settings.shipCarriers.find((c) => carrierOpen(c.code)) ??
+    settings.shipCarriers[0]
   const shipping = shippingFee(settings, delivery, carrier.code)
   const recipientProblem = (a: Address) => (pickup ? contactProblem(a) : addressProblem(a))
 
@@ -621,12 +626,14 @@ function CheckoutInner() {
                 <FixedChoice label="รับเองที่ร้าน" />
               ) : (
                 <div role="radiogroup" aria-label="เลือกขนส่ง" className="grid gap-2">
-                  {settings.shipCarriers.map((c) => (
+                  {/* ไรเดอร์โผล่ทันทีที่จังหวัดในที่อยู่เป็นกรุงเทพฯ (คำนวณใหม่ทุกครั้งที่พิมพ์) */}
+                  {settings.shipCarriers.filter((c) => carrierOpen(c.code)).map((c) => (
                     <ShipChoice
                       key={c.code}
                       label={c.name}
                       fee={c.fee}
                       checked={c.code === carrier.code}
+                      hint={isBangkokOnly(c.code) ? 'ร้านเรียกไรเดอร์ไปส่งถึงที่อยู่ · ค่าส่งเหมาจ่าย' : undefined}
                       onSelect={() => setCarrierChoice(c.code)}
                     />
                   ))}
@@ -981,11 +988,15 @@ function ShipChoice({
   label,
   fee,
   checked,
+  disabled = false,
+  hint,
   onSelect,
 }: {
   label: string
   fee: number
   checked: boolean
+  disabled?: boolean
+  hint?: string
   onSelect: () => void
 }) {
   return (
@@ -993,9 +1004,14 @@ function ShipChoice({
       type="button"
       role="radio"
       aria-checked={checked}
+      disabled={disabled}
       onClick={onSelect}
       className={`focus-ring flex items-center gap-4 rounded-card border px-5 py-4 text-left transition ${
-        checked ? 'border-line bg-brand-soft' : 'border-line-subtle bg-white hover:border-line'
+        checked
+          ? 'border-line bg-brand-soft'
+          : disabled
+            ? 'cursor-not-allowed border-line-subtle bg-white opacity-60'
+            : 'border-line-subtle bg-white hover:border-line'
       }`}
     >
       <span
@@ -1006,7 +1022,10 @@ function ShipChoice({
       >
         {checked && <CheckIcon size={16} weight="bold" />}
       </span>
-      <span className="min-w-0 flex-1 text-base font-semibold text-[#263544]">{label}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-base font-semibold text-[#263544]">{label}</span>
+        {hint && <span className="block text-sm text-[#263544]/60">{hint}</span>}
+      </span>
       <span className="text-base font-semibold tabular-nums text-[#263544]">{formatBaht(fee)}</span>
     </button>
   )

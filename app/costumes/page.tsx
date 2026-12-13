@@ -49,7 +49,9 @@ const SORT_OPTIONS = [
 ] as const
 type SortValue = (typeof SORT_OPTIONS)[number]['value']
 
-const CATEGORY_LABEL: Record<string, string> = { cosplay: 'Cosplay', fancy: 'Fancy', props_shoes: 'Props' }
+const CATEGORY_LABEL: Record<string, string> = { cosplay: 'คอสเพลย์', fancy: 'แฟนซี', props: 'พร็อพ', shoes: 'รองเท้า' }
+// ลิงก์เดิม ?category=props_shoes (หน้าหลัก/ท้ายเว็บ) → เปิดทั้งพร็อพและรองเท้า
+const CATEGORY_PARAM: Record<string, string[]> = { props_shoes: ['props', 'shoes'] }
 const GENDER_LABEL: Record<string, string> = { male: 'ชาย', female: 'หญิง', unisex: 'Unisex' }
 const COLOR_LABEL = Object.fromEntries(COLOR_OPTIONS.map((c) => [c.key, `สี${c.label}`]))
 const THEME_LABEL = Object.fromEntries(THEME_OPTIONS.map((t) => [t.key, t.label]))
@@ -78,7 +80,11 @@ function ExploreInner() {
     const date = searchParams.get('date')
     return {
       ...EMPTY_FILTERS,
-      ...(cat && CATEGORY_LABEL[cat] ? { categories: [cat] } : {}),
+      ...(cat && CATEGORY_PARAM[cat]
+        ? { categories: CATEGORY_PARAM[cat] }
+        : cat && CATEGORY_LABEL[cat]
+          ? { categories: [cat] }
+          : {}),
       ...(isISODate(date) ? { useDate: date } : {}),
       // ?fit=1 มาจากปุ่ม "ดูทั้งหมด" ของ section "ชุดที่พอดีกับคุณ" หน้าหลัก
       ...(searchParams.get('fit') === '1' ? { fitMe: true } : {}),
@@ -156,7 +162,7 @@ function ExploreInner() {
   const categoryCounts = useMemo(() => {
     const counts: Record<string, number> = {}
     costumes.forEach((c) => {
-      if (c.costumeCategory) counts[c.costumeCategory] = (counts[c.costumeCategory] ?? 0) + 1
+      if (c.browseCategory) counts[c.browseCategory] = (counts[c.browseCategory] ?? 0) + 1
     })
     return counts
   }, [costumes])
@@ -179,7 +185,7 @@ function ExploreInner() {
     const priceActive = f.priceMin !== null || f.priceMax !== null
 
     const list = costumes.filter((c) => {
-      if (f.categories.length && !f.categories.includes(c.costumeCategory ?? '')) return false
+      if (f.categories.length && !f.categories.includes(c.browseCategory ?? '')) return false
       if (f.genders.length && !f.genders.includes(c.genderTag ?? '')) return false
       if (f.sizes.length && !c.sizes.some((s) => f.sizes.includes(s))) return false
       // พอดีกับฉัน = มีไซส์ที่พอดี (และตรงกับไซส์ที่กรองไว้ ถ้ามี) · ยังไม่มีสัดส่วน = ยังไม่กรอง

@@ -4,7 +4,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/utils/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { verifySlip, type ShopReceiver, type VerifyMode } from '@/lib/slip/verifySlip';
+import { resolveVerifyMode, verifySlip, type ShopReceiver, type VerifyMode } from '@/lib/slip/verifySlip';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -58,8 +58,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     .select('key, value')
     .in('key', ['slip_verify_mode', 'shop_receiver_account']);
   const setting = (k: string) => settings?.find((s) => s.key === k)?.value;
-  const rawMode = setting('slip_verify_mode');
-  const mode: VerifyMode = rawMode === 'mock' || rawMode === 'slip2go' ? rawMode : 'manual';
+  const mode: VerifyMode = resolveVerifyMode(setting('slip_verify_mode'));
 
   const { data: file, error: dlErr } = await admin.storage.from('payment-slips').download(slipPath);
   if (dlErr || !file) return fail('SLIP_NOT_FOUND', 400);

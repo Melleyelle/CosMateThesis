@@ -1,6 +1,6 @@
 import { createClient } from '@/utils/client'
 import { addDays, formatBaht } from '@/utils/dateUtils'
-import { SHIP_CARRIERS, type ShipCarrier } from '@/utils/tracking'
+import { SHIP_CARRIERS, isBangkokOnly, type ShipCarrier } from '@/utils/tracking'
 import { DEFAULT_PIECE_SETTINGS, type PieceSettings } from '@/utils/customer/rentalPrice'
 
 // ค่าสำรองเมื่อยังไม่ได้รัน Step 32 · ค่าจริงอยู่ที่ app_settings.deposit_return_hours
@@ -85,16 +85,22 @@ export function bufferBefore(settings: BookingSettings, method: DeliveryMethod =
   return method === 'pickup' ? 0 : settings.bufferDaysBefore
 }
 
+// ขนส่งที่ส่งได้ทั่วประเทศ — ใช้ประมาณค่าส่งก่อนรู้ที่อยู่ (ไม่นับไรเดอร์ที่ส่งแค่กรุงเทพฯ)
+function nationwideCarriers(settings: BookingSettings): ShipCarrierOption[] {
+  const all = settings.shipCarriers.filter((c) => !isBangkokOnly(c.code))
+  return all.length > 0 ? all : settings.shipCarriers
+}
+
 // ยังไม่ได้เลือกขนส่ง (หน้าตะกร้า/หน้าชุด) = ค่าส่งของเจ้าที่ถูกที่สุด
 export function shippingFee(settings: BookingSettings, method: DeliveryMethod, carrier?: ShipCarrier): number {
   if (method === 'pickup') return 0
   const chosen = settings.shipCarriers.find((c) => c.code === carrier)
-  return chosen ? chosen.fee : Math.min(...settings.shipCarriers.map((c) => c.fee))
+  return chosen ? chosen.fee : Math.min(...nationwideCarriers(settings).map((c) => c.fee))
 }
 
 // ค่าส่งไม่เท่ากันทุกเจ้า → ราคาที่แสดงก่อนเลือกขนส่งเป็นราคาเริ่มต้น
 export function shippingFeeVaries(settings: BookingSettings): boolean {
-  return new Set(settings.shipCarriers.map((c) => c.fee)).size > 1
+  return new Set(nationwideCarriers(settings).map((c) => c.fee)).size > 1
 }
 
 // ค่าส่งก่อนเลือกขนส่ง เช่น "฿50" หรือ "เริ่ม ฿40"

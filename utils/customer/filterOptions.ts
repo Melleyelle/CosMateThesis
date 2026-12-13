@@ -10,7 +10,6 @@ export const COLOR_OPTIONS = [
   { key: 'blue', label: 'น้ำเงิน', hex: '#3B82F6' },
   { key: 'purple', label: 'ม่วง', hex: '#A855F7' },
   { key: 'brown', label: 'น้ำตาล', hex: '#92400E' },
-  { key: 'multicolor', label: 'หลากสี', hex: '#E5457F' },
 ] as const
 
 export const THEME_OPTIONS = [

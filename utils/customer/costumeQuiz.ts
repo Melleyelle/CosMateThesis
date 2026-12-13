@@ -74,7 +74,7 @@ export const QUIZ_QUESTIONS: QuizQuestion[] = [
         id: 'bright',
         label: 'สีสด',
         hint: 'แดง ส้ม เหลือง เขียว น้ำเงิน',
-        weights: { colors: ['red', 'orange', 'yellow', 'green', 'blue', 'multicolor'] },
+        weights: { colors: ['red', 'orange', 'yellow', 'green', 'blue'] },
         reason: 'สีสดตามที่ชอบ',
       },
       { id: 'any', label: 'สีไหนก็ได้', weights: {} },

@@ -37,7 +37,7 @@ import { ADMIN_STATUS_LABEL, orderBadge } from '@/utils/admin/statusTone'
 import { ORDER_STATUS_LABEL } from '@/utils/orderStatus'
 import { translateRpcError } from '@/utils/bookingErrors'
 import { formatBaht, formatDateTime, formatThaiDateWithWeekday } from '@/utils/dateUtils'
-import { normalizeTracking, shipCarrierName, trackingProblem } from '@/utils/tracking'
+import { isBangkokOnly, normalizeTracking, shipCarrierName, trackingProblem } from '@/utils/tracking'
 import {
   ACTOR_LABEL,
   DEDUCTION_LABEL,
@@ -532,6 +532,7 @@ function SourcingCard({
 // paid → ส่งของ (จัดส่ง) หรือ ส่งมอบที่ร้าน (รับเอง) — ขั้นตอนเหมือนกัน ต่างแค่ขั้นสุดท้าย: เลขพัสดุ / ผู้มารับ
 function PackForm({ order, onDone }: { order: OrderSummary; onDone: PanelProps['onDone'] }) {
   const pickup = order.deliveryMethod === 'pickup'
+  const rider = !pickup && isBangkokOnly(order.shipCarrier)
   const [items, setItems] = useState<string[] | null>(null)
   const [checked, setChecked] = useState<Record<number, boolean>>({})
   const [photos, setPhotos] = useState<string[]>([])
@@ -550,7 +551,7 @@ function PackForm({ order, onDone }: { order: OrderSummary; onDone: PanelProps['
   const missing: string[] = []
   if (!items || done < total) missing.push(`ติ๊กเช็กลิสต์อีก ${Math.max(0, total - done)} รายการ`)
   if (photos.length === 0) missing.push(pickup ? 'ถ่ายรูปตอนส่งมอบอย่างน้อย 1 รูป' : 'ถ่ายรูปแพ็กอย่างน้อย 1 รูป')
-  if (pickup ? !handoverTo.trim() : trackingProblem(tracking)) missing.push(pickup ? 'กรอกชื่อผู้มารับ' : 'กรอกเลขพัสดุ')
+  if (pickup ? !handoverTo.trim() : trackingProblem(tracking)) missing.push(pickup ? 'กรอกชื่อผู้มารับ' : rider ? 'กรอกเลขงานไรเดอร์' : 'กรอกเลขพัสดุ')
 
   async function submit() {
     if (!items || missing.length) return
@@ -664,12 +665,16 @@ function PackForm({ order, onDone }: { order: OrderSummary; onDone: PanelProps['
               />
             </Step>
           ) : (
-            <Step n={4} title="เลขพัสดุ" hint={`ลูกค้าเลือก ${shipCarrierName(order.shipCarrier)}`}>
+            <Step
+              n={4}
+              title={rider ? 'เลขงานไรเดอร์' : 'เลขพัสดุ'}
+              hint={rider ? 'เรียกไรเดอร์ในแอป (Grab, Lalamove ฯลฯ) แล้วกรอกเลขงาน' : `ลูกค้าเลือก ${shipCarrierName(order.shipCarrier)}`}
+            >
               <input
                 value={tracking}
                 onChange={(e) => setTracking(e.target.value)}
-                placeholder="เช่น EF123456789TH"
-                aria-label="เลขพัสดุ"
+                placeholder={rider ? 'เลขงานในแอปไรเดอร์' : 'เช่น EF123456789TH'}
+                aria-label={rider ? 'เลขงานไรเดอร์' : 'เลขพัสดุ'}
                 autoCapitalize="characters"
                 className="h-11 w-full rounded-control border border-line bg-white px-4 font-mono text-base uppercase text-ink outline-none placeholder:font-sans placeholder:normal-case placeholder:text-muted focus:ring-[3px] focus:ring-brand/25"
               />

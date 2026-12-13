@@ -9,6 +9,8 @@ export type CatalogCostume = {
   seriesName: string | null
   franchiseType: string | null
   costumeCategory: string | null
+  /** หมวดที่ลูกค้าเห็น: props_shoes แยกเป็น props / shoes ตาม size_system (ไม่ต้องแก้ข้อมูลในฐาน) */
+  browseCategory: string | null
   genderTag: string | null
   coverImageUrl: string | null
   createdAt: string
@@ -74,6 +76,7 @@ type ProductRow = {
   series_name: string | null
   franchise_type: string | null
   costume_category: string | null
+  size_system: string | null
   gender_tag: string | null
   color_tags: string[] | null
   theme_tags: string[] | null
@@ -83,6 +86,12 @@ type ProductRow = {
 }
 
 type ReviewRow = { product_id: string; rating: number | string }
+
+/** พร็อพกับรองเท้าเก็บหมวดเดียวกัน (props_shoes) แต่ลูกค้าหาคนละแบบ → แยกด้วยระบบไซส์ */
+export function browseCategoryOf(category: string | null, sizeSystem: string | null): string | null {
+  if (category !== 'props_shoes') return category
+  return sizeSystem === 'shoes' ? 'shoes' : 'props'
+}
 
 function stringArray(values: string[] | null): string[] {
   return Array.isArray(values) ? Array.from(new Set(values.filter((value) => typeof value === 'string' && value))) : []
@@ -96,7 +105,7 @@ export async function fetchCatalog(limit?: number): Promise<{ data: CatalogCostu
     .from('products')
     .select(
       `
-      id, name, character_name, series_name, franchise_type, costume_category, gender_tag,
+      id, name, character_name, series_name, franchise_type, costume_category, size_system, gender_tag,
       color_tags, theme_tags, cover_image_url, created_at,
       product_variants (
         id, size, package_price, product_items ( condition_status ),
@@ -168,6 +177,7 @@ export async function fetchCatalog(limit?: number): Promise<{ data: CatalogCostu
       seriesName: product.series_name,
       franchiseType: product.franchise_type,
       costumeCategory: product.costume_category,
+      browseCategory: browseCategoryOf(product.costume_category, product.size_system),
       genderTag: product.gender_tag,
       coverImageUrl: product.cover_image_url,
       createdAt: product.created_at,

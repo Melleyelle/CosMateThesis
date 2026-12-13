@@ -1,6 +1,7 @@
 import { createClient } from '@/utils/client'
 import { EMPTY_PRICING, type CostumeFormData, type ProductPricing } from '@/app/components/admin/costume-form/types'
 import { isPieceSlot } from '@/utils/pieceSlots'
+import { colorKeysOf } from '@/utils/customer/filterOptions'
 
 // โหลดข้อมูลชุดเดิมทั้งหมดมาใส่ในฟอร์มเดียวกับหน้า "เพิ่มชุดใหม่" เพื่อแก้ไข
 // id ของ variant/item ที่ได้จากตรงนี้เป็น id จริงจากฐานข้อมูล (ใช้แยกของเดิม/ของใหม่ตอนบันทึก)
@@ -179,7 +180,8 @@ export async function fetchCostumeForEdit(productId: string): Promise<{
       franchiseType: (data.franchise_type as CostumeFormData['basicInfo']['franchiseType']) ?? '',
       costumeCategory: (data.costume_category as CostumeFormData['basicInfo']['costumeCategory']) ?? 'cosplay',
       genderTag: (data.gender_tag as CostumeFormData['basicInfo']['genderTag']) ?? 'unisex',
-      colorTags: data.color_tags ?? [],
+      // เหลือเฉพาะสีที่ยังมีในตัวเลือก (สีที่เลิกใช้ เช่น "หลากสี" หายไปเมื่อบันทึกครั้งถัดไป)
+      colorTags: colorKeysOf(data.color_tags),
       themeTags: data.theme_tags ?? [],
       crossplayFriendly: data.crossplay_friendly ?? false,
       isGroupSet: data.is_group_set ?? false,

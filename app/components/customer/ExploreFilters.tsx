@@ -55,7 +55,8 @@ interface ExploreFiltersProps {
 const CATEGORY_OPTIONS = [
   { key: 'cosplay', label: 'คอสเพลย์' },
   { key: 'fancy', label: 'แฟนซี' },
-  { key: 'props_shoes', label: 'พร็อพ / รองเท้า' },
+  { key: 'props', label: 'พร็อพ' },
+  { key: 'shoes', label: 'รองเท้า' },
 ]
 
 const GENDER_OPTIONS = [
@@ -198,6 +199,17 @@ export default function ExploreFilters({ value, onChange, categoryCounts, fit }:
         </div>
       </FilterSection>
 
+      {/* ธีมอยู่ใต้ประเภทชุดทันที ทำหน้าที่เป็นหมวดย่อย (อนิเมะ เกม สยองขวัญ ...) โดยไม่ต้องแตกประเภทเพิ่ม */}
+      <FilterSection title="ธีม">
+        <div className="flex flex-wrap gap-2">
+          {THEME_OPTIONS.map((option) => (
+            <Pill key={option.key} active={value.themes.includes(option.key)} onClick={() => toggle('themes', option.key)}>
+              {option.label}
+            </Pill>
+          ))}
+        </div>
+      </FilterSection>
+
       <FilterSection title="เพศ">
         <div className="flex flex-wrap gap-2">
           {GENDER_OPTIONS.map((option) => (
@@ -250,16 +262,6 @@ export default function ExploreFilters({ value, onChange, categoryCounts, fit }:
               </button>
             )
           })}
-        </div>
-      </FilterSection>
-
-      <FilterSection title="ธีม">
-        <div className="flex flex-wrap gap-2">
-          {THEME_OPTIONS.map((option) => (
-            <Pill key={option.key} active={value.themes.includes(option.key)} onClick={() => toggle('themes', option.key)}>
-              {option.label}
-            </Pill>
-          ))}
         </div>
       </FilterSection>
 

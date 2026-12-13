@@ -1,6 +1,8 @@
-// ตัวตรวจสลิป 3 โหมด — เปลี่ยนโหมดที่ app_settings.slip_verify_mode ไม่ต้องแก้โค้ด
+// ตัวตรวจสลิป 4 โหมด — เปลี่ยนโหมดที่ app_settings.slip_verify_mode ไม่ต้องแก้โค้ด
+//   (env SLIP_VERIFY_MODE ทับค่าในฐานข้อมูลได้ ดู resolveVerifyMode)
 //   manual  : ไม่ตรวจ ส่งเข้าคิว manual_review ทุกใบ
 //   mock    : จำลองผลจากชื่อไฟล์ ใช้ทดสอบทุกเส้นทาง
+//   demo    : อัปโหลดสลิปอะไรก็ได้ = ยืนยันทันที (ยอดตรงออเดอร์) → ออเดอร์ไปขั้นแพ็กเลย · ใช้สาธิตเท่านั้น
 //   slip2go : เรียก API จริง (ส่งรูปแบบ multipart)
 //
 // โครง: provider แต่ละตัวแค่ "อ่านสลิป" ให้เป็น NormalizedSlip
@@ -8,7 +10,16 @@
 //       วันเปลี่ยนเป็น API จริงจึงเขียนแค่ normalizeSlip2Go() ฟังก์ชันเดียว
 // ไฟล์นี้ใช้ฝั่งเซิร์ฟเวอร์เท่านั้น (อ่าน SLIP2GO_API_KEY) ห้าม import จาก component ฝั่งลูกค้า
 
-export type VerifyMode = 'manual' | 'mock' | 'slip2go';
+export type VerifyMode = 'manual' | 'mock' | 'demo' | 'slip2go';
+
+const MODES: readonly VerifyMode[] = ['manual', 'mock', 'demo', 'slip2go'];
+
+/** env SLIP_VERIFY_MODE (ถ้าตั้ง) ชนะค่าใน app_settings · ค่าที่ไม่รู้จัก = manual */
+export function resolveVerifyMode(settingValue: unknown): VerifyMode {
+  const env = process.env.SLIP_VERIFY_MODE?.trim().toLowerCase();
+  const raw = env || settingValue;
+  return MODES.includes(raw as VerifyMode) ? (raw as VerifyMode) : 'manual';
+}
 
 export type SlipOutcome =
   | 'verified'
@@ -60,6 +71,16 @@ type ProviderResult =
 export async function verifySlip(mode: VerifyMode, input: VerifyInput): Promise<SlipCheck> {
   if (mode === 'manual') {
     return { outcome: 'manual', transRef: null, amount: null, raw: { mode: 'manual' } };
+  }
+  if (mode === 'demo') {
+    // ไม่อ่านรูป ไม่เทียบยอด/บัญชี · เลขอ้างอิงสุ่มทุกครั้งจึงไม่ชนกฎสลิปซ้ำ
+    return {
+      outcome: 'verified',
+      transRef: `DEMO-${crypto.randomUUID()}`,
+      amount: input.expectedAmount,
+      raw: { mode: 'demo', file: input.slipPath },
+      note: 'โหมดสาธิต: ยืนยันอัตโนมัติ',
+    };
   }
 
   let res: ProviderResult;
