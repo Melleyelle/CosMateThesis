@@ -90,7 +90,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`)
 
   const nav = (
-    <nav className="flex flex-1 flex-col gap-1 px-3" aria-label="เมนูหลังร้าน">
+    <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-3" aria-label="เมนูหลังร้าน">
       {NAV.map((item) => {
         const active = isActive(item)
         const count = item.badgeKey ? badges[item.badgeKey] : 0
@@ -101,11 +101,11 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
             href={item.href}
             aria-current={active ? 'page' : undefined}
             // หน้าตาเดียวกับเมนูหน้า "บัญชีของฉัน" ฝั่งลูกค้า
-            className={`flex items-center gap-3 rounded-xl px-4 py-3 text-base font-medium ${
+            className={`flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium ${
               active ? 'bg-[#FDE3EE] text-[#E5457F]' : 'nudge-x text-[#263544]'
             }`}
           >
-            <Icon size={22} weight={active ? 'fill' : 'regular'} />
+            <Icon size={20} weight={active ? 'fill' : 'regular'} />
             <span className="flex-1">{item.label}</span>
             {count > 0 && (
               <span
@@ -115,7 +115,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                 {count}
               </span>
             )}
-            {active && <CaretRightIcon size={16} weight="bold" />}
+            {active && <CaretRightIcon size={14} weight="bold" />}
           </Link>
         )
       })}
@@ -155,7 +155,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   )
 
   const brand = (
-    <Link href="/admin" aria-label="CosMate หลังร้าน" className="flex items-center px-6 py-6">
+    <Link href="/admin" aria-label="CosMate หลังร้าน" className="flex items-center px-6 py-5">
       <CosMateLogo />
     </Link>
   )

@@ -62,7 +62,7 @@ function NumberCell({
       aria-label={label}
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className={`w-16 rounded-lg border bg-white px-2 py-1.5 text-center text-sm tabular-nums text-[#263544] outline-none focus:ring-2 ${
+      className={`w-full min-w-0 max-w-16 rounded-lg border bg-white px-1 py-1.5 text-center text-sm tabular-nums text-[#263544] outline-none focus:ring-2 ${
         invalid
           ? 'border-[#D92D20] focus:ring-[#D92D20]/15'
           : 'border-[#D5D9E0] focus:border-[#E5457F] focus:ring-[#E5457F]/15'
@@ -98,7 +98,7 @@ function RangeCell({
   }
   const bad = isBad(min, max)
   return (
-    <span className="inline-flex items-center gap-1.5">
+    <span className="flex items-center gap-1">
       <NumberCell label={`${label} ต่ำสุด`} step={step} value={min} invalid={bad} onChange={onMin} />
       <span aria-hidden className="text-[#9AA3AF]">–</span>
       <NumberCell label={`${label} สูงสุด`} step={step} value={max} invalid={bad} onChange={onMax} />
@@ -305,8 +305,8 @@ export default function SizeDefaultsPage() {
                 <EditButton editing={clothingEditing} disabled={clothing.length === 0} onClick={startEditClothing} />
               }
             >
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[560px] text-sm">
+              <div>
+                <table className="w-full text-sm">
                   <thead>
                     <tr className="text-left text-xs text-[#6B7280]">
                       <th className="pb-2 pr-3 font-medium">ไซส์</th>
