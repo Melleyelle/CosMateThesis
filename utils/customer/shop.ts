@@ -95,6 +95,24 @@ export async function fetchShopItemsByIds(ids: string[]): Promise<{ data: ShopIt
   return { data: rows.map((r) => toItem(r, ratings.get(r.id))), error: null }
 }
 
+// สินค้าที่แอดมินติ๊ก "แนะนำกับทุกชุด" (Step 45) และยังมีของ · ยังไม่ได้รัน Step 45 = ว่าง
+export async function fetchRecommendedForAll(limit: number): Promise<ShopItem[]> {
+  const supabase = createClient()
+  if (!supabase) return []
+  const { data, error } = await supabase
+    .from('consumables')
+    .select(COLUMNS)
+    .eq('status', 'active')
+    .eq('recommend_all', true)
+    .gt('stock_qty', 0)
+    .order('updated_at', { ascending: false })
+    .limit(limit)
+  if (error) return []
+  const rows = (data ?? []) as Row[]
+  const ratings = await ratingsOf(rows.map((r) => r.id))
+  return rows.map((r) => toItem(r, ratings.get(r.id)))
+}
+
 export async function fetchShopReviews(consumableId: string): Promise<ShopReview[]> {
   const supabase = createClient()
   if (!supabase) return []

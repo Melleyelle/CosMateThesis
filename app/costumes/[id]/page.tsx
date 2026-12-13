@@ -27,6 +27,7 @@ import { sortSizes } from '@/utils/sizeStock'
 import FavoriteButton from '@/app/components/customer/FavoriteButton'
 import MeasureGuideButton from '@/app/components/customer/MeasureGuide'
 import ProductReviews from '@/app/components/customer/ProductReviews'
+import PairedItems from '@/app/components/customer/PairedItems'
 import { StarDisplay } from '@/app/components/customer/StarRating'
 import { fetchRatingSummaries, type RatingSummary } from '@/utils/customer/reviews'
 import { addToCart, encodeCheckoutItems, setCartDelivery } from '@/utils/customer/cart'
@@ -47,7 +48,7 @@ import {
 } from '@/utils/customer/bookingSettings'
 import { CATEGORY_LABEL, FRANCHISE_LABEL, GENDER_LABEL } from '@/utils/customer/labels'
 import { fetchEvents, type CalendarEvent } from '@/utils/customer/events'
-import { addDays, formatBaht, formatThaiDateWithWeekday, todayISO } from '@/utils/dateUtils'
+import { addDays, formatBaht, formatThaiDateWithWeekday, isISODate, todayISO } from '@/utils/dateUtils'
 import { fetchPriceRanges, quoteLines, type LineQuote, type PriceRange, type Range } from '@/utils/customer/deposits'
 import { calcRentalPrice, capPiecesTotal, piecePrices } from '@/utils/customer/rentalPrice'
 import { createClient } from '@/utils/client'
@@ -138,6 +139,15 @@ export default function CostumeDetailPage() {
         setVariantId(firstAvailable?.id ?? null)
         // รองเท้าปิดขายอยู่ → เลือกได้แค่ไม่รับรองเท้า เลือกไว้ให้เลย
         if (res.data.shoes && res.data.shoes.variants.length === 0) setShoeChoice('none')
+        // มาจาก "ซื้อคู่กัน" ของชุดอื่น (?start=&days=) → เลือกวันเดียวกันไว้ให้ · วันไม่ว่างปฏิทินตัดออกเองด้วย selectedInvalid
+        const q = new URLSearchParams(window.location.search)
+        const start = q.get('start')
+        if (isISODate(start) && start >= todayISO()) {
+          const days = clampRentalDays(q.get('days') ?? s.minRentalDays, s)
+          setSelectedDate(start)
+          setRentalDays(days)
+          setQueryDays(days)
+        }
       }
       setLoading(false)
     })
@@ -1164,6 +1174,16 @@ export default function CostumeDetailPage() {
           )}
         </div>
       </div>
+
+      {/* ซื้อคู่กัน (Step 45): พร็อพเช่าใช้วันเดียวกับชุด · สินค้าซื้อขาด */}
+      <PairedItems
+        costume={detail}
+        excludeProductIds={setShoes ? [setShoes.productId] : undefined}
+        activeDate={activeDate}
+        rentalDays={rentalDays}
+        delivery={delivery}
+        daysAhead={DAYS_AHEAD}
+      />
 
       {/* รีวิวแยกเป็น section เต็มความกว้างใต้ส่วนจอง */}
       <ProductReviews productId={detail.id} />

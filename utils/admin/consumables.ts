@@ -16,6 +16,7 @@ export type Consumable = {
   stockQty: number
   status: ConsumableStatus
   hygiene: boolean
+  recommendAll: boolean // แนะนำในหน้าชุดทุกชุดที่ไม่ได้ผูกสินค้าไว้ (Step 45) · ยังไม่ได้รัน SQL = false
   updatedAt: string
   soldQty: number // ขายแล้ว (ไม่นับออเดอร์ยกเลิก/หมดอายุ และหักชิ้นที่คืนเงิน)
   orderCount: number // จำนวนออเดอร์ที่เคยมีสินค้านี้ (รวมที่ยกเลิก) · มี = ห้ามลบ
@@ -73,12 +74,14 @@ export async function fetchConsumables(): Promise<{ data: Consumable[]; error: s
   const supabase = createClient()
   if (!supabase) return { data: [], error: 'Supabase ยังไม่ได้ถูกตั้งค่า' }
 
-  const [itemsRes, salesRes] = await Promise.all([
+  const [itemsRes, salesRes, recommendRes] = await Promise.all([
     supabase
       .from('consumables')
       .select('id, name, description, category, image_urls, price, stock_qty, status, hygiene, updated_at')
       .order('name'),
     supabase.rpc('admin_consumable_sales'),
+    // แยก query: ยังไม่ได้รัน Step 45 หน้าคลังสินค้ายังใช้ได้
+    supabase.from('consumables').select('id, recommend_all'),
   ])
 
   if (itemsRes.error) return { data: [], error: translateConsumableError(itemsRes.error.message) }
@@ -88,6 +91,10 @@ export async function fetchConsumables(): Promise<{ data: Consumable[]; error: s
   for (const s of (salesRes.data ?? []) as { consumable_id: string; sold_qty: number; order_count: number }[]) {
     sales.set(s.consumable_id, { sold: Number(s.sold_qty), orders: Number(s.order_count) })
   }
+
+  const recommended = new Set(
+    recommendRes.error ? [] : ((recommendRes.data ?? []) as { id: string; recommend_all: boolean }[]).filter((r) => r.recommend_all).map((r) => r.id),
+  )
 
   return {
     data: ((itemsRes.data ?? []) as Row[]).map((r) => ({
@@ -100,6 +107,7 @@ export async function fetchConsumables(): Promise<{ data: Consumable[]; error: s
       stockQty: r.stock_qty,
       status: r.status,
       hygiene: r.hygiene,
+      recommendAll: recommended.has(r.id),
       updatedAt: r.updated_at,
       soldQty: sales.get(r.id)?.sold ?? 0,
       orderCount: sales.get(r.id)?.orders ?? 0,
@@ -122,11 +130,32 @@ function toRow(input: ConsumableInput) {
 }
 
 // สินค้าใหม่: ใส่สต็อกตั้งต้นได้ตรง ๆ (ยังไม่มีใครซื้อได้)
-export async function createConsumable(input: ConsumableInput, initialStock: number): Promise<{ error: string | null }> {
+export async function createConsumable(
+  input: ConsumableInput,
+  initialStock: number,
+): Promise<{ id: string | null; error: string | null }> {
+  const supabase = createClient()
+  if (!supabase) return { id: null, error: 'Supabase ยังไม่ได้ถูกตั้งค่า' }
+  const { data, error } = await supabase
+    .from('consumables')
+    .insert({ ...toRow(input), stock_qty: initialStock })
+    .select('id')
+    .single()
+  if (error) return { id: null, error: translateConsumableError(error.message) }
+  return { id: (data as { id: string }).id, error: null }
+}
+
+// ติ๊ก "แนะนำกับทุกชุด" (Step 45) · บันทึกแยกจากข้อมูลสินค้า ยังไม่ได้รัน SQL แค่ช่องนี้บันทึกไม่ได้
+export async function setConsumableRecommendAll(id: string, value: boolean): Promise<{ error: string | null }> {
   const supabase = createClient()
   if (!supabase) return { error: 'Supabase ยังไม่ได้ถูกตั้งค่า' }
-  const { error } = await supabase.from('consumables').insert({ ...toRow(input), stock_qty: initialStock })
-  return { error: error ? translateConsumableError(error.message) : null }
+  const { error } = await supabase.from('consumables').update({ recommend_all: value }).eq('id', id)
+  if (!error) return { error: null }
+  return {
+    error: /recommend_all/.test(error.message)
+      ? 'บันทึกข้อมูลสินค้าแล้ว แต่ช่อง "แนะนำกับทุกชุด" ต้องรัน SQL Step 45 ก่อน'
+      : translateConsumableError(error.message),
+  }
 }
 
 // แก้ข้อมูล (ไม่แตะสต็อก) · ปรับสต็อกแยกด้วย adjustConsumableStock

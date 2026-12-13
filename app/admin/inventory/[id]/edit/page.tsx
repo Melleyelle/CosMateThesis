@@ -18,6 +18,7 @@ import { firstProblem, sectionFilled, sectionProblems } from '@/app/components/a
 import { DEFAULT_DEPOSIT_RETURN_HOURS } from '@/utils/customer/bookingSettings'
 import { saveProductPricing, usePricingConfig, variantDepositOf } from '@/utils/rentalTiers'
 import ItemConditionCard from '@/app/components/admin/costume-form/ItemConditionCard'
+import PairingsCard from '@/app/components/admin/costume-form/PairingsCard'
 import { PageHeader, secondaryButtonClass } from '@/app/components/admin/ui'
 import { EMPTY_FORM_DATA, type CostumeFormData } from '@/app/components/admin/costume-form/types'
 import { fetchCostumeForEdit } from '@/utils/fetchCostumeForEdit'
@@ -325,6 +326,10 @@ export default function EditCostumePage() {
                 onChange={(basicInfo) => setFormData((f) => ({ ...f, basicInfo }))}
               />
             </FormSection>
+            {/* บันทึกด้วยปุ่มในการ์ดเอง (Step 45) */}
+            <FormSection id="pairings">
+              <PairingsCard productId={productId} />
+            </FormSection>
           </div>
 
           <FormProgress
@@ -335,7 +340,10 @@ export default function EditCostumePage() {
             saveLabel="บันทึกการแก้ไข"
             onSave={handleSave}
             cancelHref="/admin/inventory"
-            extra={[{ id: 'conditions', label: 'สภาพชุดแต่ละตัว', after: 'sizes' }]}
+            extra={[
+              { id: 'conditions', label: 'สภาพชุดแต่ละตัว', after: 'sizes' },
+              { id: 'pairings', label: 'ซื้อคู่กัน', after: 'tags' },
+            ]}
           />
         </div>
       </div>

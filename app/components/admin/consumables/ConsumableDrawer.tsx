@@ -13,6 +13,7 @@ import {
   LOW_STOCK,
   adjustConsumableStock,
   createConsumable,
+  setConsumableRecommendAll,
   updateConsumable,
   type Consumable,
   type ConsumableStatus,
@@ -43,6 +44,7 @@ export default function ConsumableDrawer({ item, categories, onSaved, onStockCha
   const [price, setPrice] = useState(item ? String(item.price) : '')
   const [initialStock, setInitialStock] = useState('0')
   const [hygiene, setHygiene] = useState(item?.hygiene ?? true)
+  const [recommendAll, setRecommendAll] = useState(item?.recommendAll ?? false)
   const [status, setStatus] = useState<ConsumableStatus>(item?.status ?? 'active')
   const [images, setImages] = useState<ProductImage[]>(() => toImages(item?.imageUrls ?? []))
   const [saving, setSaving] = useState(false)
@@ -102,9 +104,20 @@ export default function ConsumableDrawer({ item, categories, onSaved, onStockCha
       hygiene,
       imageUrls: images.map((img) => img.uploadedUrl).filter((u): u is string => !!u),
     }
-    const { error: saveError } = item ? await updateConsumable(item.id, input) : await createConsumable(input, stockNum)
+    const saved = item ? { ...(await updateConsumable(item.id, input)), id: item.id } : await createConsumable(input, stockNum)
+    if (saved.error || !saved.id) {
+      setSaving(false)
+      return setError(saved.error ?? 'บันทึกไม่สำเร็จ')
+    }
+    // เปลี่ยนเฉพาะตอนค่าต่างจากเดิม · สินค้าใหม่บันทึกเฉพาะตอนติ๊ก
+    if (recommendAll !== (item?.recommendAll ?? false)) {
+      const { error: flagError } = await setConsumableRecommendAll(saved.id, recommendAll)
+      if (flagError) {
+        setSaving(false)
+        return setError(flagError)
+      }
+    }
     setSaving(false)
-    if (saveError) return setError(saveError)
     onSaved(item ? `บันทึก "${name.trim()}" แล้ว` : `เพิ่ม "${name.trim()}" แล้ว`)
   }
 
@@ -270,6 +283,21 @@ export default function ConsumableDrawer({ item, categories, onSaved, onStockCha
                 แกะแล้วคืนไม่ได้
                 <span className="block text-xs text-[#6B7280]">
                   เครื่องสำอาง คอนแทคเลนส์ เน็ตคลุมผม กาว และของใช้ส่วนตัว · ลูกค้าจะเห็นป้ายนี้ก่อนซื้อ
+                </span>
+              </span>
+            </label>
+
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl bg-[#FAFAFC] p-3">
+              <input
+                type="checkbox"
+                checked={recommendAll}
+                onChange={(e) => setRecommendAll(e.target.checked)}
+                className="mt-0.5 h-4 w-4 accent-[#E5457F]"
+              />
+              <span className="text-sm text-[#263544]">
+                แนะนำกับทุกชุด
+                <span className="block text-xs text-[#6B7280]">
+                  แสดงใน &ldquo;ซื้อคู่กัน&rdquo; ของหน้าชุดที่ไม่ได้เลือกสินค้าไว้เอง เช่น เน็ตคลุมผม กาวติดวิก · ของหมดจะไม่แสดง
                 </span>
               </span>
             </label>
