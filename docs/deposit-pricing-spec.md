@@ -1,5 +1,15 @@
 # ระบบค่าเช่าและค่ามัดจำชุด (v2)
 
+> **อัปเดต 16 ธ.ค. 2569 — เอกสารนี้เป็นประวัติของ v2 กติกาที่ใช้จริงตอนนี้อยู่ใน [PRODUCT.md](../PRODUCT.md)**
+>
+> | ส่วนในเอกสารนี้ | สถานะ |
+> |---|---|
+> | ข้อ 2 ตารางมัดจำ | **ยังใช้** เป็น "มัดจำปกติ" (`deposit_tiers` · แอดมินกำหนดเองต่อแบบได้) |
+> | ข้อ 3 ช่วงราคาชุดใหม่/ปกติ/ชุดเก่า | **เลิกใช้** Step 43 (ราคาเดียวต่อแบบ แอดมินกรอกเอง) · Step 47 ระบบเสนอค่าเช่าจากต้นทุน · Step 52 ลบค่าตั้งของช่วงราคา |
+> | "คืนทุน" = ค่าเช่าสะสม ≥ ต้นทุน | **เปลี่ยน** Step 47: ยอดเสี่ยงสุทธิ = ต้นทุน − ค่าเช่าสะสม − ค่าเช่าเต็มชุดปัจจุบัน − มัดจำปกติ · ≤ 0 = คืนทุน ([sql/cosmate_step47_unit_risk_pricing.sql](sql/cosmate_step47_unit_risk_pricing.sql)) |
+> | มัดจำ | **เพิ่ม** Step 49: มัดจำสมาชิกใหม่ (`products.deposit_new_member`) ใช้เมื่อตัวที่ได้ยังไม่คืนทุนและผู้เช่าไม่ใช่ลูกค้าประจำ · เช่าแยกชิ้นบวกส่วนต่างตามสัดส่วน ([sql/cosmate_step49_member_deposit_booking.sql](sql/cosmate_step49_member_deposit_booking.sql)) |
+> | ข้อ 6 ยืนยันตัวตนด้วยรูปบัตร + `awaiting_id` | **เลิกใช้** Step 34 · ลบตารางและฟังก์ชัน Step 51 · ใช้กติกา "ผู้เช่า = ผู้โอน = บัญชีรับเงินคืน" แทน (Step 50) |
+>
 > **หมายเหตุ:** ส่วนการยืนยันตัวตนด้วยรูปบัตร (ข้อ 6 และสถานะ `awaiting_id`) เลิกใช้แล้วใน Step 34 ([sql/cosmate_step34_remove_id_cards.sql](sql/cosmate_step34_remove_id_cards.sql))
 >
 > **สถานะ:** ลงระบบแล้วใน SQL Step 25a ([sql/cosmate_step25a_awaiting_id_status.sql](sql/cosmate_step25a_awaiting_id_status.sql) เพิ่มสถานะ `awaiting_id` ใน enum · รันก่อน) และ Step 25 ([sql/cosmate_step25_phase_pricing_id_cards.sql](sql/cosmate_step25_phase_pricing_id_cards.sql)) แทน v1 (Step 21)

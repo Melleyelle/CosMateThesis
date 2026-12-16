@@ -61,6 +61,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const mode: VerifyMode = resolveVerifyMode(setting('slip_verify_mode'));
 
   const { data: file, error: dlErr } = await admin.storage.from('payment-slips').download(slipPath);
+  // ชื่อสมาชิก: โหมด mock/demo ใช้จำลองชื่อผู้โอน (Step 50)
+  const { data: payer } = await admin.from('profiles').select('first_name, last_name').eq('id', user.id).maybeSingle();
   if (dlErr || !file) return fail('SLIP_NOT_FOUND', 400);
 
   // 4) ตรวจสลิป (ไม่โยน error — API ล่มจะได้ outcome = api_error)
@@ -70,6 +72,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     expectedAmount: Number(order.grand_total),
     orderCreatedAt: order.created_at,
     receiver: (setting('shop_receiver_account') as ShopReceiver | undefined) ?? null,
+    payerName: [payer?.first_name, payer?.last_name].filter(Boolean).join(' ') || null,
   });
 
   // 5) ให้ฐานข้อมูลตัดสินขั้นสุดท้าย (สลิปซ้ำ / สถานะ / หมดอายุ)
@@ -79,7 +82,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     p_slip_path: slipPath,
     p_trans_ref: check.transRef,
     p_amount: check.amount,
-    p_raw: { mode, note: check.note ?? null, provider: check.raw ?? null },
+    // sender_name (Step 50): หน้าแอดมินเทียบกับชื่อสมาชิกตอนแสดงผล · ไม่มีผลกับสถานะออเดอร์
+    p_raw: { mode, note: check.note ?? null, sender_name: check.senderName ?? null, provider: check.raw ?? null },
     p_note: check.note ?? null,
   });
 

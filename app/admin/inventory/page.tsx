@@ -1,8 +1,9 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import {
+  CaretDownIcon,
   PlusIcon,
   MagnifyingGlassIcon,
   GridFourIcon,
@@ -63,6 +64,22 @@ const CATEGORY_LABEL = Object.fromEntries(CATEGORY_OPTIONS.map((o) => [o.value, 
 
 type StatusFilter = 'all' | 'active' | 'inactive'
 
+// การคืนทุน (Step 47): ยังไม่คืนทุน = มีชุดจริงอย่างน้อย 1 ตัวที่ยอดเสี่ยงสุทธิ > 0 (รวมชุดที่ไม่มีต้นทุน)
+type CostFilter = 'all' | 'missing_cost' | 'not_recovered'
+const COST_OPTIONS: { value: CostFilter; label: string }[] = [
+  { value: 'all', label: 'ทั้งหมด' },
+  { value: 'missing_cost', label: 'ยังไม่มีต้นทุน' },
+  { value: 'not_recovered', label: 'มีตัวที่ยังไม่คืนทุน' },
+]
+
+function matchesCost(c: InventoryCostume, f: CostFilter) {
+  if (f === 'missing_cost') return c.costPrice === null
+  if (f === 'not_recovered') return c.units.some((u) => !u.recovered)
+  return true
+}
+
+const baht = (n: number) => `฿${n.toLocaleString('th-TH')}`
+
 export default function InventoryPage() {
   const supabase = createClient()
   const [costumes, setCostumes] = useState<InventoryCostume[]>([])
@@ -75,6 +92,8 @@ export default function InventoryPage() {
   const [category, setCategory] = useState<Category>('all')
   const [franchise, setFranchise] = useState<Franchise>('all')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
+  const [costFilter, setCostFilter] = useState<CostFilter>('all')
+  const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const [dateRange, setDateRange] = useState<DateRange>({ from: '', to: '' })
   const [view, setView] = useState<'grid' | 'list'>('grid')
 
@@ -107,13 +126,14 @@ export default function InventoryPage() {
       if (category !== 'all' && c.costumeCategory !== category) return false
       if (franchise !== 'all' && c.franchiseType !== franchise) return false
       if (statusFilter !== 'all' && c.status !== statusFilter) return false
+      if (!matchesCost(c, costFilter)) return false
       if (keyword) {
         const haystack = `${c.name} ${c.characterName ?? ''} ${c.seriesName ?? ''}`.toLowerCase()
         if (!haystack.includes(keyword)) return false
       }
       return true
     })
-  }, [costumes, category, franchise, statusFilter, search])
+  }, [costumes, category, franchise, statusFilter, costFilter, search])
 
   // ตัวเลขข้างตัวเลือก: นับตามตัวกรองอื่นที่เลือกอยู่ เพื่อให้รู้ก่อนกดว่าจะเหลือกี่ชุด
   const categoryCounts = useMemo(() => {
@@ -146,16 +166,33 @@ export default function InventoryPage() {
     const availableUnits = costumes.reduce((sum, c) => sum + c.availableUnits, 0)
     const lowStockCount = costumes.filter((c) => c.totalUnits > 0 && c.availableUnits < c.totalUnits).length
     const drafts = totalCostumes - activeCostumes
-    return { totalCostumes, activeCostumes, totalUnits, availableUnits, lowStockCount, drafts }
+    const missingCost = costumes.filter((c) => c.costPrice === null).length
+    return { totalCostumes, activeCostumes, totalUnits, availableUnits, lowStockCount, drafts, missingCost }
   }, [costumes])
 
   const hasFilter =
-    category !== 'all' || franchise !== 'all' || statusFilter !== 'all' || search.trim() !== '' || !!dateRange.from || !!dateRange.to
+    category !== 'all' ||
+    franchise !== 'all' ||
+    statusFilter !== 'all' ||
+    costFilter !== 'all' ||
+    search.trim() !== '' ||
+    !!dateRange.from ||
+    !!dateRange.to
+
+  function toggleExpanded(id: string) {
+    setExpanded((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
 
   function clearFilters() {
     setCategory('all')
     setFranchise('all')
     setStatusFilter('all')
+    setCostFilter('all')
     setSearch('')
     setDateRange({ from: '', to: '' })
   }
@@ -206,7 +243,7 @@ export default function InventoryPage() {
 
         {/* ตัวเลขสรุป */}
         <div className="mb-6">
-          <MetricStrip>
+          <MetricStrip cols={5}>
             <Metric
               label="ชุดทั้งหมด"
               value={stats.totalCostumes}
@@ -233,6 +270,15 @@ export default function InventoryPage() {
               value={stats.drafts}
               note="ยังไม่แสดงบนหน้าร้าน"
               onClick={() => setStatusFilter('inactive')}
+            />
+            <Metric
+              label="ยังไม่มีต้นทุน"
+              value={<span className={stats.missingCost ? 'text-[#875200]' : ''}>{stats.missingCost}</span>}
+              note="ระบบถือว่ายังไม่คืนทุน กดเพื่อดูรายการ"
+              onClick={() => {
+                setCostFilter('missing_cost')
+                setView('list')
+              }}
             />
           </MetricStrip>
         </div>
@@ -307,6 +353,16 @@ export default function InventoryPage() {
               onChange={setStatusFilter}
               allValue="all"
             />
+            <SelectFilter
+              label="การคืนทุน"
+              options={COST_OPTIONS.map((o) => ({
+                ...o,
+                count: costumes.filter((c) => matchesCost(c, o.value)).length,
+              }))}
+              value={costFilter}
+              onChange={setCostFilter}
+              allValue="all"
+            />
             <DateRangeFilter value={dateRange} onChange={setDateRange} />
 
             <div className="ml-auto flex items-center gap-3 text-sm">
@@ -373,20 +429,28 @@ export default function InventoryPage() {
 
         {!loading && !loadError && filtered.length > 0 && view === 'list' && (
           <div className="overflow-x-auto rounded-2xl border border-[#E4E3EA] bg-white">
-            <table className="w-full min-w-[760px] text-left text-sm">
+            <table className="w-full min-w-[980px] text-left text-sm">
               <thead className="border-b border-[#EEEDF2] bg-[#FAFAFC] text-xs text-[#6B7280]">
                 <tr>
                   <th className="px-5 py-3 font-medium">ชุด</th>
                   <th className="px-4 py-3 font-medium">หมวดหมู่ / ผลงาน</th>
                   <th className="px-4 py-3 text-right font-medium">ราคาเริ่มต้น</th>
                   <th className="px-4 py-3 text-right font-medium">พร้อมให้เช่า</th>
+                  <th className="px-4 py-3 text-right font-medium">เช่าแล้ว / ค่าเช่าสะสม</th>
+                  <th className="px-4 py-3 font-medium">การคืนทุน</th>
                   <th className="px-4 py-3 font-medium">สถานะ</th>
                   <th className="px-5 py-3 font-medium">จัดการ</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#EEEDF2]">
-                {filtered.map((c) => (
-                  <tr key={c.id} className="hover:bg-[#FCFCFD]">
+                {filtered.map((c) => {
+                  const recovered = c.units.filter((u) => u.recovered).length
+                  const rentals = c.units.reduce((s, u) => s + u.completed, 0)
+                  const income = c.units.reduce((s, u) => s + u.income, 0)
+                  const open = expanded.has(c.id)
+                  return (
+                  <Fragment key={c.id}>
+                  <tr className="hover:bg-[#FCFCFD]">
                     <td className="px-5 py-3">
                       <p className="font-medium text-[#263544]">{c.name}</p>
                       <p className="text-xs text-[#6B7280]">{c.seriesName ?? c.characterName ?? '—'}</p>
@@ -405,6 +469,36 @@ export default function InventoryPage() {
                         {c.availableUnits}
                       </span>
                       <span className="text-[#9AA3AF]"> / {c.totalUnits}</span>
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums text-[#263544]">
+                      <p>{rentals} ครั้ง</p>
+                      <p className="text-xs text-[#6B7280]">{baht(income)}</p>
+                    </td>
+                    <td className="px-4 py-3">
+                      {c.units.length === 0 ? (
+                        <span className="text-xs text-[#9AA3AF]">—</span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => toggleExpanded(c.id)}
+                          aria-expanded={open}
+                          className="inline-flex items-center gap-1.5 rounded-full px-1 py-0.5 text-left"
+                        >
+                          {c.costPrice === null ? (
+                            <StatusBadge tone="waiting">ยังไม่มีต้นทุน</StatusBadge>
+                          ) : (
+                            <StatusBadge tone={recovered === c.units.length ? 'done' : 'waiting'}>
+                              คืนทุนแล้ว {recovered}/{c.units.length} ตัว
+                            </StatusBadge>
+                          )}
+                          <CaretDownIcon
+                            size={12}
+                            weight="bold"
+                            className={`text-[#6B7280] transition-transform ${open ? 'rotate-180' : ''}`}
+                          />
+                          <span className="sr-only">{open ? 'ซ่อน' : 'ดู'}ชุดจริงรายตัว</span>
+                        </button>
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       <button
@@ -441,7 +535,45 @@ export default function InventoryPage() {
                       </div>
                     </td>
                   </tr>
-                ))}
+                  {open && (
+                    <tr className="bg-[#FAFAFC]">
+                      <td colSpan={8} className="px-5 pb-4 pt-2">
+                        <table className="w-full text-xs tabular-nums">
+                          <thead className="text-[#6B7280]">
+                            <tr>
+                              <th className="py-1.5 pr-4 text-left font-medium">ชุดจริง</th>
+                              <th className="py-1.5 pr-4 text-right font-medium">เช่าสำเร็จ</th>
+                              <th className="py-1.5 pr-4 text-right font-medium">ค่าเช่าสะสม</th>
+                              <th className="py-1.5 pr-4 text-right font-medium">ยอดเสี่ยงสุทธิ</th>
+                              <th className="py-1.5 text-left font-medium">สถานะ</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#EEEDF2] text-[#263544]">
+                            {c.units.map((u) => (
+                              <tr key={u.id}>
+                                <td className="py-1.5 pr-4">
+                                  {u.code} <span className="text-[#6B7280]">· {u.size}</span>
+                                </td>
+                                <td className="py-1.5 pr-4 text-right">{u.completed} ครั้ง</td>
+                                <td className="py-1.5 pr-4 text-right">{baht(u.income)}</td>
+                                <td className="py-1.5 pr-4 text-right">
+                                  {u.netRisk == null ? '—' : u.netRisk <= 0 ? 'ไม่มี' : baht(u.netRisk)}
+                                </td>
+                                <td className="py-1.5">
+                                  <StatusBadge tone={u.recovered ? 'done' : 'waiting'}>
+                                    {u.recovered ? 'คืนทุนแล้ว' : u.netRisk == null ? 'ยังไม่มีต้นทุน' : 'ยังไม่คืนทุน'}
+                                  </StatusBadge>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </td>
+                    </tr>
+                  )}
+                  </Fragment>
+                  )
+                })}
               </tbody>
             </table>
           </div>

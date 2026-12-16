@@ -59,11 +59,12 @@ export default function EditCostumePage() {
   const supabase = createClient()
 
   const [formData, setFormData] = useState<CostumeFormData>(EMPTY_FORM_DATA)
-  const { tiers, error: pricingConfigError } = usePricingConfig()
+  const { tiers, settings: pricingSettings, error: pricingConfigError } = usePricingConfig()
   const [originalVariantIds, setOriginalVariantIds] = useState<Set<string>>(new Set())
   const [originalItemIds, setOriginalItemIds] = useState<Set<string>>(new Set())
   // รหัสอ้างอิงที่บันทึกไว้ — รหัสรูปแบบเดิม (ไม่มีสี) ใช้ต่อได้ถ้าไม่ได้เปลี่ยน
   const [originalSku, setOriginalSku] = useState('')
+  const [hadCost, setHadCost] = useState(false)
 
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -90,6 +91,7 @@ export default function EditCostumePage() {
         setOriginalVariantIds(new Set(data.variants.map((v) => v.id)))
         setOriginalItemIds(new Set(data.items.map((i) => i.id)))
         setOriginalSku(data.basicInfo.skuPrefix)
+        setHadCost(data.pricing.costPrice.trim() !== '')
       }
       setLoading(false)
     })
@@ -102,7 +104,8 @@ export default function EditCostumePage() {
   // กดบันทึกตอนยังไม่ครบ → แสดงสิ่งที่ขาดบนการ์ดและในแถบความคืบหน้า
   const [showErrors, setShowErrors] = useState(false)
   // รหัสรูปแบบเดิมที่ไม่ได้แก้ผ่าน · เปลี่ยนรหัสแล้วต้องเป็นรูปแบบใหม่ (ชื่อย่อ-สี) — ฐานข้อมูลก็บังคับเหมือนกัน
-  const problems = sectionProblems(formData, { originalSku, pricingConfigError })
+  // ต้นทุนที่เคยกรอกแล้วล้างไม่ได้ (Step 47) · ชุดเดิมที่ยังไม่มีต้นทุนบันทึกแบบว่างได้
+  const problems = sectionProblems(formData, { originalSku, pricingConfigError, requireCost: hadCost })
   const errorOf = (id: keyof typeof problems) => (showErrors ? problems[id] : null)
 
   async function handleSave() {
@@ -300,16 +303,15 @@ export default function EditCostumePage() {
             </FormSection>
             {/* บันทึกทันทีแยกจากฟอร์ม — วางต่อจากไซส์เพราะเป็นชุดชุดเดียวกัน */}
             <FormSection id="conditions">
-              <ItemConditionCard
-                productId={productId}
-                costPrice={formData.pricing.costPrice.trim() ? Number(formData.pricing.costPrice) : null}
-              />
+              <ItemConditionCard productId={productId} />
             </FormSection>
             <FormSection id="pricing" required error={errorOf('pricing')}>
               <PricingCard
                 pricing={formData.pricing}
                 onChange={(p) => setFormData((f) => ({ ...f, pricing: p }))}
                 tiers={tiers}
+                settings={pricingSettings}
+                requireCost={hadCost}
                 configError={pricingConfigError}
               />
             </FormSection>

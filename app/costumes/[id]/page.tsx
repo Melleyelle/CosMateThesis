@@ -49,7 +49,14 @@ import {
 import { CATEGORY_LABEL, FRANCHISE_LABEL, GENDER_LABEL } from '@/utils/customer/labels'
 import { fetchEvents, type CalendarEvent } from '@/utils/customer/events'
 import { addDays, formatBaht, formatThaiDateWithWeekday, isISODate, todayISO } from '@/utils/dateUtils'
-import { fetchPriceRanges, quoteLines, type LineQuote, type PriceRange, type Range } from '@/utils/customer/deposits'
+import {
+  fetchNewCostumeIds,
+  fetchPriceRanges,
+  quoteLines,
+  type LineQuote,
+  type PriceRange,
+  type Range,
+} from '@/utils/customer/deposits'
 import { calcRentalPrice, capPiecesTotal, piecePrices } from '@/utils/customer/rentalPrice'
 import { createClient } from '@/utils/client'
 import { fetchUnavailableDates, unavailableKey } from '@/utils/customer/fetchVariantSummaries'
@@ -320,6 +327,20 @@ export default function CostumeDetailPage() {
     }
   }, [variantIdsKey])
 
+  // Step 49 · ชุดที่ยังไม่มีตัวไหนคืนทุน → ป้าย "ชุดใหม่"
+  const [isNewCostume, setIsNewCostume] = useState(false)
+  const detailId = detail?.id
+  useEffect(() => {
+    if (!detailId) return
+    let cancelled = false
+    fetchNewCostumeIds([detailId]).then((ids) => {
+      if (!cancelled) setIsNewCostume(ids.has(detailId))
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [detailId])
+
   const piecesKey = rentMode === 'pieces' ? Array.from(selectedPieces).sort().join(',') : ''
   const quoteKey = variantId && activeDate ? `${variantId}|${activeDate}|${rentalDays}|${delivery}|${piecesKey}` : null
   useEffect(() => {
@@ -440,6 +461,9 @@ export default function CostumeDetailPage() {
   const pieceMax = !quoted && range ? piecePrices(detail.inclusions, range.price.max, settings.pieceSettings) : piecePriceOf
   const pieceText = (id: string) => rangeText({ min: pieceMin[id], max: pieceMax[id] }, piecePriceOf[id])
   const depositText = rangeText(range?.deposit, variantDeposit)
+  // Step 49 · เลือกวันแล้วตัวที่ว่างเหลือแต่ชุดใหม่ → มัดจำสมาชิกใหม่สูงกว่าที่เห็นก่อนเลือกวัน บอกเหตุผลสั้น ๆ
+  const depositRaised =
+    quoted?.depositKind === 'new_member' && rentMode !== 'pieces' && quoted.deposit > (range?.deposit.min ?? variantDeposit)
   const unitsVary = !!range && (range.price.min !== range.price.max || range.deposit.min !== range.deposit.max)
   const laundryFee = pieceMode ? piecesLaundry : (variant?.laundryFee ?? 0)
   const grandTotal = variant ? price.rentalPrice + depositAmount + laundryFee + shippingFee(settings, delivery) : 0
@@ -553,6 +577,9 @@ export default function CostumeDetailPage() {
               <span className="rounded-full bg-[#EDE6FA] px-3 py-1 text-sm font-semibold text-[#5B3FA8]">
                 {GENDER_LABEL[detail.genderTag] ?? detail.genderTag}
               </span>
+            )}
+            {isNewCostume && (
+              <span className="rounded-full bg-[#E3F4EA] px-3 py-1 text-sm font-semibold text-[#1F6B43]">ชุดใหม่</span>
             )}
             {detail.crossplayFriendly && (
               <span className="rounded-full bg-[#FFF3B0] px-3 py-1 text-sm font-semibold text-[#263544]">
@@ -1123,6 +1150,11 @@ export default function CostumeDetailPage() {
                   />
                 )}
                 <PriceRow label="ค่ามัดจำ (ได้คืนหลังตรวจชุด)" value={depositAmount} />
+                {depositRaised && (
+                  <div><dd className="text-sm text-[#263544]/60">
+                    ช่วงวันนี้เหลือแต่ชุดใหม่ จึงใช้มัดจำสมาชิกใหม่ (ได้คืนเต็มเมื่อคืนชุด)
+                  </dd></div>
+                )}
                 {laundryFee > 0 && <PriceRow label="ค่าซักรีด" value={laundryFee} />}
                 <PriceRow
                   label={

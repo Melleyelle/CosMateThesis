@@ -45,13 +45,14 @@ export default function NewCostumePage() {
   const supabase = createClient()
 
   const [formData, setFormData] = useState<CostumeFormData>(EMPTY_FORM_DATA)
-  const { tiers, error: pricingConfigError } = usePricingConfig()
+  const { tiers, settings: pricingSettings, error: pricingConfigError } = usePricingConfig()
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   // กดบันทึกตอนยังไม่ครบ → แสดงสิ่งที่ขาดบนการ์ดและในแถบความคืบหน้า (ก่อนหน้านั้นไม่ขึ้นแดงใส่ระหว่างกรอก)
   const [showErrors, setShowErrors] = useState(false)
 
-  const problems = sectionProblems(formData, { pricingConfigError })
+  // ชุดใหม่ต้องมีต้นทุน (Step 47) — ใช้คิดว่าชุดจริงแต่ละตัวคืนทุนหรือยัง
+  const problems = sectionProblems(formData, { pricingConfigError, requireCost: true })
   const errorOf = (id: keyof typeof problems) => (showErrors ? problems[id] : null)
 
   async function handleSave() {
@@ -217,6 +218,8 @@ export default function NewCostumePage() {
                 pricing={formData.pricing}
                 onChange={(p) => setFormData((f) => ({ ...f, pricing: p }))}
                 tiers={tiers}
+                settings={pricingSettings}
+                requireCost
                 configError={pricingConfigError}
               />
             </FormSection>

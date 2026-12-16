@@ -456,6 +456,9 @@ export default function AccountPage() {
                         className={inputClass}
                       />
                     </Row>
+                    <p className="-mt-2 text-sm text-[#263544]/60 sm:col-span-2">
+                      ใช้ชื่อจริงตามบัญชีธนาคารที่จะใช้โอนเงิน · แก้ไม่ได้หลังมีออเดอร์ที่ชำระเงินแล้ว
+                    </p>
                   </div>
                   <Row label="เบอร์โทรศัพท์">
                     <input

@@ -21,7 +21,8 @@ export type SectionProblems = Record<SectionId, string | null>
 
 export function sectionProblems(
   f: CostumeFormData,
-  opts: { originalSku?: string; pricingConfigError?: string | null } = {},
+  // requireCost: ชุดใหม่ หรือชุดเดิมที่เคยกรอกต้นทุนแล้ว (Step 47)
+  opts: { originalSku?: string; pricingConfigError?: string | null; requireCost?: boolean } = {},
 ): SectionProblems {
   const info = !f.basicInfo.name.trim()
     ? 'กรุณากรอกชื่อชุด'
@@ -47,7 +48,7 @@ export function sectionProblems(
 
   const pricing = opts.pricingConfigError
     ? 'ยังไม่ได้รัน SQL Step 25 จึงบันทึกค่าเช่าแบบใหม่ไม่ได้'
-    : pricingProblem(f.pricing)
+    : pricingProblem(f.pricing, { requireCost: opts.requireCost })
 
   return {
     info,

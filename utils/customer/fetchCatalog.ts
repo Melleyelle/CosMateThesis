@@ -1,6 +1,7 @@
 import { createClient } from '@/utils/client'
 import { colorKeysOf } from '@/utils/customer/filterOptions'
 import type { SizeRange } from '@/utils/customer/sizeFit'
+import { fetchNewCostumeIds } from '@/utils/customer/deposits'
 
 export type CatalogCostume = {
   id: string
@@ -22,6 +23,8 @@ export type CatalogCostume = {
   minPrice: number | null // ราคาเช่าวันแรกที่ถูกที่สุดในทุกไซส์
   avgRating: number | null
   reviewCount: number
+  /** Step 49 · ยังไม่มีตัวไหนคืนทุน = ป้าย "ชุดใหม่" (ลูกค้าใหม่อาจใช้มัดจำสมาชิกใหม่) */
+  isNewCostume: boolean
 }
 
 type ProductVariantRow = {
@@ -134,6 +137,8 @@ export async function fetchCatalog(limit?: number): Promise<{ data: CatalogCostu
     if (!maxError) for (const r of (maxRows ?? []) as SizeMaxRow[]) maxByVariant.set(r.variant_id, r)
   }
 
+  const newCostumes = await fetchNewCostumeIds(products.map((product) => product.id))
+
   const ratings = new Map<string, { sum: number; count: number }>()
   if (products.length > 0) {
     const { data: reviews, error: reviewError } = await supabase
@@ -188,6 +193,7 @@ export async function fetchCatalog(limit?: number): Promise<{ data: CatalogCostu
       minPrice: prices.length > 0 ? Math.min(...prices) : null,
       avgRating: rating && rating.count > 0 ? rating.sum / rating.count : null,
       reviewCount: rating?.count ?? 0,
+      isNewCostume: newCostumes.has(product.id),
     }
   })
 

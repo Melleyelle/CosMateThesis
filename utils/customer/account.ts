@@ -1,4 +1,5 @@
 import { createClient } from '@/utils/client'
+import { translateRpcError } from '@/utils/bookingErrors'
 
 // ข้อมูล "บัญชีของฉัน": โปรไฟล์ + ที่อยู่หลัก + บัญชีธนาคารรับเงินคืน (ถาวร ใช้เติมหน้าชำระเงินอัตโนมัติ)
 
@@ -238,7 +239,8 @@ export async function saveMyProfile(
     .from('profiles')
     .update({ first_name: p.firstName.trim(), last_name: p.lastName.trim(), phone: onlyDigits(p.phone) })
     .eq('id', userId)
-  if (error) return error.message
+  // ชื่อล็อกเมื่อมีออเดอร์ที่จ่ายแล้ว (Step 48)
+  if (error) return error.message.includes('NAME_LOCKED') ? translateRpcError(error.message) : error.message
 
   // บันทึกสัดส่วนแยก ชื่อ/เบอร์ยังบันทึกได้แม้ยังไม่ได้รัน Step 17
   const m = await supabase.from('profiles').update(measurementsPayload(p.measurements)).eq('id', userId)

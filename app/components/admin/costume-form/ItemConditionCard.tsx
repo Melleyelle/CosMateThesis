@@ -7,7 +7,6 @@ import { createClient } from '@/utils/client'
 import type { Tone } from '@/utils/admin/statusTone'
 import { compareSize } from '@/utils/customer/labels'
 import { formatThaiDateWithWeekday, todayISO } from '@/utils/dateUtils'
-import type { PricePhase } from '@/utils/rentalTiers'
 
 // สภาพชุดจริงรายตัว — บันทึกทันทีที่เปลี่ยน (แยกจากปุ่ม "บันทึกการแก้ไข" ของฟอร์ม)
 // เพราะเป็นงานประจำวันหลังตรวจสภาพชุดคืน ไม่ใช่การแก้ข้อมูลสินค้า
@@ -27,7 +26,16 @@ const UNSHIPPED = ['pending_payment', 'manual_review', 'paid']
 type Booking = { orderNumber: string; status: string; startDate: string; endDate: string }
 // สถิติรายตัว (Step 21): เช่าสำเร็จกี่รอบ ค่าเช่าสะสม มัดจำรอบถัดไป — null = ยังไม่ได้รัน SQL
 // wear = รอบการใช้งาน (Step 30): เช่าแยกชิ้นนับตามสัดส่วน ใช้ตัดสินช่วงชุดเก่า · null = ยังไม่ได้รัน SQL
-type UnitStats = { completed: number; wear: number | null; income: number; phase: PricePhase | null; nextPrice: number | null; nextDeposit: number }
+// netRisk / recovered (Step 47): ยอดเสี่ยงสุทธิ ≤ 0 = คืนทุนแล้ว · ไม่มีต้นทุน = netRisk null และยังไม่คืนทุน
+type UnitStats = {
+  completed: number
+  wear: number | null
+  income: number
+  nextPrice: number | null
+  nextDeposit: number
+  netRisk: number | null
+  recovered: boolean
+}
 type Unit = { id: string; code: string; size: string; condition: Condition; bookings: Booking[]; stats: UnitStats | null }
 
 type Row = {
@@ -70,15 +78,16 @@ async function fetchUnits(productId: string, today: string): Promise<{ units: Un
   if (error) return { error: error.message }
 
   const { data: statRows } = await supabase.rpc('admin_unit_rental_stats', { p_product_id: productId })
-  // phase / next_price มีหลังรัน Step 25
+  // net_risk / recovered มีหลังรัน Step 47
   type StatRow = {
     item_id: string
     completed_rentals: number
     wear_rounds?: number | string | null
     rental_income: number | string
-    phase?: PricePhase | null
     next_price?: number | string | null
     next_deposit: number | string
+    net_risk?: number | string | null
+    recovered?: boolean | null
   }
   const statsById = new Map<string, UnitStats>(
     ((statRows ?? []) as StatRow[]).map((r) => [
@@ -87,9 +96,10 @@ async function fetchUnits(productId: string, today: string): Promise<{ units: Un
         completed: r.completed_rentals,
         wear: r.wear_rounds == null ? null : Number(r.wear_rounds),
         income: Number(r.rental_income),
-        phase: r.phase ?? null,
         nextPrice: r.next_price == null ? null : Number(r.next_price),
         nextDeposit: Number(r.next_deposit),
+        netRisk: r.net_risk == null ? null : Number(r.net_risk),
+        recovered: r.recovered === true,
       },
     ]),
   )
@@ -120,11 +130,9 @@ async function fetchUnits(productId: string, today: string): Promise<{ units: Un
 export default function ItemConditionCard({
   productId,
   refreshKey = 0,
-  costPrice = null,
 }: {
   productId: string
   refreshKey?: number
-  costPrice?: number | null // ต้นทุนชุด ใช้บอกว่าตัวไหนคืนทุนแล้ว
 }) {
   const [units, setUnits] = useState<Unit[]>([])
   const [loading, setLoading] = useState(true)
@@ -250,12 +258,14 @@ export default function ItemConditionCard({
                       เช่าสำเร็จ {u.stats.completed} รอบ
                       {u.stats.wear != null && u.stats.wear !== u.stats.completed && ` (นับการใช้งาน ${u.stats.wear} รอบ)`} ·{' '}
                       {u.stats.nextPrice != null ? `ค่าเช่า ฿${u.stats.nextPrice.toLocaleString('th-TH')} · ` : ''}
-                      มัดจำรอบถัดไป ฿{u.stats.nextDeposit.toLocaleString('th-TH')}
-                      {costPrice != null && costPrice > 0 && (
+                      มัดจำปกติ ฿{u.stats.nextDeposit.toLocaleString('th-TH')} · ค่าเช่าสะสม ฿
+                      {u.stats.income.toLocaleString('th-TH')}
+                      {u.stats.recovered ? (
+                        <StatusBadge tone="done">คืนทุนแล้ว</StatusBadge>
+                      ) : (
                         <>
-                          {' '}
-                          · ค่าเช่าสะสม ฿{u.stats.income.toLocaleString('th-TH')} / ทุน ฿{costPrice.toLocaleString('th-TH')}
-                          {u.stats.income >= costPrice && <StatusBadge tone="done">คืนทุนแล้ว</StatusBadge>}
+                          {u.stats.netRisk != null && ` · ยอดเสี่ยง ฿${u.stats.netRisk.toLocaleString('th-TH')}`}
+                          <StatusBadge tone="waiting">{u.stats.netRisk == null ? 'ยังไม่มีต้นทุน' : 'ยังไม่คืนทุน'}</StatusBadge>
                         </>
                       )}
                     </p>

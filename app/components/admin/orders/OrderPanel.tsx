@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   BankIcon,
+  IdentificationCardIcon,
   CalendarBlankIcon,
   CalendarCheckIcon,
   CameraIcon,
@@ -37,6 +38,7 @@ import { ADMIN_STATUS_LABEL, orderBadge } from '@/utils/admin/statusTone'
 import { ORDER_STATUS_LABEL } from '@/utils/orderStatus'
 import { translateRpcError } from '@/utils/bookingErrors'
 import { formatBaht, formatDateTime, formatThaiDateWithWeekday } from '@/utils/dateUtils'
+import { SENDER_REASON, checkSenderName } from '@/utils/nameMatch'
 import { isBangkokOnly, normalizeTracking, shipCarrierName, trackingProblem } from '@/utils/tracking'
 import {
   ACTOR_LABEL,
@@ -105,6 +107,7 @@ export default function OrderPanel({ order, settings, today, position, onDone }:
                 รับที่ร้าน
               </span>
             )}
+            {detail && payerMismatch(detail) && <StatusBadge tone="action">ชื่อผู้โอนไม่ตรงกับผู้เช่า</StatusBadge>}
           </div>
           <p className="mt-0.5 text-sm text-secondary">
             {order.shipName} · {order.shipPhone} · สั่งเมื่อ {formatDateTime(order.createdAt)}
@@ -758,10 +761,11 @@ function SlipReview({ order, detail, onDone }: { order: OrderSummary; detail: Or
             </p>
           )}
           {ex?.slipSubmittedAt && <Row label="ส่งสลิปเมื่อ" value={formatDateTime(ex.slipSubmittedAt)} />}
+          {detail && <PayerNames detail={detail} />}
           {error && <ErrorBox>{error}</ErrorBox>}
         </div>
       </div>
-      <Footer hint="ดูรูปสลิปให้ยอดและชื่อบัญชีร้านตรงก่อนยืนยัน">
+      <Footer hint="ดูรูปสลิปให้ยอดและชื่อบัญชีร้านตรง และผู้โอนเป็นคนเดียวกับผู้เช่าก่อนยืนยัน">
         <button type="button" onClick={() => decide('cancelled')} disabled={saving} className="rounded-full px-3 py-2 text-sm font-medium text-danger hover:bg-danger-subtle">
           ยกเลิก
         </button>
@@ -1383,6 +1387,18 @@ function OrderDetails({
 
         {/* ขวา: คนและเหตุการณ์ */}
         <div className="flex min-w-0 flex-col gap-7">
+          {detail && (detail.extras?.slipSenders.length ?? 0) > 0 && (
+            <DetailGroup icon={<IdentificationCardIcon size={16} />} title="ผู้โอนเงิน · ผู้เช่า">
+              <PayerNames detail={detail} />
+            </DetailGroup>
+          )}
+          {detail?.extras?.contract && (
+            <DetailGroup icon={<ReceiptIcon size={16} />} title="สัญญาเช่า">
+              <p className="text-secondary">
+                ยอมรับฉบับ {detail.extras.contract.version ?? '—'} เมื่อ {formatDateTime(detail.extras.contract.acceptedAt)}
+              </p>
+            </DetailGroup>
+          )}
           <DetailGroup
             icon={order.deliveryMethod === 'pickup' ? <StorefrontIcon size={16} /> : <MapPinIcon size={16} />}
             title={order.deliveryMethod === 'pickup' ? 'รับเองที่ร้าน · ผู้ติดต่อ' : `จัดส่งถึง · ${shipCarrierName(order.shipCarrier)}`}
@@ -1607,6 +1623,43 @@ function PurchaseRefundForm({
           {saving ? 'กำลังบันทึก…' : `คืนเงิน ${formatBaht(amount)}`}
         </button>
       </div>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// ชื่อผู้โอนในสลิป เทียบกับชื่อสมาชิก (Step 50) — แสดงผลอย่างเดียว ไม่เปลี่ยนสถานะออเดอร์ แอดมินตัดสินเอง
+// ---------------------------------------------------------------------------
+
+function payerMismatch(detail: OrderDetail): boolean {
+  const ex = detail.extras
+  if (!ex?.renter) return false
+  return ex.slipSenders.some((name) => !checkSenderName(name, ex.renter!.firstName, ex.renter!.lastName).ok)
+}
+
+function PayerNames({ detail }: { detail: OrderDetail }) {
+  const ex = detail.extras
+  if (!ex || ex.slipSenders.length === 0) return null
+  const renterName = ex.renter ? [ex.renter.firstName, ex.renter.lastName].filter(Boolean).join(' ') : null
+  return (
+    <div className="flex flex-col gap-1.5 text-[15px]">
+      <Row label="ชื่อผู้เช่า (สมาชิก)" value={ex.renter === null ? 'ยังไม่ได้รัน SQL Step 50' : renterName || '—'} />
+      {ex.slipSenders.map((name, i) => {
+        const check = ex.renter ? checkSenderName(name, ex.renter.firstName, ex.renter.lastName) : null
+        return (
+          <div key={i} className="flex flex-col gap-1">
+            <Row label={ex.slipSenders.length > 1 ? `ชื่อผู้โอน สลิปที่ ${i + 1}` : 'ชื่อผู้โอนในสลิป'} value={name || '—'} />
+            {check && !check.ok && (
+              <p className="flex items-start gap-1.5 rounded-control border border-[#F2D49B] bg-warning-subtle px-3 py-2 text-sm text-warning">
+                <WarningIcon size={16} weight="fill" className="mt-0.5 flex-none" aria-hidden />
+                <span>
+                  <b className="font-semibold">ชื่อผู้โอนไม่ตรงกับผู้เช่า</b> · {SENDER_REASON[check.reason]}
+                </span>
+              </p>
+            )}
+          </div>
+        )
+      })}
     </div>
   )
 }

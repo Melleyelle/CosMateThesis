@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { CheckCircleIcon, ImageIcon, StarIcon } from '@phosphor-icons/react'
+import { CheckCircleIcon, ImageIcon, SparkleIcon, StarIcon } from '@phosphor-icons/react'
 import { formatBaht } from '@/utils/dateUtils'
 import { COLOR_OPTIONS } from '@/utils/customer/filterOptions'
 import SizeStockChips from '@/app/components/SizeStockChips'
@@ -17,6 +17,8 @@ interface CostumeGridCardProps {
     minPrice?: number | null
     avgRating?: number | null
     reviewCount?: number
+    /** Step 49 · ยังไม่มีตัวไหนคืนทุน → ป้าย "ชุดใหม่" (การ์ด v2/gumroad) */
+    isNewCostume?: boolean
   }
   /** ไซส์และจำนวนที่พร้อมเช่า · undefined = กำลังโหลด (จองพื้นที่ไว้ การ์ดไม่กระตุก) */
   sizes?: SizeStock[]
@@ -157,9 +159,16 @@ function CostumeGridCardV2({
         )}
         {/* ไซส์ที่พอดีกับสัดส่วนลูกค้า — สีสำเร็จ + ไอคอน + ข้อความ (ไม่ใช้สีอย่างเดียว) */}
         {fitSizes && fitSizes.length > 0 && (
-          <span className="absolute left-2 top-2 inline-flex max-w-[calc(100%-1rem)] items-center gap-1 rounded-full border border-line bg-success-subtle px-2 py-0.5 text-caption font-bold text-success">
+          <span className={`absolute left-2 top-2 inline-flex ${costume.isNewCostume ? 'max-w-[calc(100%-6.5rem)]' : 'max-w-[calc(100%-1rem)]'} items-center gap-1 rounded-full border border-line bg-success-subtle px-2 py-0.5 text-caption font-bold text-success`}>
             <CheckCircleIcon size={14} weight="fill" className="flex-shrink-0" aria-hidden />
             <span className="truncate">ไซส์ {fitSizes.join(', ')} พอดีกับคุณ</span>
+          </span>
+        )}
+        {/* Step 49 · ชุดใหม่ = ยังไม่คืนทุน ลูกค้าใหม่อาจใช้มัดจำสมาชิกใหม่ (บอกรายละเอียดในหน้าชุด) */}
+        {costume.isNewCostume && (
+          <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full border border-line bg-surface/90 px-2 py-0.5 text-caption font-bold text-ink backdrop-blur-sm">
+            <SparkleIcon size={14} weight="fill" className="flex-shrink-0 text-brand" aria-hidden />
+            ชุดใหม่
           </span>
         )}
         {/* พื้นขาวโปร่งใต้จุดสี ให้อ่านออกทั้งบนรูปสว่างและรูปมืด (จุดสีขาวบนพื้นขาวก็ยังเห็นขอบ) */}

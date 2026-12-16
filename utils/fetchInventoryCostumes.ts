@@ -1,5 +1,5 @@
 import { createClient } from '@/utils/client'
-import type { InventoryCostume } from '@/app/components/admin/inventory/CostumeCard'
+import type { InventoryCostume, InventoryUnit } from '@/app/components/admin/inventory/CostumeCard'
 import type { DateRange } from '@/app/components/admin/inventory/DateRangeFilter'
 
 // ดึงรายการชุดทั้งหมดสำหรับหน้าคลังชุด พร้อมสรุปสต็อกและราคาเริ่มต้นต่อชุด
@@ -18,7 +18,7 @@ export async function fetchInventoryCostumes(dateRange: DateRange): Promise<{
     .select(
       `
       id, name, character_name, series_name, franchise_type, costume_category,
-      cover_image_url, status, created_at,
+      cover_image_url, status, created_at, cost_price,
       product_variants (
         package_price,
         product_items ( condition_status )
@@ -37,10 +37,38 @@ export async function fetchInventoryCostumes(dateRange: DateRange): Promise<{
     query = query.lt('created_at', toExclusive.toISOString().slice(0, 10))
   }
 
-  const { data, error } = await query
+  // สถิติชุดจริงรายตัว (Step 47) — ยังไม่ได้รัน SQL ก็ยังเปิดหน้าคลังได้ แค่ไม่มีข้อมูลคืนทุน
+  const [{ data, error }, statsRes] = await Promise.all([query, supabase.rpc('admin_inventory_unit_stats')])
 
   if (error) {
     return { data: [], error: error.message }
+  }
+
+  type StatRow = {
+    product_id: string
+    item_id: string
+    item_code: string
+    size: string
+    condition_status: string
+    completed_rentals: number
+    rental_income: number | string
+    net_risk: number | string | null
+    recovered: boolean
+  }
+  const unitsByProduct = new Map<string, InventoryUnit[]>()
+  for (const r of (statsRes.error ? [] : (statsRes.data ?? [])) as StatRow[]) {
+    const list = unitsByProduct.get(r.product_id) ?? []
+    list.push({
+      id: r.item_id,
+      code: r.item_code,
+      size: r.size,
+      condition: r.condition_status,
+      completed: r.completed_rentals,
+      income: Number(r.rental_income),
+      netRisk: r.net_risk == null ? null : Number(r.net_risk),
+      recovered: r.recovered === true,
+    })
+    unitsByProduct.set(r.product_id, list)
   }
 
   const mapped: InventoryCostume[] = (data ?? []).map((p) => {
@@ -61,6 +89,8 @@ export async function fetchInventoryCostumes(dateRange: DateRange): Promise<{
       totalUnits: allItems.length,
       availableUnits: allItems.filter((i) => i.condition_status === 'available').length,
       minPrice: prices.length > 0 ? Math.min(...prices) : null,
+      costPrice: p.cost_price == null ? null : Number(p.cost_price),
+      units: unitsByProduct.get(p.id) ?? [],
     }
   })
 

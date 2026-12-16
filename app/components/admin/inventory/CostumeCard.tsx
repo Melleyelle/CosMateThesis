@@ -16,6 +16,21 @@ export type InventoryCostume = {
   totalUnits: number
   availableUnits: number
   minPrice: number | null
+  // ต้นทุนและการคืนทุน (Step 47) · units ว่าง = ยังไม่ได้รัน SQL หรือไม่มีชุดจริง
+  costPrice: number | null
+  units: InventoryUnit[]
+}
+
+// ชุดจริงหนึ่งตัว · recovered = ยอดเสี่ยงสุทธิ ≤ 0 · ไม่มีต้นทุน = netRisk null และยังไม่คืนทุน
+export type InventoryUnit = {
+  id: string
+  code: string
+  size: string
+  condition: string
+  completed: number
+  income: number
+  netRisk: number | null
+  recovered: boolean
 }
 
 const FRANCHISE_LABEL: Record<string, string> = {
@@ -101,6 +116,15 @@ export default function CostumeCard({ costume, onToggleStatus, onDelete, statusU
             พร้อม {costume.availableUnits}/{costume.totalUnits} ตัว
           </span>
         </div>
+        {costume.costPrice === null ? (
+          <p className="mt-1 text-xs font-medium text-[#875200]">ยังไม่มีต้นทุน</p>
+        ) : (
+          costume.units.length > 0 && (
+            <p className="mt-1 text-xs tabular-nums text-[#6B7280]" title="ชุดจริงที่ยอดเสี่ยงสุทธิ ≤ 0">
+              คืนทุนแล้ว {costume.units.filter((u) => u.recovered).length}/{costume.units.length} ตัว
+            </p>
+          )
+        )}
 
         <div className="min-h-3 flex-1" />
         <div className="flex items-center gap-2 border-t border-[#EEEDF2] pt-3">

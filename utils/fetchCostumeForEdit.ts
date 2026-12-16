@@ -106,10 +106,10 @@ export async function fetchCostumeForEdit(productId: string): Promise<{
           .in('variant_id', variantIds)
       : Promise.resolve({ data: [], error: null }),
     supabase.from('products').select('size_system').eq('id', productId).maybeSingle(),
-    // ต้นทุน ราคา 3 ช่วง มัดจำกำหนดเอง ล็อกราคา (Step 25) — ยังไม่ได้รัน SQL ก็เปิดฟอร์มได้ (ราคาว่าง)
+    // ต้นทุน ค่าเช่า มัดจำปกติ มัดจำสมาชิกใหม่ (Step 47)
     supabase
       .from('products')
-      .select('cost_price, deposit_override, price_normal')
+      .select('cost_price, deposit_override, deposit_new_member, price_normal')
       .eq('id', productId)
       .maybeSingle(),
   ])
@@ -201,6 +201,7 @@ export async function fetchCostumeForEdit(productId: string): Promise<{
 type PricingRow = {
   cost_price: number | string | null
   deposit_override: number | string | null
+  deposit_new_member: number | string | null
   price_normal: number | string | null
 }
 
@@ -211,6 +212,7 @@ function pricingOf(row: PricingRow | null): ProductPricing {
   return {
     costPrice: s(row.cost_price),
     depositOverride: s(row.deposit_override),
+    depositNewMember: s(row.deposit_new_member),
     price: s(row.price_normal),
   }
 }

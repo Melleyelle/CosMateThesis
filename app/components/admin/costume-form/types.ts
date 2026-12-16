@@ -96,16 +96,18 @@ export type ProductItem = {
 }
 
 // ต้นทุน ค่าเช่า และมัดจำ — แอดมินกรอกค่าเช่าเอง ราคาเดียวใช้กับทุกไซส์และทุกรอบเช่า (Step 43 เลิกราคา 3 ช่วงตามรอบ)
-// ตอนบันทึกส่งราคาเดียวกันลง products.price_new / price_normal / price_old · มัดจำคิดจากตาราง deposit_tiers
+// ระบบเสนอค่าเช่าจากต้นทุน (Step 47) แต่แอดมินเป็นคนตัดสิน · มัดจำปกติคิดจากตาราง deposit_tiers หรือกำหนดเอง
 export type ProductPricing = {
-  costPrice: string // ใช้ดูการคืนทุนเท่านั้น ไม่ได้ใช้คิดราคา
-  depositOverride: string // ว่าง = ตามตารางมัดจำ
+  costPrice: string // ต้นทุนแบบชุด ใช้คิดยอดเสี่ยงสุทธิ/คืนทุนของชุดจริงแต่ละตัว ไม่ได้ใช้คิดราคา
+  depositOverride: string // มัดจำปกติ · ว่าง = ตามตารางมัดจำ
+  depositNewMember: string // มัดจำสมาชิกใหม่ · ว่าง = ใช้มัดจำปกติ
   price: string
 }
 
 export const EMPTY_PRICING: ProductPricing = {
   costPrice: '',
   depositOverride: '',
+  depositNewMember: '',
   price: '',
 }
 

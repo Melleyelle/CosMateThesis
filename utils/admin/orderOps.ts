@@ -5,6 +5,7 @@ import type { OrderStatus } from '@/utils/orderStatus'
 import type { BookingSettings } from '@/utils/customer/bookingSettings'
 import { dayDiff, shipByDate } from '@/utils/admin/fetchDashboard'
 import { toISODate } from '@/utils/dateUtils'
+import { senderNameOf } from '@/utils/nameMatch'
 
 // งานที่แผงขวาต้องแสดงให้ออเดอร์นี้
 export type OrderTask = 'slip' | 'pack' | 'inspect' | 'refund' | 'lost' | 'view'
@@ -103,6 +104,12 @@ export type OrderExtras = {
   slipAmount: number | null
   slipNote: string | null
   slipSubmittedAt: string | null
+  /** ชื่อผู้โอนตามสลิป (Step 50) · ออเดอร์เก็บสลิปที่ผ่านล่าสุดใบเดียว แต่ทำเป็นรายการไว้รองรับหลายใบ */
+  slipSenders: string[]
+  /** ชื่อ-นามสกุลสมาชิกเจ้าของออเดอร์ · null = ยังไม่ได้รัน SQL Step 50 */
+  renter: { firstName: string | null; lastName: string | null } | null
+  /** ยอมรับสัญญาเช่า (Step 51) · null = ออเดอร์ก่อน Step 51 หรือยังไม่ได้รัน SQL */
+  contract: { acceptedAt: string; version: string | null } | null
   receivedAt: string | null
   receiptIssueNote: string | null
   overdueFlaggedAt: string | null
@@ -128,7 +135,7 @@ export async function fetchOrderDetail(orderId: string): Promise<OrderDetail> {
   const empty: OrderDetail = { extras: null, slipUrl: null, history: [], evidence: [], deductions: [] }
   if (!supabase) return empty
 
-  const [extrasRes, historyRes, evidenceRes, dedRes] = await Promise.all([
+  const [extrasRes, historyRes, evidenceRes, dedRes, renterRes, contractRes] = await Promise.all([
     supabase
       .from('orders')
       .select('slip_image_path, slip_amount, slip_verify_result, slip_submitted_at, received_at, receipt_issue_note, overdue_flagged_at, inspection_result, late_fee, damage_fee')
@@ -137,7 +144,15 @@ export async function fetchOrderDetail(orderId: string): Promise<OrderDetail> {
     supabase.from('order_status_history').select('from_status, to_status, actor, reason, changed_at').eq('order_id', orderId).order('changed_at', { ascending: false }),
     supabase.from('order_evidence').select('stage, image_paths, checklist, note, created_at').eq('order_id', orderId),
     supabase.from('order_deductions').select('type, amount, note').eq('order_id', orderId).order('created_at'),
+    supabase.rpc('admin_order_renter', { p_order_id: orderId }),
+    // แยกคำขอ: ยังไม่ได้รัน Step 51 คอลัมน์ไม่มี ข้อมูลส่วนอื่นต้องยังโหลดได้
+    supabase.from('orders').select('contract_accepted_at, contract_version').eq('id', orderId).maybeSingle(),
   ])
+  const contractRow = contractRes.error
+    ? null
+    : (contractRes.data as { contract_accepted_at: string | null; contract_version: string | null } | null)
+  const renterRow = renterRes.error ? null : (renterRes.data as { first_name: string | null; last_name: string | null } | null)
+  const sender = (e: Record<string, unknown>) => (e.slip_image_path ? senderNameOf(e.slip_verify_result) : undefined)
 
   const e = extrasRes.data as Record<string, unknown> | null
   const extras: OrderExtras | null = e
@@ -146,6 +161,12 @@ export async function fetchOrderDetail(orderId: string): Promise<OrderDetail> {
         slipAmount: e.slip_amount == null ? null : Number(e.slip_amount),
         slipNote: ((e.slip_verify_result as { note?: string } | null)?.note as string) ?? null,
         slipSubmittedAt: (e.slip_submitted_at as string) ?? null,
+        // ไม่มีสลิป = ไม่มีรายการ · มีสลิปแต่ไม่มีชื่อในผลตรวจ = รายการชื่อว่าง (ขึ้นป้ายเตือน)
+        slipSenders: sender(e) === undefined ? [] : [sender(e) ?? ''],
+        renter: renterRow ? { firstName: renterRow.first_name, lastName: renterRow.last_name } : null,
+        contract: contractRow?.contract_accepted_at
+          ? { acceptedAt: contractRow.contract_accepted_at, version: contractRow.contract_version }
+          : null,
         receivedAt: (e.received_at as string) ?? null,
         receiptIssueNote: (e.receipt_issue_note as string) ?? null,
         overdueFlaggedAt: (e.overdue_flagged_at as string) ?? null,

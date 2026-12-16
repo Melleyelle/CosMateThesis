@@ -49,11 +49,13 @@ import {
   type BankAccount,
 } from '@/utils/customer/account'
 import { useNameParts } from '@/utils/customer/useNameParts'
+import { sameName } from '@/utils/nameMatch'
 
 // ---------------------------------------------------------------------------
 // ข้อมูลฟอร์ม (ชนิดข้อมูล/การตรวจ ใช้ร่วมกับหน้า "บัญชีของฉัน")
 // ---------------------------------------------------------------------------
 type RefundAccount = BankAccount
+const NO_NAME = 'กรุณากรอกชื่อ-นามสกุลจริงที่หน้าบัญชีของฉันก่อน ร้านคืนเงินเข้าบัญชีชื่อผู้เช่าเท่านั้น'
 const EMPTY_REFUND = EMPTY_BANK
 const refundProblem = bankProblem
 
@@ -104,6 +106,10 @@ function CheckoutInner() {
   const [editingRefund, setEditingRefund] = useState(true)
   const [hadSavedBank, setHadSavedBank] = useState(false)
   const [saveBank, setSaveBank] = useState(true)
+  // ชื่อบัญชีรับเงินคืน = ชื่อ-นามสกุลสมาชิกเสมอ (Step 50 · ฐานข้อมูลตรวจซ้ำ) · '' = ยังไม่ได้กรอกชื่อในโปรไฟล์
+  const [memberName, setMemberName] = useState('')
+  // บัญชีที่บันทึกไว้เป็นชื่อคนอื่น → ไม่เติมให้ บอกเหตุผลแทน
+  const [otherNameAccount, setOtherNameAccount] = useState<string | null>(null)
   const [note, setNote] = useState('')
   const [carrierChoice, setCarrierChoice] = useState<ShipCarrier | null>(null)
   // ค่าเช่า/มัดจำตามชุดจริงตัวที่จะได้ (Step 25) ตามลำดับ requested · null = ใช้ราคาเริ่มต้นของไซส์
@@ -195,20 +201,20 @@ function CheckoutInner() {
 
         const b = bankRes.error ? null : bankRes.data
         const r = refundRes.error ? null : refundRes.data
-        if (b?.account_number) {
-          setRefund({ accountName: b.account_name, bank: b.bank, accountNumber: b.account_number })
-          setHadSavedBank(true)
+        setMemberName(fullName)
+        setHadSavedBank(!!b?.account_number)
+        // เติมบัญชีเดิมให้เฉพาะบัญชีที่เป็นชื่อสมาชิกเอง (ร้านคืนเงินเข้าบัญชีชื่อผู้เช่าเท่านั้น)
+        const savedName = b?.account_number ? b.account_name : r?.refund_account_number ? r.refund_account_name : null
+        if (savedName != null && b?.account_number && sameName(savedName, fullName)) {
+          setRefund({ accountName: fullName, bank: b.bank, accountNumber: b.account_number })
           setSaveBank(false)
           setEditingRefund(false)
-        } else if (r?.refund_account_number) {
-          setRefund({
-            accountName: r.refund_account_name ?? '',
-            bank: r.refund_bank ?? '',
-            accountNumber: r.refund_account_number ?? '',
-          })
+        } else if (savedName != null && r?.refund_account_number && sameName(savedName, fullName)) {
+          setRefund({ accountName: fullName, bank: r.refund_bank ?? '', accountNumber: r.refund_account_number })
           setEditingRefund(false)
-        } else if (fullName) {
+        } else {
           setRefund((prev) => ({ ...prev, accountName: fullName }))
+          if (savedName) setOtherNameAccount(savedName)
         }
       }
       setLoading(false)
@@ -313,7 +319,7 @@ function CheckoutInner() {
   }
 
   function confirmRefund() {
-    const problem = refundProblem(refund)
+    const problem = memberName ? refundProblem(refund) : NO_NAME
     setSectionError((e) => ({ ...e, refund: problem ?? undefined }))
     if (!problem) setEditingRefund(false)
   }
@@ -321,7 +327,7 @@ function CheckoutInner() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     const aProblem = recipientProblem(address)
-    const rProblem = refundProblem(refund)
+    const rProblem = memberName ? refundProblem(refund) : NO_NAME
     setSectionError({ address: aProblem ?? undefined, refund: rProblem ?? undefined })
     if (aProblem) setEditingAddress(true)
     if (rProblem) setEditingRefund(true)
@@ -381,7 +387,7 @@ function CheckoutInner() {
     // งานต่อท้าย: ถ้าพลาดไม่กระทบออเดอร์ที่จองสำเร็จแล้ว (แอดมินขอข้อมูลเพิ่มจากลูกค้าได้)
     const { error: refundError } = await supabase.rpc('set_order_refund_account', {
       p_order_id: orderId,
-      p_account_name: refund.accountName.trim(),
+      p_account_name: memberName,
       p_bank: refund.bank,
       p_account_number: onlyDigits(refund.accountNumber),
     })
@@ -669,12 +675,32 @@ function CheckoutInner() {
                     </div>
                   ) : (
                     <div className="space-y-3">
+                      {otherNameAccount && (
+                        <p className="rounded-xl bg-warning-subtle px-3 py-2 text-base text-warning">
+                          บัญชีที่บันทึกไว้เป็นชื่อ {otherNameAccount} ซึ่งไม่ใช่ชื่อผู้เช่า กรุณาใช้บัญชีธนาคารชื่อของคุณเอง
+                        </p>
+                      )}
                       <RefundRow label="ชื่อเจ้าของบัญชี:">
-                        <input
-                          value={refund.accountName}
-                          onChange={(e) => setRefund({ ...refund, accountName: e.target.value })}
-                          className={inputClass}
-                        />
+                        {memberName ? (
+                          <div>
+                            <p className="rounded-control border border-line-subtle bg-sunken px-4 py-2.5 text-base text-[#263544]">
+                              {memberName}
+                            </p>
+                            <p className="mt-1 text-sm text-[#263544]/60">
+                              ใช้ชื่อผู้เช่าเท่านั้น ร้านโอนคืนเข้าบัญชีชื่อนี้ ·{' '}
+                              <Link href="/account" className="underline">
+                                ชื่อไม่ถูกต้อง? แก้ที่บัญชีของฉัน
+                              </Link>
+                            </p>
+                          </div>
+                        ) : (
+                          <p className="text-base text-red-600">
+                            ยังไม่มีชื่อ-นามสกุลในโปรไฟล์ ·{' '}
+                            <Link href="/account" className="font-semibold underline">
+                              กรอกที่บัญชีของฉัน
+                            </Link>
+                          </p>
+                        )}
                       </RefundRow>
                       <RefundRow label="ธนาคาร:">
                         <select
@@ -901,8 +927,27 @@ function CheckoutInner() {
                   เปลี่ยนใจคืนได้ภายใน 7 วันถ้ายังไม่แกะซีล (ลูกค้าออกค่าส่งคืน) · สินค้าที่แกะแล้ว เช่น เครื่องสำอาง คอนแทคเลนส์ ไม่รับคืน
                 </>
               )}
+              {/* Step 51 · ยืนยันแล้วฐานข้อมูลบันทึกเวลาและฉบับสัญญาลงออเดอร์ */}
+              {hasRental && (
+                <>
+                  {' '}และ
+                  <Link href="/contract" target="_blank" className="font-semibold text-brand underline">
+                    สัญญาเช่าชุด
+                  </Link>
+                </>
+              )}
             </span>
           </label>
+
+          {/* Step 50 · ผู้โอน = ผู้เช่า */}
+          <p className="mt-4 flex gap-2 rounded-xl border border-line-subtle px-3 py-2.5 text-base leading-relaxed text-[#263544]/80">
+            <BankIcon size={20} className="mt-0.5 flex-shrink-0 text-[#E5457F]" aria-hidden />
+            <span>
+              กรุณาโอนจากบัญชีธนาคารที่เป็นชื่อเดียวกับผู้เช่าเท่านั้น
+              <br />
+              หากผู้ปกครองชำระแทน ผู้ปกครองต้องสมัครสมาชิกและเป็นผู้เช่าเอง
+            </span>
+          </p>
 
           {submitError && (
             <div role="alert" className="mt-4 rounded-xl bg-red-50 px-3 py-2.5 text-base text-red-600">

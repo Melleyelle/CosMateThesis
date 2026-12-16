@@ -1,6 +1,5 @@
 import { createClient } from '@/utils/client'
 import type { DeliveryMethod } from '@/utils/customer/bookingSettings'
-import type { PricePhase } from '@/utils/rentalTiers'
 
 // ค่าเช่าและมัดจำขึ้นกับชุดจริงตัวที่จะได้ (Step 25) — ถามฐานข้อมูล ใช้กติกาเดียวกับ create_booking
 // คืน null = เรียกไม่ได้ (ยังไม่ได้รัน SQL) ให้ผู้เรียกใช้ราคาเริ่มต้นของไซส์แทน
@@ -10,7 +9,15 @@ export type DepositQuoteItem = { variantId: string; startDate: string; rentalDay
 // price = ค่าเช่าเต็มชุดวันแรกของตัวที่จะได้ (ก่อนหักรองเท้า) · deposit = มัดจำของรายการนี้ (แยกชิ้นคิดแล้ว)
 // substitutes = ชิ้นที่ไม่ว่างในวันนั้น ร้านหาของใกล้เคียงให้ ลูกค้าต้องยอมรับก่อนจอง (Step 41 · ยังไม่ได้รัน = [])
 export type SubstitutePiece = { id: string; name: string }
-export type LineQuote = { price: number; deposit: number; phase: PricePhase | null; substitutes: SubstitutePiece[] }
+// depositKind/recovered (Step 49): มัดจำปกติ หรือมัดจำสมาชิกใหม่ · ตัวที่จะได้คืนทุนแล้วหรือยัง (ยังไม่ได้รัน = normal/null)
+export type DepositKind = 'normal' | 'new_member'
+export type LineQuote = {
+  price: number
+  deposit: number
+  substitutes: SubstitutePiece[]
+  depositKind: DepositKind
+  recovered: boolean | null
+}
 
 // ตามลำดับรายการ · null ในรายการ = ช่วงนั้นไม่มีตัวว่าง
 export async function quoteLines(items: DepositQuoteItem[], delivery: DeliveryMethod): Promise<(LineQuote | null)[] | null> {
@@ -26,11 +33,23 @@ export async function quoteLines(items: DepositQuoteItem[], delivery: DeliveryMe
     p_delivery_method: delivery,
   })
   if (error || !Array.isArray(data)) return null
-  type Row = { price: number | string; deposit: number | string; phase: PricePhase | null; substitutes?: SubstitutePiece[] } | null
+  type Row = {
+    price: number | string
+    deposit: number | string
+    substitutes?: SubstitutePiece[]
+    deposit_kind?: DepositKind
+    recovered?: boolean | null
+  } | null
   return (data as Row[]).map((d) =>
     d == null
       ? null
-      : { price: Number(d.price), deposit: Number(d.deposit), phase: d.phase ?? null, substitutes: d.substitutes ?? [] },
+      : {
+          price: Number(d.price),
+          deposit: Number(d.deposit),
+          substitutes: d.substitutes ?? [],
+          depositKind: d.deposit_kind ?? 'normal',
+          recovered: d.recovered ?? null,
+        },
   )
 }
 
@@ -59,4 +78,13 @@ export async function fetchPriceRanges(variantIds: string[]): Promise<Record<str
       },
     ]),
   )
+}
+
+// Step 49 · ชุดที่ยังไม่มีตัวไหนคืนทุน (ป้าย "ชุดใหม่") · ยังไม่ได้รัน SQL = ว่าง
+export async function fetchNewCostumeIds(productIds: string[]): Promise<Set<string>> {
+  const supabase = createClient()
+  if (!supabase || productIds.length === 0) return new Set()
+  const { data, error } = await supabase.rpc('new_costume_ids', { p_product_ids: productIds })
+  if (error || !Array.isArray(data)) return new Set()
+  return new Set((data as (string | { new_costume_ids: string })[]).map((r) => (typeof r === 'string' ? r : r.new_costume_ids)))
 }

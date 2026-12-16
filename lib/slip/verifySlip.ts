@@ -36,6 +36,8 @@ export interface SlipCheck {
   amount: number | null;
   raw: unknown;
   note?: string;
+  /** ชื่อผู้โอนตามที่สลิปแสดง (Step 50) — ใช้แสดงให้แอดมินเทียบกับชื่อสมาชิกเท่านั้น ไม่มีผลกับ outcome */
+  senderName?: string | null;
 }
 
 export interface ShopReceiver {
@@ -51,6 +53,8 @@ export interface VerifyInput {
   expectedAmount: number;
   orderCreatedAt: string;
   receiver: ShopReceiver | null;
+  /** ชื่อสมาชิกเจ้าของออเดอร์ — โหมด mock ใช้จำลองชื่อผู้โอน */
+  payerName?: string | null;
 }
 
 /** ข้อมูลจากสลิปหลังแปลงเป็นรูปกลางแล้ว ไม่ขึ้นกับผู้ให้บริการ */
@@ -59,6 +63,7 @@ interface NormalizedSlip {
   amount: number;
   receiverAccount: string | null; // มักปิดบางหลัก เช่น xxx-x-x1234-x
   transferredAt: string | null; // ISO
+  senderName: string | null;
   raw: unknown;
   /** provider ตัดสินแล้วว่าไม่ผ่านเงื่อนไข — judge() ใช้ผลนี้ก่อนตรวจเอง */
   rejected?: { outcome: 'amount_mismatch' | 'receiver_mismatch'; note: string };
@@ -80,6 +85,7 @@ export async function verifySlip(mode: VerifyMode, input: VerifyInput): Promise<
       amount: input.expectedAmount,
       raw: { mode: 'demo', file: input.slipPath },
       note: 'โหมดสาธิต: ยืนยันอัตโนมัติ',
+      senderName: mockSender('', input.payerName ?? null),
     };
   }
 
@@ -100,7 +106,7 @@ export async function verifySlip(mode: VerifyMode, input: VerifyInput): Promise<
 // การตัดสิน — ใช้ร่วมทุก provider
 // ---------------------------------------------------------------------
 function judge(slip: NormalizedSlip, input: VerifyInput): SlipCheck {
-  const base = { transRef: slip.transRef, amount: slip.amount, raw: slip.raw };
+  const base = { transRef: slip.transRef, amount: slip.amount, raw: slip.raw, senderName: slip.senderName };
 
   if (slip.rejected) return { ...base, ...slip.rejected };
 
@@ -139,6 +145,7 @@ function digits(s: string | null | undefined): string {
 // mock — ใส่คำเหล่านี้ในชื่อไฟล์สลิปเพื่อเลือกผล
 //   mismatch → ยอดไม่ตรง · receiver → บัญชีผู้รับผิด · down → API ล่ม
 //   bad → อ่านไม่ได้ · dup → ใช้เลขอ้างอิงตายตัว MOCK-DUP-0001
+//   ชื่อผู้โอน (Step 50): stranger → คนอื่นโอน · english → ชื่อภาษาอังกฤษ · noname → ไม่มีชื่อ · อื่น ๆ → ชื่อสมาชิก
 //     (ส่ง "dup" กับ 2 ออเดอร์ ใบที่สองจะโดนฐานข้อมูลปฏิเสธ = ทดสอบ unique จริง)
 //   อื่น ๆ → ผ่าน
 // ---------------------------------------------------------------------
@@ -156,9 +163,19 @@ function mockProvider(input: VerifyInput): ProviderResult {
       amount: name.includes('mismatch') ? input.expectedAmount + 50 : input.expectedAmount,
       receiverAccount: name.includes('receiver') ? 'xxx-x-x0000-x' : input.receiver?.account_number ?? null,
       transferredAt: new Date().toISOString(),
+      senderName: mockSender(name, input.payerName ?? null),
       raw,
     },
   };
+}
+
+/** ชื่อผู้โอนจำลองแบบที่สลิปจริงแสดง: คำนำหน้า + ชื่อต้น + อักษรแรกของนามสกุล */
+function mockSender(fileName: string, payerName: string | null): string | null {
+  if (fileName.includes('noname')) return null;
+  if (fileName.includes('english')) return 'MR. SOMCHAI J';
+  if (fileName.includes('stranger')) return 'นาย สมมติ ค';
+  const [first, last] = (payerName ?? '').trim().split(/\s+/);
+  return first && last ? `นาย ${first} ${last[0]}` : null;
 }
 
 // ---------------------------------------------------------------------
@@ -242,6 +259,10 @@ interface Slip2GoBody {
     transRef?: string;
     amount?: number | string;
     dateTime?: string;
+    // ชื่อผู้โอน: บางเวอร์ชันเป็นข้อความ บางเวอร์ชันแยก th/en
+    sender?: {
+      account?: { name?: string | { th?: string; en?: string } | null };
+    };
     receiver?: {
       account?: {
         bank?: { account?: string | null } | null;
@@ -299,8 +320,14 @@ function normalizeSlip2Go(body: unknown): ProviderResult {
       amount,
       receiverAccount: acc?.bank?.account ?? acc?.proxy?.account ?? null,
       transferredAt: d.dateTime ?? null,
+      senderName: slip2goName(d.sender?.account?.name),
       raw: body,
       rejected,
     },
   };
+}
+
+function slip2goName(name: string | { th?: string; en?: string } | null | undefined): string | null {
+  if (typeof name === 'string') return name.trim() || null;
+  return name?.th?.trim() || name?.en?.trim() || null;
 }

@@ -6,13 +6,15 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import Link from 'next/link'
-import { ProhibitIcon, PauseCircleIcon, CheckCircleIcon, WarningIcon, XIcon } from '@phosphor-icons/react'
+import { ProhibitIcon, PauseCircleIcon, CheckCircleIcon, StarIcon, WarningIcon, XIcon } from '@phosphor-icons/react'
 import { StatusBadge, primaryButtonClass, secondaryButtonClass } from '@/app/components/admin/ui'
 import type { Member } from '@/utils/admin/fetchMembers'
 import {
   ACCESS_ACTION_LABEL,
+  customerTypeLabel,
   fetchMemberAdminData,
   isBlacklisted,
+  isRegular,
   isSuspended,
   setMemberAccess,
   setMemberNote,
@@ -32,18 +34,25 @@ const OPEN_STATUSES = ['pending_payment', 'manual_review', 'paid', 'shipped', 'a
 const PAID_STATUSES = ['paid', 'shipped', 'active', 'returned', 'inspecting', 'completed']
 
 const QUICK_REASONS: Record<AccessAction, string[]> = {
-  suspend: ['รอตรวจสอบปัญหาออเดอร์', 'ติดต่อลูกค้าไม่ได้', 'ข้อมูลบัญชีไม่ตรงกับบัตร'],
+  suspend: ['รอตรวจสอบปัญหาออเดอร์', 'ติดต่อลูกค้าไม่ได้', 'ชื่อผู้โอนไม่ตรงกับผู้เช่า'],
   blacklist: ['ไม่คืนชุด', 'ทำชุดเสียหายหนักและไม่รับผิดชอบ', 'จองแล้วไม่จ่ายซ้ำหลายครั้ง'],
   reactivate: ['ตรวจสอบแล้ว ไม่มีปัญหา', 'ลูกค้าชดใช้ครบแล้ว'],
+  make_regular: ['ลูกค้าเก่าก่อนมีระบบนี้', 'ร้านรู้จักลูกค้าโดยตรง', 'คืนช้าเพราะขนส่ง ไม่ใช่ความผิดลูกค้า'],
 }
 
 const ACTION_HINT: Record<AccessAction, string> = {
   suspend: 'ลูกค้ายังเข้าระบบได้ แต่จองชุดใหม่ไม่ได้ จนกว่าร้านจะเปิดใช้งานให้',
-  blacklist: 'ห้ามเช่าถาวร จองชุดใหม่และส่งรูปบัตรไม่ได้ ร้านเก็บรูปบัตรไว้เป็นหลักฐาน',
+  blacklist: 'ห้ามเช่าถาวร จองชุดใหม่ไม่ได้',
   reactivate: 'ลูกค้ากลับมาจองชุดได้ตามปกติ',
+  make_regular: 'จ่ายมัดจำปกติแม้ได้ชุดที่ยังไม่คืนทุน จนกว่าจะคืนช้าหรือมีค่าเสียหายครั้งถัดไป',
 }
 
-const ACTION_TONE: Record<AccessAction, Tone> = { suspend: 'closed', blacklist: 'problem', reactivate: 'done' }
+const ACTION_TONE: Record<AccessAction, Tone> = {
+  suspend: 'closed',
+  blacklist: 'problem',
+  reactivate: 'done',
+  make_regular: 'done',
+}
 
 type Props = {
   member: Member
@@ -238,7 +247,7 @@ export default function MemberDrawer({ member, isSelf, nameOf, onChanged, onClos
                     <span className="min-w-0 flex-1">
                       <span className="block text-[#263544]">{l.reason}</span>
                       <span className="block text-xs text-[#6B7280]">
-                        {formatDateTime(l.at)} · โดย {nameOf(l.adminId)}
+                        {formatDateTime(l.at)} · โดย {l.adminId ? nameOf(l.adminId) : 'ระบบอัตโนมัติ'}
                       </span>
                     </span>
                   </li>
@@ -303,8 +312,9 @@ function AccessSection({
       ? { tone: 'closed' as Tone, label: 'ระงับการใช้งาน', text: 'จองชุดใหม่ไม่ได้ จนกว่าร้านจะเปิดใช้งานให้' }
       : { tone: 'done' as Tone, label: 'ใช้งานได้', text: 'จองชุดได้ตามปกติ' }
 
-  // ปุ่มที่กดได้ตามสถานะตอนนี้
-  const actions: AccessAction[] = blacklisted ? ['reactivate'] : suspended ? ['reactivate', 'blacklist'] : ['suspend', 'blacklist']
+  // ปุ่มที่กดได้ตามสถานะตอนนี้ · เปลี่ยนเป็นลูกค้าประจำได้เมื่อยังไม่ใช่และไม่ถูกแบล็กลิสต์
+  const baseActions: AccessAction[] = blacklisted ? ['reactivate'] : suspended ? ['reactivate', 'blacklist'] : ['suspend', 'blacklist']
+  const actions: AccessAction[] = !blacklisted && !isRegular(member) ? ['make_regular', ...baseActions] : baseActions
 
   function start(a: AccessAction) {
     setAction(a)
@@ -335,6 +345,14 @@ function AccessSection({
             <StatusBadge tone={current.tone}>{current.label}</StatusBadge>
             <span className="text-sm text-[#5B6472]">{current.text}</span>
           </p>
+          {!blacklisted && (
+            <p className="mt-2 text-sm text-[#5B6472]">
+              <span className="font-medium text-[#263544]">{customerTypeLabel(member)}</span> ·{' '}
+              {isRegular(member)
+                ? 'จ่ายมัดจำปกติทุกชุด'
+                : 'ได้ชุดจริงที่ยังไม่คืนทุน = จ่ายมัดจำสมาชิกใหม่ · จองได้ไม่เกินจำนวนชุดที่ร้านกำหนดต่อออเดอร์'}
+            </p>
+          )}
         </div>
         {isSelf ? (
           <p className="text-xs text-[#6B7280]">บัญชีของคุณเอง เปลี่ยนสิทธิ์ไม่ได้</p>
@@ -353,7 +371,15 @@ function AccessSection({
                       : secondaryButtonClass
                   }
                 >
-                  {a === 'blacklist' ? <ProhibitIcon size={16} /> : a === 'suspend' ? <PauseCircleIcon size={16} /> : <CheckCircleIcon size={16} />}
+                  {a === 'blacklist' ? (
+                    <ProhibitIcon size={16} />
+                  ) : a === 'suspend' ? (
+                    <PauseCircleIcon size={16} />
+                  ) : a === 'make_regular' ? (
+                    <StarIcon size={16} />
+                  ) : (
+                    <CheckCircleIcon size={16} />
+                  )}
                   {ACCESS_ACTION_LABEL[a]}
                 </button>
               ))}

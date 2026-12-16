@@ -7,12 +7,14 @@ import AdminLayout from '../../components/admin/AdminLayout'
 import { EmptyState, Metric, MetricStrip, PageHeader, Segmented, StatusBadge } from '../../components/admin/ui'
 import DateRangeFilter, { inDateRange, type DateRange } from '../../components/admin/inventory/DateRangeFilter'
 import { fetchMembers, type Member } from '@/utils/admin/fetchMembers'
+import { customerTypeLabel, fetchLostQueueIds, isRegular } from '@/utils/admin/memberOps'
 import MemberDrawer from '../../components/admin/members/MemberDrawer'
 import { createClient } from '@/utils/client'
 import { addDays, formatDateTime, todayISO } from '@/utils/dateUtils'
 import type { Tone } from '@/utils/admin/statusTone'
 
-type View = 'all' | 'with_orders' | 'no_orders' | 'restricted'
+// lost_queue (Step 48): ระบบระงับเพราะชุดหาย รอแอดมินตัดสิน (เปิดใช้งาน / แบล็กลิสต์)
+type View = 'all' | 'with_orders' | 'no_orders' | 'restricted' | 'lost_queue'
 
 function memberStatus(m: Member): { label: string; tone: Tone } {
   if (m.trustLevel === 'blacklisted') return { label: 'แบล็กลิสต์', tone: 'problem' }
@@ -29,16 +31,17 @@ export default function AdminMembersPage() {
   const [search, setSearch] = useState('')
   const [range, setRange] = useState<DateRange>({ from: '', to: '' })
   const [view, setView] = useState<View>('all')
-  // ตรวจรูปบัตรของสมาชิกที่ส่งไว้ล่วงหน้า (ออเดอร์ที่รอตรวจบัตรอยู่ในหน้าออเดอร์ด้วย)
   const [notice, setNotice] = useState<string | null>(null)
   // แผงรายละเอียด: เก็บ id ไว้ โหลดรายการใหม่แล้วแผงยังแสดงข้อมูลล่าสุดของคนเดิม
   const [openId, setOpenId] = useState<string | null>(null)
   const [selfId, setSelfId] = useState<string | null>(null)
+  const [lostQueue, setLostQueue] = useState<Set<string>>(new Set())
 
   function load() {
-    return fetchMembers().then((res) => {
+    return Promise.all([fetchMembers(), fetchLostQueueIds()]).then(([res, queue]) => {
       if (res.error) setLoadError(res.error)
       else setMembers(res.data)
+      setLostQueue(queue.ids)
       setLoading(false)
     })
   }
@@ -59,14 +62,16 @@ export default function AdminMembersPage() {
   const closeDrawer = useCallback(() => setOpenId(null), [])
 
   const weekAgo = addDays(todayISO(), -6)
+  const inLostQueue = useCallback((m: Member) => lostQueue.has(m.id) && m.status === 'suspended', [lostQueue])
   const stats = useMemo(
     () => ({
       total: members.length,
       newThisWeek: members.filter((m) => inDateRange(m.createdAt, { from: weekAgo, to: '' })).length,
       withOrders: members.filter((m) => m.orderCount > 0).length,
       restricted: members.filter(isRestricted).length,
+      lostQueue: members.filter(inLostQueue).length,
     }),
-    [members, weekAgo],
+    [members, weekAgo, inLostQueue],
   )
 
   // ช่วงวันสมัคร + คำค้นก่อน แล้วค่อยนับแยกตามมุมมอง ให้ตัวเลขบนปุ่มตรงกับที่เห็น
@@ -87,6 +92,7 @@ export default function AdminMembersPage() {
     with_orders: base.filter((m) => m.orderCount > 0).length,
     no_orders: base.filter((m) => m.orderCount === 0).length,
     restricted: base.filter(isRestricted).length,
+    lost_queue: base.filter(inLostQueue).length,
   }
 
   const filtered = base.filter((m) =>
@@ -96,7 +102,9 @@ export default function AdminMembersPage() {
         ? m.orderCount === 0
         : view === 'restricted'
           ? isRestricted(m)
-          : true,
+          : view === 'lost_queue'
+            ? inLostQueue(m)
+            : true,
   )
 
   return (
@@ -105,7 +113,7 @@ export default function AdminMembersPage() {
         <PageHeader title="สมาชิก" description="กดที่สมาชิกเพื่อดูประวัติการเช่า เขียนโน้ต หรือระงับ/แบล็กลิสต์บัญชี" />
 
         <div className="mb-6">
-          <MetricStrip>
+          <MetricStrip cols={5}>
             <Metric label="สมาชิกทั้งหมด" value={stats.total} onClick={() => setView('all')} />
             <Metric
               label="สมัครใหม่ 7 วันล่าสุด"
@@ -120,6 +128,12 @@ export default function AdminMembersPage() {
               label="ถูกจำกัดการใช้งาน"
               value={<span className={stats.restricted ? 'text-[#B42318]' : ''}>{stats.restricted}</span>}
               onClick={() => setView('restricted')}
+            />
+            <Metric
+              label="ชุดหาย รอตัดสิน"
+              value={<span className={stats.lostQueue ? 'text-[#B42318]' : ''}>{stats.lostQueue}</span>}
+              note="ระบบระงับบัญชีให้แล้ว เลือกเปิดใช้งานหรือแบล็กลิสต์"
+              onClick={() => setView('lost_queue')}
             />
           </MetricStrip>
         </div>
@@ -158,6 +172,7 @@ export default function AdminMembersPage() {
               { value: 'with_orders', label: 'เคยสั่งเช่า', count: viewCounts.with_orders },
               { value: 'no_orders', label: 'ยังไม่เคยสั่ง', count: viewCounts.no_orders },
               { value: 'restricted', label: 'ถูกจำกัด', count: viewCounts.restricted },
+              { value: 'lost_queue', label: 'ชุดหาย รอตัดสิน', count: viewCounts.lost_queue },
             ]}
           />
         </div>
@@ -188,6 +203,7 @@ export default function AdminMembersPage() {
                     <th className="px-4 py-3 font-medium">เบอร์โทร</th>
                     <th className="px-4 py-3 font-medium">สมัครเมื่อ</th>
                     <th className="px-4 py-3 font-medium">เข้าใช้ล่าสุด</th>
+                    <th className="px-4 py-3 font-medium">ประเภทลูกค้า</th>
                     <th className="px-4 py-3 text-right font-medium">ออเดอร์</th>
                     <th className="px-5 py-3 font-medium">สถานะ</th>
                   </tr>
@@ -229,6 +245,13 @@ export default function AdminMembersPage() {
                         <td className="px-4 py-3.5 text-[#263544]">{formatDateTime(m.createdAt)}</td>
                         <td className="px-4 py-3.5 text-[#5B6472]">
                           {m.lastSignInAt ? formatDateTime(m.lastSignInAt) : '—'}
+                        </td>
+                        <td className="px-4 py-3.5 text-[#263544]">
+                          {m.trustLevel === 'blacklisted' ? (
+                            <span className="text-[#9AA3AF]">—</span>
+                          ) : (
+                            <span className={isRegular(m) ? 'font-medium' : 'text-[#5B6472]'}>{customerTypeLabel(m)}</span>
+                          )}
                         </td>
                         <td className="px-4 py-3.5 text-right tabular-nums">
                           {m.orderCount > 0 ? (

@@ -98,6 +98,9 @@ export default function RegisterPage() {
             value={lastName}
             onChange={(e) => setLastName(e.target.value)}
           />
+          <p className="-mt-2 text-sm text-[#263544]/60 sm:col-span-2">
+            ใช้ชื่อจริงตามบัญชีธนาคารที่จะใช้โอนเงิน · หากผู้ปกครองชำระแทน ผู้ปกครองต้องสมัครสมาชิกและเป็นผู้เช่าเอง
+          </p>
         </div>
 
         <AuthField
