@@ -35,6 +35,13 @@ export type ConsumableInput = {
 // สต็อกเท่านี้หรือน้อยกว่า = ใกล้หมด
 export const LOW_STOCK = 5
 
+/** หมวดที่เคยใช้ (ไม่ซ้ำ เรียงตามตัวอักษรไทย) — ตัวเลือกให้พิมพ์ต่อในฟอร์ม */
+export function categoriesOf(items: Consumable[]): string[] {
+  return [...new Set(items.map((c) => c.category?.trim()).filter((c): c is string => !!c))].sort((a, b) =>
+    a.localeCompare(b, 'th'),
+  )
+}
+
 type Row = {
   id: string
   name: string

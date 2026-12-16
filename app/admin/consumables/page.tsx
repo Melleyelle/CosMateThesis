@@ -3,10 +3,10 @@
 
 // คลังสินค้าขาย (สินค้าสิ้นเปลือง · Step 44): ซื้อขาด ไม่ต้องคืน ไม่มีมัดจำ ของหมด = ลูกค้าซื้อไม่ได้
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import Link from 'next/link'
 import { MagnifyingGlassIcon, PackageIcon, PencilSimpleIcon, PlusIcon, TrashIcon, XIcon } from '@phosphor-icons/react'
 import AdminLayout from '@/app/components/admin/AdminLayout'
-import ConsumableDrawer from '@/app/components/admin/consumables/ConsumableDrawer'
 import {
   EmptyState,
   Metric,
@@ -46,18 +46,6 @@ export default function ConsumablesPage() {
   const [filter, setFilter] = useState<Filter>('all')
   const [busyId, setBusyId] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  // undefined = ปิด · null = เพิ่มใหม่ · Consumable = แก้ไข
-  const [editing, setEditing] = useState<Consumable | null | undefined>(undefined)
-
-  const load = useCallback(async () => {
-    const { data, error } = await fetchConsumables()
-    if (error) setLoadError(error)
-    else {
-      setItems(data)
-      setLoadError(null)
-    }
-    setLoading(false)
-  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -71,11 +59,6 @@ export default function ConsumablesPage() {
       cancelled = true
     }
   }, [])
-
-  const categories = useMemo(
-    () => [...new Set(items.map((c) => c.category?.trim()).filter((c): c is string => !!c))].sort((a, b) => a.localeCompare(b, 'th')),
-    [items],
-  )
 
   const stats = useMemo(
     () => ({
@@ -119,18 +102,6 @@ export default function ConsumablesPage() {
     setNotice(`ลบ "${c.name}" แล้ว`)
   }
 
-  function handleSaved(message: string) {
-    setEditing(undefined)
-    setNotice(message)
-    load()
-  }
-
-  const handleStockChanged = useCallback((id: string, stock: number) => {
-    setItems((prev) => prev.map((x) => (x.id === id ? { ...x, stockQty: stock } : x)))
-  }, [])
-
-  const closeDrawer = useCallback(() => setEditing(undefined), [])
-
   return (
     <AdminLayout>
       <div className="px-5 py-7 sm:px-8">
@@ -138,10 +109,10 @@ export default function ConsumablesPage() {
           title="สินค้าขาย"
           description="ของสิ้นเปลืองที่ลูกค้าซื้อขาด ไม่ต้องส่งคืน · ของหมดแล้วลูกค้าจะซื้อไม่ได้"
           actions={
-            <button type="button" onClick={() => setEditing(null)} className={primaryButtonClass}>
+            <Link href="/admin/consumables/new" className={primaryButtonClass}>
               <PlusIcon size={16} weight="bold" />
               เพิ่มสินค้า
-            </button>
+            </Link>
           }
         />
 
@@ -294,14 +265,13 @@ export default function ConsumablesPage() {
                     </td>
                     <td className="px-5 py-3">
                       <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setEditing(c)}
+                        <Link
+                          href={`/admin/consumables/${c.id}/edit`}
                           className="inline-flex items-center gap-1 lift focus-ring rounded-full border border-ink bg-white px-3 py-1 text-xs font-semibold text-ink"
                         >
                           <PencilSimpleIcon size={12} weight="bold" />
                           แก้ไข / สต็อก
-                        </button>
+                        </Link>
                         <button
                           type="button"
                           onClick={() => handleDelete(c)}
@@ -321,17 +291,6 @@ export default function ConsumablesPage() {
           </div>
         )}
       </div>
-
-      {editing !== undefined && (
-        <ConsumableDrawer
-          key={editing?.id ?? 'new'}
-          item={editing}
-          categories={categories}
-          onSaved={handleSaved}
-          onStockChanged={handleStockChanged}
-          onClose={closeDrawer}
-        />
-      )}
     </AdminLayout>
   )
 }

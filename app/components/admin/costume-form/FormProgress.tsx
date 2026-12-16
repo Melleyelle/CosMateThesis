@@ -3,11 +3,15 @@
 import Link from 'next/link'
 import { CheckCircleIcon, CircleIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { RequiredMark } from './FormFields'
-import { FORM_SECTIONS, type SectionId, type SectionProblems } from './formChecks'
+import { FORM_SECTIONS, type SectionId } from './formChecks'
 
-type Props = {
-  problems: SectionProblems
-  filled: (id: SectionId) => boolean
+type Section<Id extends string> = { id: Id; label: string; required: boolean }
+
+type Props<Id extends string> = {
+  problems: Record<Id, string | null>
+  filled: (id: Id) => boolean
+  /** ส่วนของฟอร์ม (ค่าเริ่มต้น = ฟอร์มชุด) · ฟอร์มอื่น เช่น สินค้าขาย ส่งรายการของตัวเองมา */
+  sections?: Section<Id>[]
   /** กดบันทึกแล้วยังไม่ครบ → แสดงสิ่งที่ขาดใต้แต่ละส่วน */
   showErrors: boolean
   saving: boolean
@@ -15,7 +19,7 @@ type Props = {
   onSave: () => void
   cancelHref?: string
   /** ส่วนเพิ่มเติมเฉพาะหน้าแก้ไข (เช่น สภาพชุดแต่ละตัว) แทรกหลังส่วนที่ระบุ */
-  extra?: { id: string; label: string; after: SectionId }[]
+  extra?: { id: string; label: string; after: Id }[]
 }
 
 export function jumpTo(id: string) {
@@ -27,12 +31,22 @@ export function jumpTo(id: string) {
 }
 
 // แถบความคืบหน้า: จอใหญ่ติดขวาตอนเลื่อน (สารบัญ + ปุ่มบันทึก) · จอเล็กเป็นแถบล่างติดจอ
-export default function FormProgress({ problems, filled, showErrors, saving, saveLabel, onSave, cancelHref, extra = [] }: Props) {
-  const required = FORM_SECTIONS.filter((s) => s.required)
+export default function FormProgress<Id extends string = SectionId>({
+  problems,
+  filled,
+  sections = FORM_SECTIONS as unknown as Section<Id>[],
+  showErrors,
+  saving,
+  saveLabel,
+  onSave,
+  cancelHref,
+  extra = [],
+}: Props<Id>) {
+  const required = sections.filter((s) => s.required)
   const doneCount = required.filter((s) => !problems[s.id]).length
   const missing = required.filter((s) => problems[s.id])
 
-  const items = FORM_SECTIONS.flatMap((s) => [
+  const items = sections.flatMap((s) => [
     { ...s, extra: false },
     ...extra.filter((e) => e.after === s.id).map((e) => ({ id: e.id, label: e.label, required: false, extra: true })),
   ])
@@ -67,8 +81,8 @@ export default function FormProgress({ problems, filled, showErrors, saving, sav
           <nav aria-label="ส่วนของฟอร์ม" className="mt-4">
             <ol className="space-y-1">
               {items.map((s) => {
-                const problem = s.extra ? null : problems[s.id as SectionId]
-                const ok = !s.extra && (s.required ? !problem : filled(s.id as SectionId) && !problem)
+                const problem = s.extra ? null : problems[s.id as Id]
+                const ok = !s.extra && (s.required ? !problem : filled(s.id as Id) && !problem)
                 const flagged = !!problem && (showErrors || !s.required)
                 return (
                   <li key={s.id}>
