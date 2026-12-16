@@ -11,6 +11,7 @@ import {
   CheckIcon,
   HourglassIcon,
   ImageIcon,
+  LightningIcon,
   MagnifyingGlassIcon,
   PackageIcon,
   StarIcon,
@@ -35,8 +36,23 @@ import {
   purchaseStepIndex,
 } from '@/utils/orderStatus'
 import { addDays, formatBaht, formatDateTime, formatThaiDateWithWeekday } from '@/utils/dateUtils'
-import { DEFAULT_BOOKING_SETTINGS, fetchBookingSettings, type PickupLocation } from '@/utils/customer/bookingSettings'
-import { RETURN_CARRIERS, normalizeTracking, shipCarrierName, trackingProblem, trackingUrl } from '@/utils/tracking'
+import {
+  DEFAULT_BOOKING_SETTINGS,
+  fetchBookingSettings,
+  riderAreaOk,
+  riderFeeNote,
+  type BookingSettings,
+  type PickupLocation,
+} from '@/utils/customer/bookingSettings'
+import {
+  RETURN_CARRIERS,
+  normalizeTracking,
+  returnCarrierName,
+  riderLink,
+  shipCarrierName,
+  trackingProblem,
+  trackingUrl,
+} from '@/utils/tracking'
 import { submitSlip } from '@/utils/submitSlip'
 import { isGoodsCheck } from '@/utils/admin/orderOps'
 
@@ -51,6 +67,7 @@ export default function OrderPage() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [shipBufferBefore, setBufferBefore] = useState(DEFAULT_BOOKING_SETTINGS.bufferDaysBefore)
   const [pickupLocation, setPickupLocation] = useState<PickupLocation | null>(null)
+  const [booking, setBooking] = useState<BookingSettings>(DEFAULT_BOOKING_SETTINGS)
   const [acting, setActing] = useState<'pay' | 'cancel' | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [myReviews, setMyReviews] = useState<Record<string, Review>>({})
@@ -90,6 +107,7 @@ export default function OrderPage() {
   const apply = useCallback(({ res, settings, reviews, goodsReviews }: Awaited<ReturnType<typeof fetchPageData>>) => {
     setBufferBefore(settings.bufferDaysBefore)
     setPickupLocation(settings.pickupLocation)
+    setBooking(settings)
     if (res.error || !res.data) setLoadError(res.error ?? 'ไม่พบออเดอร์นี้')
     else {
       setOrder(res.data)
@@ -146,7 +164,9 @@ export default function OrderPage() {
   const firstUseDate = useMemo(() => order?.lines[0]?.startDate ?? null, [order])
   // รับเองที่ร้าน: ไม่มีวันขนส่ง วันรับชุด = วันใส่
   const isPickup = order?.deliveryMethod === 'pickup'
-  const bufferBefore = isPickup ? 0 : shipBufferBefore
+  // ส่งด่วนไรเดอร์ (Step 53): ค่าส่งจ่ายไรเดอร์ปลายทาง · วันกันก่อนส่งของไรเดอร์
+  const isRider = order?.deliveryMethod === 'rider'
+  const bufferBefore = isPickup ? 0 : isRider ? booking.rider.bufferDaysBefore : shipBufferBefore
 
   if (loading) {
     return (
@@ -427,8 +447,31 @@ export default function OrderPage() {
             </section>
           )}
 
+          {/* ส่งด่วนไรเดอร์: บอกเรื่องค่าส่งปลายทางก่อนร้านส่ง */}
+          {isRider && (order.status === 'pending_payment' || order.status === 'manual_review' || order.status === 'paid') && (
+            <section className="flex gap-4 rounded-card border border-line bg-brand-soft p-6">
+              <LightningIcon size={32} className="flex-shrink-0 text-[#263544]" />
+              <div className="min-w-0 text-base">
+                <h2 className="font-bold text-[#263544]">ส่งด่วนไรเดอร์</h2>
+                <p className="mt-1 text-[#263544]/70">
+                  {riderFeeNote(booking, order.hasRental ? 'ชุด' : 'สินค้า')} ค่าส่งไม่รวมในยอดที่ชำระให้ร้าน และร้านไม่หักจากมัดจำ
+                </p>
+                <p className="mt-1 text-[#263544]/70">ร้านจะส่งลิงก์ติดตามให้ในหน้านี้และทางอีเมลเมื่อไรเดอร์ออกเดินทาง</p>
+              </div>
+            </section>
+          )}
+
           {(order.status === 'shipped' || order.status === 'active') && (
-            <TrackingSection key={order.status} order={order} onSaved={load} canWalkIn={!!pickupLocation} />
+            <TrackingSection
+              key={order.status}
+              order={order}
+              onSaved={load}
+              canWalkIn={!!pickupLocation}
+              // คืนแบบไรเดอร์ได้เมื่อที่อยู่ของออเดอร์อยู่ในพื้นที่ แม้ร้านปิดไรเดอร์ไปแล้ว (Step 53)
+              riderReturn={riderAreaOk(booking, order.shipProvince)}
+              shop={pickupLocation}
+              riderFee={riderFeeNote(booking)}
+            />
           )}
 
           {PACKING_VISIBLE.includes(order.status) && <PackingProof orderId={order.id} returning={order.status === 'active'} />}
@@ -680,7 +723,10 @@ export default function OrderPage() {
               )}
               {order.laundryTotal > 0 && <PriceRow label="ค่าซักรีด" value={order.laundryTotal} />}
               {order.goodsTotal > 0 && <PriceRow label="ค่าสินค้า" value={order.goodsTotal} />}
-              <PriceRow label={isPickup ? 'ค่าจัดส่ง (รับเองที่ร้าน)' : 'ค่าจัดส่ง'} value={order.shippingFee} />
+              <PriceRow
+                label={isPickup ? 'ค่าจัดส่ง (รับเองที่ร้าน)' : isRider ? 'ค่าจัดส่ง (จ่ายไรเดอร์ตอนรับ)' : 'ค่าจัดส่ง'}
+                value={order.shippingFee}
+              />
               <div className="flex items-center justify-between border-t border-dashed border-line-subtle pt-2">
                 <dt className="font-bold text-[#263544]">รวมทั้งหมด</dt>
                 <dd className="text-lg font-extrabold text-brand">{formatBaht(order.grandTotal)}</dd>
@@ -689,7 +735,7 @@ export default function OrderPage() {
           </section>
 
           <section className="rounded-3xl bg-[#F7F7F8] p-5 text-base">
-            <h2 className="mb-2 font-bold text-[#263544]">{isPickup ? 'รับเองที่ร้าน' : 'จัดส่งถึง'}</h2>
+            <h2 className="mb-2 font-bold text-[#263544]">{isPickup ? 'รับเองที่ร้าน' : isRider ? 'ส่งด่วนไรเดอร์ถึง' : 'จัดส่งถึง'}</h2>
             <p className="font-semibold text-[#263544]">
               {isPickup && <span className="font-normal text-[#263544]/60">ผู้ติดต่อ: </span>}
               {order.shipName} · {order.shipPhone}
@@ -839,16 +885,41 @@ function TrackingSection({
   order,
   onSaved,
   canWalkIn,
+  riderReturn,
+  shop,
+  riderFee,
 }: {
   order: OrderSummary
   onSaved: () => Promise<void>
   canWalkIn: boolean // ร้านเปิดหน้าร้าน → นำชุดมาคืนเองได้ ไม่ต้องกรอกเลขพัสดุ
+  riderReturn: boolean // ที่อยู่อยู่ในพื้นที่ไรเดอร์ → เรียกไรเดอร์คืนชุดได้ (Step 53)
+  shop: PickupLocation | null
+  riderFee: string
 }) {
   const [editing, setEditing] = useState(!order.returnTrackingNo)
   const [carrier, setCarrier] = useState(order.returnCarrier ?? RETURN_CARRIERS[0])
   const [trackingNo, setTrackingNo] = useState(order.returnTrackingNo ?? '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // คืนทางไรเดอร์: ลูกค้าเรียกและจ่ายค่าไรเดอร์เอง แล้วกดยืนยันพร้อมลิงก์/เลขอ้างอิง
+  const [returnBy, setReturnBy] = useState<'ship' | 'rider'>(
+    riderReturn && order.deliveryMethod === 'rider' ? 'rider' : 'ship',
+  )
+  const [riderRef, setRiderRef] = useState('')
+
+  async function saveRider() {
+    const ref = riderRef.trim()
+    if (ref.length < 4) return setError('กรุณาใส่ลิงก์ติดตามหรือเลขอ้างอิงจากแอปไรเดอร์')
+    const supabase = createClient()
+    if (!supabase) return
+    setSaving(true)
+    setError(null)
+    const { error } = await supabase.rpc('submit_rider_return', { p_order_id: order.id, p_ref: ref })
+    setSaving(false)
+    if (error) return setError(translateRpcError(error.message))
+    setEditing(false)
+    await onSaved()
+  }
 
   async function save() {
     const problem = trackingProblem(trackingNo)
@@ -866,6 +937,31 @@ function TrackingSection({
     if (error) return setError(translateRpcError(error.message))
     setEditing(false)
     await onSaved()
+  }
+
+  if (order.status === 'shipped' && order.deliveryMethod === 'rider') {
+    const link = riderLink(order.riderRef)
+    return (
+      <section className="rounded-card border border-line bg-white p-6">
+        <h2 className="mb-4 flex items-center gap-2 text-lg font-bold text-[#263544]">
+          <LightningIcon size={22} className="text-[#E5457F]" />
+          ไรเดอร์กำลังนำ{order.hasRental ? 'ชุด' : 'สินค้า'}ไปส่ง
+        </h2>
+        <div className="rounded-2xl bg-[#F7F7F8] p-4 text-base">
+          <p className="text-[#263544]/60">ร้านเรียกไรเดอร์{order.riderApp ? `ผ่าน ${order.riderApp}` : ''} · {riderFee}</p>
+          {link ? (
+            <a href={link} target="_blank" rel="noreferrer" className="mt-1 inline-block font-semibold text-[#E5457F] hover:underline">
+              ติดตามไรเดอร์
+            </a>
+          ) : order.riderRef ? (
+            <p className="mt-1 font-mono text-lg font-bold tracking-wide text-[#263544]">{order.riderRef}</p>
+          ) : (
+            <p className="mt-1 text-[#263544]/50">ร้านยังไม่ได้ใส่ลิงก์ติดตาม</p>
+          )}
+        </div>
+        <ConfirmReceived orderId={order.id} onSaved={onSaved} purchaseOnly={!order.hasRental} />
+      </section>
+    )
   }
 
   if (order.status === 'shipped') {
@@ -906,7 +1002,67 @@ function TrackingSection({
         ส่งชุดคืน
       </h2>
 
-      {editing ? (
+      {editing && riderReturn && (
+        <div role="radiogroup" aria-label="วิธีส่งคืน" className="mb-3 grid grid-cols-2 gap-1 rounded-xl border border-line bg-white p-1">
+          {(
+            [
+              ['rider', 'เรียกไรเดอร์'],
+              ['ship', 'ส่งทางขนส่ง'],
+            ] as const
+          ).map(([m, label]) => (
+            <button
+              key={m}
+              type="button"
+              role="radio"
+              aria-checked={returnBy === m}
+              onClick={() => {
+                setReturnBy(m)
+                setError(null)
+              }}
+              className={`focus-ring rounded-lg py-2 text-base transition ${
+                returnBy === m ? 'bg-brand-soft font-bold text-ink' : 'font-semibold text-ink hover:bg-sunken'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {editing && riderReturn && returnBy === 'rider' ? (
+        <div className="space-y-3">
+          <p className="text-base text-[#263544]/60">
+            เรียกไรเดอร์ในแอป (Grab, Lalamove ฯลฯ) มาส่งชุดคืนที่ร้าน ค่าไรเดอร์คุณจ่ายเอง
+            แล้ววางลิงก์ติดตามหรือเลขงานที่นี่ ระบบหยุดนับวันคืนช้าตั้งแต่ตอนที่คุณกดยืนยัน
+          </p>
+          {shop && (
+            <p className="rounded-xl bg-[#F7F7F8] px-4 py-2.5 text-base text-[#263544]">
+              ส่งถึง <b>{shop.name}</b> · {shop.address}
+              {shop.phone && ` · โทร ${shop.phone}`}
+            </p>
+          )}
+          <input
+            value={riderRef}
+            onChange={(e) => setRiderRef(e.target.value)}
+            placeholder="ลิงก์ติดตาม หรือเลขงานในแอปไรเดอร์"
+            aria-label="ลิงก์ติดตามหรือเลขงานไรเดอร์"
+            className={trackingInputClass}
+          />
+          {error && (
+            <p role="alert" className="rounded-xl bg-red-50 px-4 py-2.5 text-base text-red-600">
+              {error}
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={saveRider}
+            disabled={saving}
+            className="lift focus-ring rounded-full border border-line bg-brand px-6 py-2.5 text-base font-bold text-white active:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {saving ? 'กำลังบันทึก...' : 'ยืนยันว่าเรียกไรเดอร์คืนชุดแล้ว'}
+          </button>
+        </div>
+      ) : editing ? (
         <div className="space-y-3">
           <p className="text-base text-[#263544]/60">
             ส่งชุดคืนแล้วกรอกเลขพัสดุที่นี่ ร้านจะยืนยันรับชุดคืนได้หลังคุณกรอกเลขพัสดุแล้วเท่านั้น
@@ -962,8 +1118,8 @@ function TrackingSection({
       ) : (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl bg-[#EDE6FA] p-4 text-base">
           <div className="min-w-0 flex-1">
-            <p className="text-[#263544]/60">{order.returnCarrier}</p>
-            <p className="font-mono text-lg font-bold tracking-wide text-[#263544]">{order.returnTrackingNo}</p>
+            <p className="text-[#263544]/60">{returnCarrierName(order.returnCarrier)}</p>
+            <p className="break-all font-mono text-lg font-bold tracking-wide text-[#263544]">{order.returnTrackingNo}</p>
             {order.returnSubmittedAt && (
               <p className="text-[#263544]/50">แจ้งเมื่อ {formatDateTime(order.returnSubmittedAt)}</p>
             )}

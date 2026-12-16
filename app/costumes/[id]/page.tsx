@@ -30,16 +30,21 @@ import ProductReviews from '@/app/components/customer/ProductReviews'
 import PairedItems from '@/app/components/customer/PairedItems'
 import { StarDisplay } from '@/app/components/customer/StarRating'
 import { fetchRatingSummaries, type RatingSummary } from '@/utils/customer/reviews'
-import { addToCart, encodeCheckoutItems, setCartDelivery } from '@/utils/customer/cart'
+import { addToCart, cartDelivery, encodeCheckoutItems, setCartDelivery } from '@/utils/customer/cart'
+import { useRiderOffer } from '@/utils/customer/riderOffer'
 import { loginHref } from '@/utils/customer/authUser'
 import { formatRange } from '@/utils/sizeDefaults'
 import { fetchCostumeDetail, type CostumeDetail } from '@/utils/customer/fetchCostumeDetail'
 import {
   DEFAULT_BOOKING_SETTINGS,
+  DELIVERY_LABEL,
+  bufferBefore,
   clampRentalDays,
   fetchBookingSettings,
   getRentalTimeline,
   minStartOffset,
+  riderAreaText,
+  riderFeeNote,
   shippingFee,
   shippingFeeText,
   shippingFeeVaries,
@@ -110,8 +115,16 @@ export default function CostumeDetailPage() {
   const [shoeChoice, setShoeChoice] = useState<string | null>(null)
   const [chartTab, setChartTab] = useState<'clothing' | 'shoes'>('clothing')
   const [deliveryChoice, setDeliveryChoice] = useState<DeliveryMethod>('ship')
-  // ร้านไม่ได้ตั้งข้อมูลรับเอง → มีแค่จัดส่ง
-  const delivery: DeliveryMethod = settings.pickupLocation ? deliveryChoice : 'ship'
+  // ส่งด่วนไรเดอร์ (Step 53): ร้านเปิด + ที่อยู่หลักไม่อยู่นอกพื้นที่
+  const riderShown = useRiderOffer(settings)
+  // ตัวเลือกที่ร้านไม่เปิด → จัดส่ง
+  const delivery: DeliveryMethod =
+    deliveryChoice === 'pickup' && settings.pickupLocation
+      ? 'pickup'
+      : deliveryChoice === 'rider' && riderShown
+        ? 'rider'
+        : 'ship'
+  const hasDeliveryChoice = !!settings.pickupLocation || riderShown
 
   // กด Esc ปิดหน้าต่างดูรูป
   useEffect(() => {
@@ -178,25 +191,31 @@ export default function CostumeDetailPage() {
   // ปฏิทินดูเฉพาะชุดหลัก — รองเท้าไม่ว่างไม่ล็อกชุด ร้านจัดหาคู่ใกล้เคียงให้ได้ (Step 29)
   const cacheKey = variantId ? `${variantId}:${queryDays}:${delivery}` : null
   const inflight = useRef(new Set<string>())
+  // จัดส่งปกติ: โหลดวันของไรเดอร์ด้วย เพื่อบอกวันที่ได้เฉพาะแบบไรเดอร์ (Step 53)
+  const alsoRider = delivery === 'ship' && riderShown
   useEffect(() => {
-    const key = `${variantId}:${queryDays}:${delivery}`
-    if (!variantId || unavailableCache.has(key) || inflight.current.has(key)) return
+    if (!variantId) return
     const supabase = createClient()
     if (!supabase) return
-    inflight.current.add(key)
-    supabase
-      .rpc('get_unavailable_start_dates', {
-        p_variant_id: variantId,
-        p_days_ahead: DAYS_AHEAD,
-        p_rental_days: queryDays,
-        p_delivery_method: delivery,
-      })
-      .then(({ data, error }) => {
-        const value = error ? ('error' as const) : new Set(((data ?? []) as string[]).map((d) => String(d).slice(0, 10)))
-        inflight.current.delete(key)
-        setUnavailableCache((prev) => new Map(prev).set(key, value))
-      })
-  }, [variantId, queryDays, delivery, unavailableCache])
+    const methods: DeliveryMethod[] = alsoRider ? [delivery, 'rider'] : [delivery]
+    for (const method of methods) {
+      const key = `${variantId}:${queryDays}:${method}`
+      if (unavailableCache.has(key) || inflight.current.has(key)) continue
+      inflight.current.add(key)
+      supabase
+        .rpc('get_unavailable_start_dates', {
+          p_variant_id: variantId,
+          p_days_ahead: DAYS_AHEAD,
+          p_rental_days: queryDays,
+          p_delivery_method: method,
+        })
+        .then(({ data, error }) => {
+          const value = error ? ('error' as const) : new Set(((data ?? []) as string[]).map((d) => String(d).slice(0, 10)))
+          inflight.current.delete(key)
+          setUnavailableCache((prev) => new Map(prev).set(key, value))
+        })
+    }
+  }, [variantId, queryDays, delivery, alsoRider, unavailableCache])
 
   // วันไม่ว่างของรองเท้าทุกไซส์ (ตามจำนวนวัน/วิธีรับเดียวกับชุด) — ใช้บอกว่าไซส์ไหนไม่ว่างในวันที่เลือก ไม่ได้ใช้ล็อกปฏิทิน
   const [shoeUnavailable, setShoeUnavailable] = useState<{ key: string; dates: Record<string, Set<string>> } | null>(null)
@@ -264,6 +283,18 @@ export default function CostumeDetailPage() {
   const datesLoading = !!variantId && (rentalDays !== queryDays || cached === undefined)
   const unavailable = useMemo(() => (cached instanceof Set ? cached : new Set<string>()), [cached])
   const occupied = useMemo(() => (variantId && occupiedByVariant.get(variantId)) || new Set<string>(), [variantId, occupiedByVariant])
+
+  // วันที่จัดส่งปกติไม่ทัน/ไม่ว่าง แต่ส่งด่วนไรเดอร์ได้ (3 วันแรกใน 2 สัปดาห์)
+  const riderCached = alsoRider && variantId ? unavailableCache.get(`${variantId}:${queryDays}:rider`) : undefined
+  const riderOnlyDates = useMemo(() => {
+    if (!(riderCached instanceof Set) || !(cached instanceof Set)) return []
+    const out: string[] = []
+    for (let i = 0; i < 14 && out.length < 3; i++) {
+      const d = addDays(todayISO(), i)
+      if (cached.has(d) && !riderCached.has(d)) out.push(d)
+    }
+    return out
+  }, [cached, riderCached])
 
   // เปลี่ยนจำนวนวัน/วิธีรับแล้ววันใส่ที่เลือกไว้ใช้ไม่ได้ → ไม่นับว่าเลือกไว้ และบอกลูกค้าให้เลือกใหม่
   // (ไม่ลบ state ทิ้ง ถ้าเปลี่ยนกลับ วันเดิมจะกลับมาเป็นที่เลือก)
@@ -385,8 +416,8 @@ export default function CostumeDetailPage() {
     let result = addToCart(variant.id, activeDate, rentalDays, delivery, chosenPieces(), shoeVariantId ?? undefined, useShoeSubstitute, useSubstitute)
     // ตะกร้าใช้วิธีรับเดียวทั้งตะกร้า → ถามก่อนเปลี่ยน (ยกเลิก = ไม่เพิ่ม)
     if (result === 'mismatch') {
-      const label = delivery === 'pickup' ? 'รับเองที่ร้าน' : 'จัดส่ง'
-      const current = delivery === 'pickup' ? 'จัดส่ง' : 'รับเองที่ร้าน'
+      const label = DELIVERY_LABEL[delivery]
+      const current = DELIVERY_LABEL[cartDelivery()]
       if (!confirm(`ตะกร้าของคุณเป็นแบบ "${current}"\nเปลี่ยนทั้งตะกร้าเป็น "${label}" ไหม?`)) return
       setCartDelivery(delivery)
       result = addToCart(variant.id, activeDate, rentalDays, delivery, chosenPieces(), shoeVariantId ?? undefined, useShoeSubstitute, useSubstitute)
@@ -916,11 +947,15 @@ export default function CostumeDetailPage() {
             </section>
           )}
 
-          {/* ขั้นที่ 3: วิธีรับชุด — ก่อนปฏิทิน เพราะวันที่ว่างขึ้นกับวิธีรับ (รับเองไม่ต้องกันวันขนส่ง) */}
-          {variant && settings.pickupLocation && (
+          {/* ขั้นที่ 3: วิธีรับชุด — ก่อนปฏิทิน เพราะวันที่ว่างขึ้นกับวิธีรับ (รับเอง/ไรเดอร์ไม่ต้องกันวันขนส่ง) */}
+          {variant && hasDeliveryChoice && (
             <section className="mt-6">
               <p className="mb-2 text-base font-semibold text-[#263544]">3. รับชุดยังไง</p>
-              <div role="radiogroup" aria-label="วิธีรับชุด" className="grid gap-2 sm:grid-cols-2">
+              <div
+                role="radiogroup"
+                aria-label="วิธีรับชุด"
+                className={`grid gap-2 ${settings.pickupLocation && riderShown ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}
+              >
                 <DeliveryOption
                   checked={delivery === 'ship'}
                   onSelect={() => setDeliveryChoice('ship')}
@@ -930,14 +965,35 @@ export default function CostumeDetailPage() {
                     `ได้รับชุด ${settings.bufferDaysBefore} วันก่อนวันใส่`,
                   ]}
                 />
-                <DeliveryOption
-                  checked={delivery === 'pickup'}
-                  onSelect={() => setDeliveryChoice('pickup')}
-                  title="รับเองที่ร้าน"
-                  lines={['ไม่มีค่าส่ง', 'รับชุดวันใส่']}
-                />
+                {riderShown && (
+                  <DeliveryOption
+                    checked={delivery === 'rider'}
+                    onSelect={() => setDeliveryChoice('rider')}
+                    title="ส่งด่วนไรเดอร์"
+                    lines={[
+                      `จ่ายค่าส่งกับไรเดอร์ ~${settings.rider.feeMin}–${settings.rider.feeMax} บาท`,
+                      bufferBefore(settings, 'rider') === 0
+                        ? 'ได้รับชุดวันใส่'
+                        : `ได้รับชุด ${bufferBefore(settings, 'rider')} วันก่อนวันใส่`,
+                      `เฉพาะ ${riderAreaText(settings)}`,
+                    ]}
+                  />
+                )}
+                {settings.pickupLocation && (
+                  <DeliveryOption
+                    checked={delivery === 'pickup'}
+                    onSelect={() => setDeliveryChoice('pickup')}
+                    title="รับเองที่ร้าน"
+                    lines={['ไม่มีค่าส่ง', 'รับชุดวันใส่']}
+                  />
+                )}
               </div>
-              {delivery === 'pickup' && (
+              {delivery === 'rider' && (
+                <p className="mt-2 text-sm text-[#263544]/60">
+                  {riderFeeNote(settings)} · ไม่รวมในยอดชำระ · ร้านส่งลิงก์ติดตามให้เมื่อไรเดอร์ออกเดินทาง
+                </p>
+              )}
+              {delivery === 'pickup' && settings.pickupLocation && (
                 <p className="mt-2 text-sm text-[#263544]/60">
                   {settings.pickupLocation.name} · {settings.pickupLocation.address}
                   {settings.pickupLocation.hours && ` · ${settings.pickupLocation.hours}`}
@@ -950,19 +1006,33 @@ export default function CostumeDetailPage() {
           {variant && (
             <section className="mt-6">
               <p className="mb-1 text-base font-semibold text-[#263544]">
-                {settings.pickupLocation ? 4 : 3}. เลือกวันที่จะใส่ชุด
+                {hasDeliveryChoice ? 4 : 3}. เลือกวันที่จะใส่ชุด
               </p>
               <p className="mb-3 text-base text-[#263544]/60">
-                {delivery === 'pickup'
-                  ? minStartOffset(settings, 'pickup') === 0
+                {delivery !== 'ship'
+                  ? minStartOffset(settings, delivery) === 0
                     ? `จองก่อน ${settings.pickupCutoffHour}:00 ใส่วันนี้ได้`
-                    : `จองได้ตั้งแต่ ${formatThaiDateWithWeekday(addDays(todayISO(), minStartOffset(settings, 'pickup')))}`
+                    : `จองได้ตั้งแต่ ${formatThaiDateWithWeekday(addDays(todayISO(), minStartOffset(settings, delivery)))}`
                   : `จองล่วงหน้าอย่างน้อย ${minStartOffset(settings, 'ship')} วัน`}
               </p>
+              {riderOnlyDates.length > 0 && (
+                <p className="mb-3 flex flex-wrap items-center gap-x-2 rounded-xl bg-brand-soft px-4 py-2.5 text-base text-[#263544]">
+                  <span>
+                    ใส่{riderOnlyDates.map((d) => formatThaiDateWithWeekday(d)).join(', ')} ได้เฉพาะส่งด่วนไรเดอร์
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setDeliveryChoice('rider')}
+                    className="focus-ring rounded font-semibold text-brand-strong underline"
+                  >
+                    เปลี่ยนเป็นส่งด่วนไรเดอร์
+                  </button>
+                </p>
+              )}
               {selectedInvalid && (
                 <p role="status" className="mb-3 rounded-xl bg-[#FFF3B0] px-4 py-2.5 text-base text-[#263544]">
                   ช่วงวันนี้ไม่ว่างสำหรับการเช่า {rentalDays} วัน
-                  {settings.pickupLocation && (delivery === 'pickup' ? ' แบบรับเองที่ร้าน' : ' แบบจัดส่ง')} กรุณาเลือกวันใหม่
+                  {hasDeliveryChoice && ` แบบ${DELIVERY_LABEL[delivery]}`} กรุณาเลือกวันใหม่
                 </p>
               )}
               {datesError ? (
@@ -1160,7 +1230,9 @@ export default function CostumeDetailPage() {
                   label={
                     delivery === 'pickup'
                       ? 'ค่าจัดส่ง (รับเองที่ร้าน)'
-                      : shippingFeeVaries(settings)
+                      : delivery === 'rider'
+                        ? 'ค่าจัดส่ง (จ่ายไรเดอร์ตอนรับชุด)'
+                        : shippingFeeVaries(settings)
                         ? 'ค่าจัดส่ง (เริ่มต้น)'
                         : 'ค่าจัดส่ง'
                   }

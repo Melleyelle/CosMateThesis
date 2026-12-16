@@ -5,22 +5,9 @@ export const SHIP_CARRIERS = [
   { code: 'kerry', name: 'Kerry Express' },
   { code: 'flash', name: 'Flash Express' },
   { code: 'jt', name: 'J&T Express' },
-  // Step 46: ร้านเรียกไรเดอร์ไปส่ง · ส่งได้เฉพาะที่อยู่ในกรุงเทพฯ · "เลขพัสดุ" = เลขงานในแอปไรเดอร์
-  { code: 'rider', name: 'ไรเดอร์ส่งด่วน (กรุงเทพฯ)' },
 ] as const
 
 export type ShipCarrier = (typeof SHIP_CARRIERS)[number]['code']
-
-// ขนส่งที่ส่งได้เฉพาะกรุงเทพฯ — ตรงกับ trigger orders_rider_bangkok_only ใน Step 46
-export function isBangkokOnly(code: string | null): boolean {
-  return code === 'rider'
-}
-
-// ตรงกับ public.is_bangkok_province(): รับ "กรุงเทพมหานคร", "กรุงเทพฯ", "กทม", "Bangkok"
-export function isBangkokProvince(province: string): boolean {
-  const p = province.toLowerCase().replace(/[\s.]/g, '')
-  return /^(จังหวัด|จ)?(กรุงเทพ|กทม|bangkok|bkk)/.test(p)
-}
 
 export function isShipCarrier(value: unknown): value is ShipCarrier {
   return SHIP_CARRIERS.some((c) => c.code === value)
@@ -32,6 +19,20 @@ export function shipCarrierName(code: string | null): string {
 }
 
 export const RETURN_CARRIERS = ['ไปรษณีย์ไทย', 'Kerry Express', 'Flash Express', 'J&T Express', 'อื่น ๆ'] as const
+
+// ลูกค้าคืนแบบไรเดอร์ (Step 53: submit_rider_return) เก็บ return_carrier = 'rider'
+// และเก็บลิงก์ติดตาม/เลขอ้างอิงใน return_tracking_no
+export const RIDER_RETURN_CARRIER = 'rider'
+
+export function returnCarrierName(carrier: string | null): string {
+  return carrier === RIDER_RETURN_CARRIER ? 'ไรเดอร์' : carrier ?? ''
+}
+
+// ลิงก์/เลขอ้างอิงจากแอปไรเดอร์: ขึ้นต้น http(s) = เปิดได้
+export function riderLink(ref: string | null | undefined): string | null {
+  const t = (ref ?? '').trim()
+  return /^https?:\/\/\S+$/i.test(t) ? t : null
+}
 
 // ตัดช่องว่าง/ขีด แปลงเป็นตัวพิมพ์ใหญ่ ให้ตรงกับที่ฐานข้อมูลเก็บ
 export function normalizeTracking(raw: string): string {

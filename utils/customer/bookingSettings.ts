@@ -1,6 +1,6 @@
 import { createClient } from '@/utils/client'
 import { addDays, formatBaht } from '@/utils/dateUtils'
-import { SHIP_CARRIERS, isBangkokOnly, type ShipCarrier } from '@/utils/tracking'
+import { SHIP_CARRIERS, type ShipCarrier } from '@/utils/tracking'
 import { DEFAULT_PIECE_SETTINGS, type PieceSettings } from '@/utils/customer/rentalPrice'
 
 // ค่าสำรองเมื่อยังไม่ได้รัน Step 32 · ค่าจริงอยู่ที่ app_settings.deposit_return_hours
@@ -26,12 +26,30 @@ export type BookingSettings = {
   pickupLeadDays: number
   pickupCutoffHour: number // จองหลังเวลานี้ (เวลาไทย) รับวันนี้ไม่ได้ — ใช้เมื่อ pickupLeadDays = 0
   pickupLocation: PickupLocation | null
+  // ส่งด่วนไรเดอร์ (Step 53) — ค่าจาก get_rider_settings()
+  rider: RiderSettings
 }
 
-// จัดส่ง (EMS) หรือ รับเองที่ร้าน (ลูกค้ามารับเอง / ลูกค้าเรียกไรเดอร์มารับ)
-export type DeliveryMethod = 'ship' | 'pickup'
+// ไรเดอร์เก็บค่าส่งปลายทาง: ลูกค้าจ่ายไรเดอร์เองตอนรับชุด ไม่ผ่านระบบ
+export type RiderSettings = {
+  enabled: boolean
+  provinces: string[] // เทียบแบบขึ้นต้นด้วย ตรงกับ public.rider_area_ok()
+  feeMin: number
+  feeMax: number
+  bufferDaysBefore: number
+}
+
+// จัดส่ง (ขนส่ง) · รับเองที่ร้าน (ลูกค้ามารับเอง / ลูกค้าเรียกไรเดอร์มารับ)
+// · ส่งด่วนไรเดอร์ (Step 53: ร้านเรียกไรเดอร์ไปส่ง ลูกค้าจ่ายค่าส่งกับไรเดอร์)
+export type DeliveryMethod = 'ship' | 'pickup' | 'rider'
 
 export type ShipCarrierOption = { code: ShipCarrier; name: string; fee: number }
+
+export const DELIVERY_LABEL: Record<DeliveryMethod, string> = {
+  ship: 'จัดส่ง',
+  pickup: 'รับเองที่ร้าน',
+  rider: 'ส่งด่วนไรเดอร์',
+}
 
 export type PickupLocation = {
   name: string
@@ -58,6 +76,7 @@ export const DEFAULT_BOOKING_SETTINGS: BookingSettings = {
   pickupLeadDays: 0,
   pickupCutoffHour: 18,
   pickupLocation: null,
+  rider: { enabled: false, provinces: [], feeMin: 0, feeMax: 0, bufferDaysBefore: 0 },
 }
 
 function settingValue(value: unknown, fallback: number): number {
@@ -72,35 +91,65 @@ function bangkokHour(): number {
 // วันใส่ที่เร็วที่สุด นับจากวันนี้ — ตรงกับ public.earliest_start_date() ใน SQL
 //   จัดส่ง:       greatest(min_lead_days, buffer_days_before)
 //   รับเองที่ร้าน: pickup_lead_days (+1 ถ้า = 0 และเลยเวลาตัดรอบแล้ว)
+//   ไรเดอร์:      rider_buffer_days_before (+1 ถ้า = 0 และเลยเวลาตัดรอบเดียวกับรับเองที่ร้าน)
 export function minStartOffset(settings: BookingSettings, method: DeliveryMethod = 'ship'): number {
-  if (method === 'pickup') {
-    const afterCutoff = settings.pickupLeadDays === 0 && bangkokHour() >= settings.pickupCutoffHour
-    return settings.pickupLeadDays + (afterCutoff ? 1 : 0)
+  if (method === 'pickup' || method === 'rider') {
+    const lead = method === 'pickup' ? settings.pickupLeadDays : settings.rider.bufferDaysBefore
+    const afterCutoff = lead === 0 && bangkokHour() >= settings.pickupCutoffHour
+    return lead + (afterCutoff ? 1 : 0)
   }
   return Math.max(settings.minLeadDays, settings.bufferDaysBefore)
 }
 
-// วันกันไว้ก่อนวันใส่ (ขนส่ง) — รับเองที่ร้านไม่มี
+// วันกันไว้ก่อนวันใส่ — ตรงกับ public.delivery_buffer_before() · รับเองที่ร้านไม่มี
 export function bufferBefore(settings: BookingSettings, method: DeliveryMethod = 'ship'): number {
-  return method === 'pickup' ? 0 : settings.bufferDaysBefore
+  if (method === 'pickup') return 0
+  if (method === 'rider') return settings.rider.bufferDaysBefore
+  return settings.bufferDaysBefore
 }
 
-// ขนส่งที่ส่งได้ทั่วประเทศ — ใช้ประมาณค่าส่งก่อนรู้ที่อยู่ (ไม่นับไรเดอร์ที่ส่งแค่กรุงเทพฯ)
-function nationwideCarriers(settings: BookingSettings): ShipCarrierOption[] {
-  const all = settings.shipCarriers.filter((c) => !isBangkokOnly(c.code))
-  return all.length > 0 ? all : settings.shipCarriers
+// ตรงกับ public.rider_province_key(): ตัวเล็ก · ตัดเว้นวรรค จุด ฯ · ตัด "จังหวัด"/"จ." ข้างหน้า
+export function riderProvinceKey(province: string | null | undefined): string {
+  return (province ?? '')
+    .toLowerCase()
+    .replace(/[\s.ฯ]/g, '')
+    .replace(/^(จังหวัด|จ(?=[ก-ฮ]))/, '')
+}
+
+// จังหวัดอยู่ในพื้นที่ไรเดอร์ไหม — ตรงกับ public.rider_area_ok() (ไม่ดูว่าร้านเปิดไรเดอร์อยู่)
+export function riderAreaOk(settings: BookingSettings, province: string | null | undefined): boolean {
+  const key = riderProvinceKey(province)
+  if (!key) return false
+  return settings.rider.provinces.some((p) => {
+    const k = riderProvinceKey(p)
+    return k.length >= 2 && key.startsWith(k)
+  })
+}
+
+// "ชำระค่าส่งกับไรเดอร์ตอนรับชุด ประมาณ 80–200 บาทตามระยะทาง"
+export function riderFeeNote(settings: BookingSettings, what: 'ชุด' | 'สินค้า' = 'ชุด'): string {
+  const { feeMin, feeMax } = settings.rider
+  const range = feeMin === feeMax ? `${feeMin}` : `${feeMin}–${feeMax}`
+  return `ชำระค่าส่งกับไรเดอร์ตอนรับ${what} ประมาณ ${range} บาทตามระยะทาง`
+}
+
+// ชื่อพื้นที่สำหรับแสดง: ชื่อที่ไม่ใช่ตัวย่อ/ภาษาอังกฤษ เช่น "กรุงเทพ นนทบุรี ปทุมธานี"
+export function riderAreaText(settings: BookingSettings): string {
+  const names = settings.rider.provinces.filter((p) => /^[\u0E00-\u0E7F]{4,}$/.test(p.trim()))
+  return names.length > 0 ? names.join(' ') : 'กรุงเทพฯ และปริมณฑล'
 }
 
 // ยังไม่ได้เลือกขนส่ง (หน้าตะกร้า/หน้าชุด) = ค่าส่งของเจ้าที่ถูกที่สุด
+// รับเอง/ไรเดอร์ = 0 (ไรเดอร์เก็บปลายทาง ไม่อยู่ในยอดชำระ)
 export function shippingFee(settings: BookingSettings, method: DeliveryMethod, carrier?: ShipCarrier): number {
-  if (method === 'pickup') return 0
+  if (method !== 'ship') return 0
   const chosen = settings.shipCarriers.find((c) => c.code === carrier)
-  return chosen ? chosen.fee : Math.min(...nationwideCarriers(settings).map((c) => c.fee))
+  return chosen ? chosen.fee : Math.min(...settings.shipCarriers.map((c) => c.fee))
 }
 
 // ค่าส่งไม่เท่ากันทุกเจ้า → ราคาที่แสดงก่อนเลือกขนส่งเป็นราคาเริ่มต้น
 export function shippingFeeVaries(settings: BookingSettings): boolean {
-  return new Set(nationwideCarriers(settings).map((c) => c.fee)).size > 1
+  return new Set(settings.shipCarriers.map((c) => c.fee)).size > 1
 }
 
 // ค่าส่งก่อนเลือกขนส่ง เช่น "฿50" หรือ "เริ่ม ฿40"
@@ -153,7 +202,7 @@ export async function fetchBookingSettings(): Promise<BookingSettings> {
   const supabase = createClient()
   if (!supabase) return DEFAULT_BOOKING_SETTINGS
 
-  const [{ data, error }, rental, fees, pieceSettings, returnHours] = await Promise.all([
+  const [{ data, error }, rental, fees, pieceSettings, returnHours, riderRes] = await Promise.all([
     supabase
       .from('booking_settings')
       // ใช้ * เพื่อให้คอลัมน์เสริม (max_pending_orders) ที่อาจยังไม่มี ไม่ทำให้ทั้ง query error
@@ -164,13 +213,17 @@ export async function fetchBookingSettings(): Promise<BookingSettings> {
     supabase.rpc('get_ship_carrier_fees'),
     fetchPieceSettings(),
     supabase.rpc('get_deposit_return_hours'),
+    supabase.rpc('get_rider_settings'),
   ])
+  // ยังไม่ได้รัน Step 53 = ไม่มีไรเดอร์
+  const rider = parseRiderSettings(riderRes.error ? null : riderRes.data)
 
   const flatRate = error || !data ? DEFAULT_BOOKING_SETTINGS.shippingFlatRate : settingValue(data.shipping_flat_rate, 0)
   const shipCarriers = parseShipCarriers(fees.error ? null : fees.data, flatRate)
   const depositReturnHours = settingValue(returnHours.error ? null : returnHours.data, DEFAULT_DEPOSIT_RETURN_HOURS) || DEFAULT_DEPOSIT_RETURN_HOURS
-  const base = error || !data ? { ...DEFAULT_BOOKING_SETTINGS, shipCarriers, pieceSettings, depositReturnHours } : {
+  const base = error || !data ? { ...DEFAULT_BOOKING_SETTINGS, shipCarriers, pieceSettings, depositReturnHours, rider } : {
     ...DEFAULT_BOOKING_SETTINGS,
+    rider,
     pieceSettings,
     depositReturnHours,
     bufferDaysBefore: settingValue(data.buffer_days_before, DEFAULT_BOOKING_SETTINGS.bufferDaysBefore),
@@ -205,6 +258,20 @@ function parseShipCarriers(value: unknown, flatRate: number): ShipCarrierOption[
   const open = SHIP_CARRIERS.filter((c) => fees[c.code] != null).map((c) => ({ ...c, fee: settingValue(fees[c.code], flatRate) }))
   // ปิดหมดทุกเจ้าไม่ได้ (create_booking จะไม่รับ) → ถือว่าตั้งค่าผิด กลับไปใช้ EMS ราคาเดิม
   return open.length > 0 ? open : [{ ...SHIP_CARRIERS[0], fee: flatRate }]
+}
+
+function parseRiderSettings(value: unknown): RiderSettings {
+  if (!value || typeof value !== 'object') return DEFAULT_BOOKING_SETTINGS.rider
+  const v = value as Record<string, unknown>
+  const provinces = Array.isArray(v.provinces) ? v.provinces.filter((p): p is string => typeof p === 'string' && p.trim() !== '') : []
+  const feeMin = settingValue(v.fee_min, 0)
+  return {
+    enabled: v.enabled === true && provinces.length > 0,
+    provinces,
+    feeMin,
+    feeMax: Math.max(feeMin, settingValue(v.fee_max, feeMin)),
+    bufferDaysBefore: settingValue(v.buffer_days_before, 0),
+  }
 }
 
 // ไม่มีชื่อหรือที่อยู่ร้าน = ถือว่าร้านไม่เปิดให้รับเอง

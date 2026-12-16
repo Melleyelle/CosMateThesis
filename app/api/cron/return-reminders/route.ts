@@ -17,6 +17,7 @@ type OrderRow = {
   user_id: string;
   order_number: string;
   ship_name: string | null;
+  delivery_method: string | null;
   order_items:
     | {
         end_date: string;
@@ -57,7 +58,7 @@ export async function GET(req: Request) {
   const [{ data, error }, { data: settings }, { data: shopRow }] = await Promise.all([
     admin
       .from('orders')
-      .select('id, user_id, order_number, ship_name, order_items ( end_date, rental_days, parent_item_id, product_variants ( products ( name ) ) )')
+      .select('id, user_id, order_number, ship_name, delivery_method, order_items ( end_date, rental_days, parent_item_id, product_variants ( products ( name ) ) )')
       .in('status', ['shipped', 'active'])
       .is('return_submitted_at', null)
       .is('return_reminder_sent_at', null),
@@ -103,6 +104,7 @@ export async function GET(req: Request) {
       ],
       lateFeePerDay,
       shop,
+      rider: order.delivery_method === 'rider',
     });
 
     try {

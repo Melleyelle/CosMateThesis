@@ -139,6 +139,7 @@ CosMate มีผู้ใช้ 2 กลุ่ม ซึ่งใช้งา�
 - **ลูกค้าใหม่ / ลูกค้าประจำ (Step 48–49):** มัดจำต่อรายการขึ้นกับสถานะลูกค้าและตัวที่ได้ (คืนทุนแล้วหรือยัง) · ลูกค้าใหม่เช่าทั้งชุดได้ไม่เกิน `new_member_max_sets` รายการต่อออเดอร์ · ต้องมีชื่อ-นามสกุลในโปรไฟล์ก่อนจอง
 - **บัญชีรับเงินคืน (Step 50):** ชื่อบัญชีล็อกเป็นชื่อสมาชิก ฐานข้อมูลตรวจซ้ำ · ข้อความเตือนให้โอนจากบัญชีชื่อผู้เช่าเท่านั้น
 - **สัญญาเช่า (Step 51):** ติ๊กยอมรับพร้อมลิงก์ /contract · ออเดอร์บันทึกเวลาและฉบับสัญญาเอง
+- **ส่งด่วนไรเดอร์ (Step 53):** ตัวเลือกไรเดอร์โผล่ในส่วนการจัดส่งเมื่อจังหวัดในที่อยู่อยู่ในพื้นที่ · ค่าส่งจ่ายไรเดอร์ปลายทาง ไม่อยู่ในยอดชำระ · หน้าชุดบอกวันที่จองได้เฉพาะแบบไรเดอร์
 - **ข้อมูลที่กรอก:** ที่อยู่จัดส่ง (หรือผู้ติดต่อถ้ารับเอง) และบัญชีรับเงินมัดจำคืน ข้อมูลที่เคยกรอกจะถูกจำไว้ให้ครั้งต่อไป
 - **กดยืนยัน:** ฐานข้อมูลตรวจซ้ำทุกอย่างในฟังก์ชัน `create_order` (รับทั้งรายการเช่าและรายการซื้อ ตัดสต็อกสินค้าในทรานแซกชันเดียวกัน) ถ้ามีคนจองตัดหน้าไปแล้ว ลูกค้าจะได้ข้อความภาษาไทยพร้อมพากลับไปเลือกวันใหม่ ถ้าสินค้าหมดระหว่างนั้น (`OUT_OF_STOCK`) หน้าโหลดสต็อกใหม่และพากลับไปปรับตะกร้า
 - **ออเดอร์สินค้าอย่างเดียว:** ข้อความเปลี่ยนเป็น "สรุปคำสั่งซื้อ" / "ยืนยันการสั่งซื้อ" และขอบัญชีรับเงินคืนไว้ใช้กรณีคืนสินค้า
@@ -281,10 +282,10 @@ CosMate มีผู้ใช้ 2 กลุ่ม ซึ่งใช้งา�
 ช่วงล็อกชุด        = [วันใส่ − buffer_days_before , วันคืน + buffer_days_after]
 ```
 
-- `buffer_days_before` = วันขนส่งก่อนวันใส่ (รับเองที่ร้าน = 0)
+- `buffer_days_before` = วันขนส่งก่อนวันใส่ (รับเองที่ร้าน = 0 · ไรเดอร์ = `rider_buffer_days_before` ค่าเริ่ม 0 · ดู `delivery_buffer_before()` Step 53)
 - `buffer_days_after` = วันส่งกลับ ตรวจ และซัก
 - ช่วงล็อกของสองการจองบน **ชุดจริงตัวเดียวกัน** ซ้อนกันไม่ได้แม้แต่วันเดียว ฐานข้อมูลบังคับด้วย exclusion constraint บนคอลัมน์ `blocked_during`
-- **วันใส่ที่เร็วที่สุด:** จัดส่ง = `max(min_lead_days, buffer_days_before)` · รับเองที่ร้าน = `pickup_lead_days` (+1 วันถ้าเลยเวลาตัดรอบ)
+- **วันใส่ที่เร็วที่สุด:** จัดส่ง = `max(min_lead_days, buffer_days_before)` · รับเองที่ร้าน = `pickup_lead_days` (+1 วันถ้าเลยเวลาตัดรอบ) · ไรเดอร์ = `rider_buffer_days_before` (+1 วันถ้าเป็น 0 และเลยเวลาตัดรอบ `pickup_cutoff_hour`)
 - **ช่วงเปิดจอง:** 120 วันนับจากวันนี้ · **จำนวนวันเช่า:** 1–5 วัน
 - **วันว่างของไซส์:** วันใส่ D จองได้เมื่อยังมีชุดจริงสถานะ `available` อย่างน้อย 1 ตัวที่ช่วงล็อกไม่ชนกับการจองเดิม (ฟังก์ชัน `get_unavailable_start_dates`)
 
@@ -406,9 +407,9 @@ CosMate มีผู้ใช้ 2 กลุ่ม ซึ่งใช้งา�
 
 | กลุ่ม | ฟังก์ชัน |
 |---|---|
-| ลูกค้า | `create_order` (ใช้แทน `create_booking` ตั้งแต่ Step 44), `create_booking`, `submit_consumable_review`, `get_unavailable_start_dates`, `get_occupied_dates`, `get_fully_worn_dates`, `quote_lines`, `variant_price_ranges`, `confirm_received`, `submit_return_tracking`, `set_order_refund_account`, `new_costume_ids`, `get_rental_contract_version`, `submit_review`, `toggle_event_interest`, `create_event_post`, `create_event_reply`, `toggle_event_post_like`, `toggle_event_reply_like` |
+| ลูกค้า | `create_order` (ใช้แทน `create_booking` ตั้งแต่ Step 44), `create_booking`, `submit_consumable_review`, `get_unavailable_start_dates`, `get_occupied_dates`, `get_fully_worn_dates`, `quote_lines`, `variant_price_ranges`, `confirm_received`, `submit_return_tracking`, `submit_rider_return`, `get_rider_settings`, `set_order_refund_account`, `new_costume_ids`, `get_rental_contract_version`, `submit_review`, `toggle_event_interest`, `create_event_post`, `create_event_reply`, `toggle_event_post_like`, `toggle_event_reply_like` |
 | ระบบ (service role) | `confirm_payment` |
-| แอดมิน | `admin_update_order_status`, `admin_ship_order`, `admin_handover_order`, `admin_receive_and_inspect`, `admin_mark_refund`, `admin_set_shoe_sourcing`, `admin_set_piece_sourcing`, `admin_set_item_condition`, `admin_set_product_pricing`, `admin_set_inclusion_prices`, `admin_pricing_settings`, `admin_inventory_unit_stats`, `admin_order_renter`, `admin_set_member_access`, `admin_set_member_note`, `admin_list_members`, `create_costume`, `update_costume`, `delete_costume`, `admin_refund_purchase`, `admin_mark_goods_refund`, `admin_adjust_consumable_stock`, `admin_consumable_sales` |
+| แอดมิน | `admin_update_order_status`, `admin_ship_order`, `admin_ship_rider`, `admin_handover_order`, `admin_receive_and_inspect`, `admin_mark_refund`, `admin_set_shoe_sourcing`, `admin_set_piece_sourcing`, `admin_set_item_condition`, `admin_set_product_pricing`, `admin_set_inclusion_prices`, `admin_pricing_settings`, `admin_inventory_unit_stats`, `admin_order_renter`, `admin_set_member_access`, `admin_set_member_note`, `admin_list_members`, `create_costume`, `update_costume`, `delete_costume`, `admin_refund_purchase`, `admin_mark_goods_refund`, `admin_adjust_consumable_stock`, `admin_consumable_sales` |
 | ระบบ (trigger / cron) | `orders_purchase_flow` (ออเดอร์สินค้าอย่างเดียว active → completed), `orders_restock_purchases` (ยกเลิก/หมดอายุ → คืนสต็อก), `auto_advance_orders` |
 
 ทุกฟังก์ชันแอดมินเริ่มด้วย `if not public.is_admin() then raise exception 'NOT_ADMIN'` และ error ทุกรหัสถูกแปลเป็นภาษาไทยที่ `utils/bookingErrors.ts`
@@ -447,6 +448,7 @@ CosMate มีผู้ใช้ 2 กลุ่ม ซึ่งใช้งา�
 | จำนวนวันเช่าต่ำสุด/สูงสุด ค่าวันเพิ่ม % วันเพิ่มของแยกชิ้น | `app_settings` (`min_rental_days`, `max_rental_days`, `extra_day_rate`, `piece_extra_day_percent`) | **Supabase โดยตรง** |
 | ตัวคูณ ขั้นต่ำ และการปัดราคาแยกชิ้น | `app_settings` (`piece_price_markup_percent`, `piece_price_min`, `piece_price_round`) | **Supabase โดยตรง** |
 | ขนส่งที่เปิดและค่าส่งแต่ละเจ้า | `app_settings.ship_carrier_fees` | **Supabase โดยตรง** |
+| ส่งด่วนไรเดอร์: เปิด/ปิด จังหวัด ช่วงค่าส่งโดยประมาณ วันกันก่อนส่ง | `app_settings` (`rider_enabled`, `rider_provinces`, `rider_fee_estimate_min`, `rider_fee_estimate_max`, `rider_buffer_days_before`) | **Supabase โดยตรง** |
 | ค่าปรับคืนช้าต่อวัน วันที่ถือว่าสูญหาย | `app_settings` (`late_fee_per_day`, `overdue_lost_days`) | **Supabase โดยตรง** |
 | ระยะเวลาโอนมัดจำคืน (ค่ากลางทั้งร้าน) | `app_settings.deposit_return_hours` | **Supabase โดยตรง** |
 | ตารางมัดจำ | `deposit_tiers` | **Supabase โดยตรง** |
@@ -493,6 +495,7 @@ CosMate มีผู้ใช้ 2 กลุ่ม ซึ่งใช้งา�
 | 50 | ชื่อบัญชีรับเงินคืนต้องตรงกับชื่อสมาชิก · `admin_order_renter` ให้แอดมินเทียบชื่อผู้โอนในสลิป (แสดงผลอย่างเดียว) |
 | 51 | บันทึกการยอมรับสัญญาเช่า (`orders.contract_accepted_at`, `contract_version`) · ลบตาราง/ฟังก์ชันของรูปบัตร |
 | 52 | ลบค่าตั้งช่วงราคาชุดเก่าที่เลิกใช้ |
+| 53 | ส่งด่วนไรเดอร์แบบเก็บค่าส่งปลายทาง (`delivery_method = 'rider'`, แทน Step 46 ค่าส่งเหมา) · ตรวจพื้นที่ใน `create_booking` / `create_order` · `admin_ship_rider` ไม่บังคับเลขพัสดุ · `submit_rider_return` คืนทางไรเดอร์ · `admin_receive_and_inspect` รับวิธีคืน `rider` |
 
 ## 2.7 งานอัตโนมัติ
 

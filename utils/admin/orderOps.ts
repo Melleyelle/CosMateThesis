@@ -110,6 +110,8 @@ export type OrderExtras = {
   renter: { firstName: string | null; lastName: string | null } | null
   /** ยอมรับสัญญาเช่า (Step 51) · null = ออเดอร์ก่อน Step 51 หรือยังไม่ได้รัน SQL */
   contract: { acceptedAt: string; version: string | null } | null
+  /** แอป/ลิงก์ไรเดอร์ที่ร้านกรอกตอนส่ง (Step 53) · null = ไม่ใช่ไรเดอร์หรือยังไม่ได้รัน SQL */
+  rider: { app: string | null; ref: string | null } | null
   receivedAt: string | null
   receiptIssueNote: string | null
   overdueFlaggedAt: string | null
@@ -135,7 +137,7 @@ export async function fetchOrderDetail(orderId: string): Promise<OrderDetail> {
   const empty: OrderDetail = { extras: null, slipUrl: null, history: [], evidence: [], deductions: [] }
   if (!supabase) return empty
 
-  const [extrasRes, historyRes, evidenceRes, dedRes, renterRes, contractRes] = await Promise.all([
+  const [extrasRes, historyRes, evidenceRes, dedRes, renterRes, contractRes, riderRes] = await Promise.all([
     supabase
       .from('orders')
       .select('slip_image_path, slip_amount, slip_verify_result, slip_submitted_at, received_at, receipt_issue_note, overdue_flagged_at, inspection_result, late_fee, damage_fee')
@@ -147,7 +149,12 @@ export async function fetchOrderDetail(orderId: string): Promise<OrderDetail> {
     supabase.rpc('admin_order_renter', { p_order_id: orderId }),
     // แยกคำขอ: ยังไม่ได้รัน Step 51 คอลัมน์ไม่มี ข้อมูลส่วนอื่นต้องยังโหลดได้
     supabase.from('orders').select('contract_accepted_at, contract_version').eq('id', orderId).maybeSingle(),
+    // แยกคำขอเหมือนกัน: คอลัมน์ไรเดอร์มีตั้งแต่ Step 53
+    supabase.from('orders').select('delivery_method, rider_app, rider_ref').eq('id', orderId).maybeSingle(),
   ])
+  const riderRow = riderRes.error
+    ? null
+    : (riderRes.data as { delivery_method: string; rider_app: string | null; rider_ref: string | null } | null)
   const contractRow = contractRes.error
     ? null
     : (contractRes.data as { contract_accepted_at: string | null; contract_version: string | null } | null)
@@ -167,6 +174,7 @@ export async function fetchOrderDetail(orderId: string): Promise<OrderDetail> {
         contract: contractRow?.contract_accepted_at
           ? { acceptedAt: contractRow.contract_accepted_at, version: contractRow.contract_version }
           : null,
+        rider: riderRow?.delivery_method === 'rider' ? { app: riderRow.rider_app, ref: riderRow.rider_ref } : null,
         receivedAt: (e.received_at as string) ?? null,
         receiptIssueNote: (e.receipt_issue_note as string) ?? null,
         overdueFlaggedAt: (e.overdue_flagged_at as string) ?? null,
@@ -278,6 +286,20 @@ export async function shipOrder(orderId: string, trackingNo: string, checklist: 
   return { error: error?.message ?? null }
 }
 
+// ส่งด่วนไรเดอร์ (Step 53): ไม่มีเลขพัสดุ · แอป/ลิงก์ติดตามไม่บังคับ
+export async function shipRider(orderId: string, app: string, ref: string, checklist: string[], imagePaths: string[]) {
+  const supabase = createClient()
+  if (!supabase) return { error: 'Supabase ยังไม่ได้ตั้งค่า' }
+  const { error } = await supabase.rpc('admin_ship_rider', {
+    p_order_id: orderId,
+    p_rider_app: app.trim() || null,
+    p_rider_ref: ref.trim() || null,
+    p_checklist: checklist.map((name) => ({ name, checked: true })),
+    p_image_paths: imagePaths,
+  })
+  return { error: error?.message ?? null }
+}
+
 // อีเมลแจ้งลูกค้า (ส่งฝั่งเซิร์ฟเวอร์) — เรียกหลังคำสั่งสำเร็จ ถ้าล้มไม่กระทบสถานะออเดอร์
 //   shipped = จัดส่งแล้ว · inspected = ผลตรวจสภาพ/การหักมัดจำ · refunded = โอนเงินคืนสำเร็จ
 export async function notifyCustomer(
@@ -316,7 +338,8 @@ export async function receiveAndInspect(args: {
   deductions: DeductionInput[]
   waiveLate: boolean
   severity: 'minor' | 'major'
-  returnMethod: 'ship' | 'walk_in' // walk_in = ลูกค้านำมาคืนที่ร้าน ไม่ต้องมีเลขพัสดุ
+  // walk_in = ลูกค้านำมาคืนที่ร้าน · rider = ไรเดอร์มาส่งคืน (Step 53) · สองแบบนี้ไม่ต้องมีเลขพัสดุ
+  returnMethod: 'ship' | 'walk_in' | 'rider'
 }) {
   const supabase = createClient()
   if (!supabase) return { error: 'Supabase ยังไม่ได้ตั้งค่า' }

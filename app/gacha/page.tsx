@@ -18,8 +18,10 @@ import {
   fetchBookingSettings,
   minStartOffset,
   type BookingSettings,
+  type DeliveryMethod,
 } from '@/utils/customer/bookingSettings'
 import { addToCart, useCart } from '@/utils/customer/cart'
+import { useRiderOffer } from '@/utils/customer/riderOffer'
 import { loginHref } from '@/utils/customer/authUser'
 import { addDays, formatBaht, todayISO } from '@/utils/dateUtils'
 
@@ -63,8 +65,14 @@ function GachaLookInner() {
     }
   }, [idsKey])
 
-  // ร้านปิดรับเอง → จัดส่ง
-  const delivery = settings.pickupLocation ? cartDelivery : 'ship'
+  // ร้านปิดรับเอง/ไรเดอร์ → จัดส่ง
+  const riderShown = useRiderOffer(settings)
+  const delivery: DeliveryMethod =
+    cartDelivery === 'pickup' && settings.pickupLocation
+      ? 'pickup'
+      : cartDelivery === 'rider' && riderShown
+        ? 'rider'
+        : 'ship'
   const minStart = addDays(todayISO(), minStartOffset(settings, delivery))
   const maxStart = addDays(todayISO(), DAYS_AHEAD - rentalDays)
   const dateOk = !!startDate && startDate >= minStart && startDate <= maxStart
@@ -78,7 +86,7 @@ function GachaLookInner() {
     : null
   useEffect(() => {
     if (!quoteKey) return
-    const req = JSON.parse(quoteKey) as { d: 'ship' | 'pickup'; s: string; n: number; i: [string, string][] }
+    const req = JSON.parse(quoteKey) as { d: DeliveryMethod; s: string; n: number; i: [string, string][] }
     let cancelled = false
     quoteLines(
       req.i.map(([pieceId, variantId]) => ({ variantId, startDate: req.s, rentalDays: req.n, pieces: [pieceId] })),

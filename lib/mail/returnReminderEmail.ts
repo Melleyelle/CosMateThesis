@@ -10,6 +10,7 @@ export type ReturnReminderData = {
   productNames: string[];
   lateFeePerDay: number;
   shop: { name: string; address: string; hours: string } | null; // ที่อยู่ร้าน (ส่งคืน/นำมาคืนเอง)
+  rider?: boolean; // ออเดอร์ส่งด่วนไรเดอร์ (Step 53) → บอกว่าเรียกไรเดอร์คืนได้
 };
 
 export function returnReminderEmail(d: ReturnReminderData) {
@@ -22,6 +23,7 @@ export function returnReminderEmail(d: ReturnReminderData) {
     heading: `ครบกำหนดส่งคืนชุด${when}`,
     intro: `สวัสดีคุณ ${escapeHtml(d.customerName)} อย่าลืมส่งชุดคืนภายใน <b>${escapeHtml(d.returnBy)}</b>
       ส่งพัสดุแล้วกรอกเลขพัสดุที่หน้าออเดอร์ หรือนำมาคืนที่ร้านก็ได้
+      ${d.rider ? 'หรือเรียกไรเดอร์มาส่งคืน (จ่ายค่าส่งเอง) แล้วกด "ยืนยันว่าเรียกไรเดอร์คืนชุดแล้ว" ที่หน้าออเดอร์' : ''}
       ${d.lateFeePerDay > 0 ? `คืนช้ามีค่าปรับวันละ ${baht(d.lateFeePerDay)} หักจากมัดจำ` : ''}`,
     rows: [
       row('เลขออเดอร์', escapeHtml(d.orderNumber)),

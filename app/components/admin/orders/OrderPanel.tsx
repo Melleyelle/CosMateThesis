@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   BankIcon,
   IdentificationCardIcon,
+  LightningIcon,
   CalendarBlankIcon,
   CalendarCheckIcon,
   CameraIcon,
@@ -33,13 +34,13 @@ import {
 import { StatusBadge, primaryButtonClass, secondaryButtonClass } from '@/app/components/admin/ui'
 import WebcamCapture from '@/app/components/admin/orders/WebcamCapture'
 import { pieceRefundOf, shoeRefundOf, type OrderLine, type OrderSummary, type ShoeSourcingStatus } from '@/utils/customer/fetchOrders'
-import type { BookingSettings } from '@/utils/customer/bookingSettings'
+import { riderAreaOk, type BookingSettings } from '@/utils/customer/bookingSettings'
 import { ADMIN_STATUS_LABEL, orderBadge } from '@/utils/admin/statusTone'
 import { ORDER_STATUS_LABEL } from '@/utils/orderStatus'
 import { translateRpcError } from '@/utils/bookingErrors'
 import { formatBaht, formatDateTime, formatThaiDateWithWeekday } from '@/utils/dateUtils'
 import { SENDER_REASON, checkSenderName } from '@/utils/nameMatch'
-import { isBangkokOnly, normalizeTracking, shipCarrierName, trackingProblem } from '@/utils/tracking'
+import { normalizeTracking, returnCarrierName, riderLink, shipCarrierName, trackingProblem } from '@/utils/tracking'
 import {
   ACTOR_LABEL,
   DEDUCTION_LABEL,
@@ -58,6 +59,7 @@ import {
   setOrderStatus,
   setPieceSourcing,
   setShoeSourcing,
+  shipRider,
   notifyCustomer,
   shipOrder,
   taskOf,
@@ -81,10 +83,12 @@ export default function OrderPanel({ order, settings, today, position, onDone }:
   const detail = loaded?.key === detailKey ? loaded.detail : null
   const task = taskOf(order, today)
   const badge = orderBadge(order)
-  // ลูกค้านำชุดมาคืนที่ร้าน (ยังไม่ได้กรอกเลขพัสดุคืน) → เปิดฟอร์มตรวจคืนแบบ walk_in เฉพาะออเดอร์นี้
-  const [walkInFor, setWalkInFor] = useState<string | null>(null)
-  const walkIn = walkInFor === order.id && order.status === 'active'
+  // ลูกค้านำชุดมาคืนที่ร้าน / ไรเดอร์มาส่งคืน (ยังไม่ได้กรอกเลขพัสดุคืน) → เปิดฟอร์มตรวจคืนเฉพาะออเดอร์นี้
+  const [walkInFor, setWalkInFor] = useState<{ id: string; method: 'walk_in' | 'rider' } | null>(null)
+  const walkIn = walkInFor?.id === order.id && order.status === 'active' ? walkInFor.method : false
   const canWalkIn = order.status === 'active' && !order.returnTrackingNo
+  // ไรเดอร์มาส่งคืนโดยลูกค้าไม่ได้กดยืนยัน (Step 53) · เฉพาะที่อยู่ในพื้นที่ไรเดอร์ · นับวันคืนช้าถึงวันนี้
+  const canRiderReturn = canWalkIn && order.deliveryMethod !== 'pickup' && riderAreaOk(settings, order.shipProvince)
 
   useEffect(() => {
     let alive = true
@@ -105,6 +109,12 @@ export default function OrderPanel({ order, settings, today, position, onDone }:
               <span className="inline-flex items-center gap-1 rounded-full border border-line bg-white px-2 py-0.5 text-xs font-semibold text-ink">
                 <StorefrontIcon size={12} weight="bold" />
                 รับที่ร้าน
+              </span>
+            )}
+            {order.deliveryMethod === 'rider' && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-line bg-white px-2 py-0.5 text-xs font-semibold text-ink">
+                <LightningIcon size={12} weight="bold" />
+                ส่งด่วนไรเดอร์
               </span>
             )}
             {detail && payerMismatch(detail) && <StatusBadge tone="action">ชื่อผู้โอนไม่ตรงกับผู้เช่า</StatusBadge>}
@@ -130,7 +140,7 @@ export default function OrderPanel({ order, settings, today, position, onDone }:
           settings={settings}
           today={today}
           lostOnly={false}
-          walkIn
+          walkIn={walkIn}
           onCancelWalkIn={() => setWalkInFor(null)}
           onDone={onDone}
         />
@@ -148,11 +158,21 @@ export default function OrderPanel({ order, settings, today, position, onDone }:
       {task === 'view' && !walkIn && <WaitingNote order={order} today={today} />}
       {canWalkIn && !walkIn && (task === 'view' || task === 'lost') && (
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-subtle bg-canvas px-5 py-3">
-          <p className="text-sm text-secondary">ลูกค้านำชุดมาคืนที่ร้านเอง ไม่ได้ส่งพัสดุ?</p>
-          <button type="button" onClick={() => setWalkInFor(order.id)} className={secondaryButtonClass}>
-            <StorefrontIcon size={16} />
-            รับคืนที่ร้าน
-          </button>
+          <p className="text-sm text-secondary">
+            {canRiderReturn ? 'ลูกค้านำมาคืนเอง หรือไรเดอร์มาส่งโดยลูกค้าไม่ได้กดยืนยัน?' : 'ลูกค้านำชุดมาคืนที่ร้านเอง ไม่ได้ส่งพัสดุ?'}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {canRiderReturn && (
+              <button type="button" onClick={() => setWalkInFor({ id: order.id, method: 'rider' })} className={secondaryButtonClass}>
+                <LightningIcon size={16} />
+                ไรเดอร์มาส่งคืน
+              </button>
+            )}
+            <button type="button" onClick={() => setWalkInFor({ id: order.id, method: 'walk_in' })} className={secondaryButtonClass}>
+              <StorefrontIcon size={16} />
+              รับคืนที่ร้าน
+            </button>
+          </div>
         </div>
       )}
 
@@ -535,7 +555,10 @@ function SourcingCard({
 // paid → ส่งของ (จัดส่ง) หรือ ส่งมอบที่ร้าน (รับเอง) — ขั้นตอนเหมือนกัน ต่างแค่ขั้นสุดท้าย: เลขพัสดุ / ผู้มารับ
 function PackForm({ order, onDone }: { order: OrderSummary; onDone: PanelProps['onDone'] }) {
   const pickup = order.deliveryMethod === 'pickup'
-  const rider = !pickup && isBangkokOnly(order.shipCarrier)
+  // ส่งด่วนไรเดอร์ (Step 53): ไม่บังคับเลขพัสดุ · กรอกแอป/ลิงก์ติดตามได้
+  const rider = order.deliveryMethod === 'rider'
+  const [riderApp, setRiderApp] = useState('')
+  const [riderRef, setRiderRef] = useState('')
   const [items, setItems] = useState<string[] | null>(null)
   const [checked, setChecked] = useState<Record<number, boolean>>({})
   const [photos, setPhotos] = useState<string[]>([])
@@ -554,7 +577,8 @@ function PackForm({ order, onDone }: { order: OrderSummary; onDone: PanelProps['
   const missing: string[] = []
   if (!items || done < total) missing.push(`ติ๊กเช็กลิสต์อีก ${Math.max(0, total - done)} รายการ`)
   if (photos.length === 0) missing.push(pickup ? 'ถ่ายรูปตอนส่งมอบอย่างน้อย 1 รูป' : 'ถ่ายรูปแพ็กอย่างน้อย 1 รูป')
-  if (pickup ? !handoverTo.trim() : trackingProblem(tracking)) missing.push(pickup ? 'กรอกชื่อผู้มารับ' : rider ? 'กรอกเลขงานไรเดอร์' : 'กรอกเลขพัสดุ')
+  if (pickup && !handoverTo.trim()) missing.push('กรอกชื่อผู้มารับ')
+  if (!pickup && !rider && trackingProblem(tracking)) missing.push('กรอกเลขพัสดุ')
 
   async function submit() {
     if (!items || missing.length) return
@@ -562,7 +586,9 @@ function PackForm({ order, onDone }: { order: OrderSummary; onDone: PanelProps['
     setError(null)
     const { error: err } = pickup
       ? await handoverOrder(order.id, handoverTo.trim(), items, photos)
-      : await shipOrder(order.id, normalizeTracking(tracking), items, photos)
+      : rider
+        ? await shipRider(order.id, riderApp, riderRef, items, photos)
+        : await shipOrder(order.id, normalizeTracking(tracking), items, photos)
     if (err) {
       setSaving(false)
       return setError(translateRpcError(err))
@@ -667,17 +693,39 @@ function PackForm({ order, onDone }: { order: OrderSummary; onDone: PanelProps['
                 className="h-11 w-full rounded-control border border-line bg-white px-4 text-base text-ink outline-none placeholder:text-muted focus:ring-[3px] focus:ring-brand/25"
               />
             </Step>
+          ) : rider ? (
+            <Step n={4} title="ไรเดอร์ (ไม่บังคับ)" hint="ลูกค้าจ่ายค่าส่งกับไรเดอร์เอง ห้ามหักจากมัดจำ">
+              <input
+                value={riderApp}
+                onChange={(e) => setRiderApp(e.target.value)}
+                placeholder="แอปที่ใช้ เช่น Grab, Lalamove"
+                aria-label="แอปไรเดอร์"
+                list="rider-apps"
+                maxLength={50}
+                className="h-11 w-full rounded-control border border-line bg-white px-4 text-base text-ink outline-none placeholder:text-muted focus:ring-[3px] focus:ring-brand/25"
+              />
+              <datalist id="rider-apps">
+                <option value="Grab" />
+                <option value="Lalamove" />
+                <option value="LINE MAN" />
+                <option value="Bolt" />
+              </datalist>
+              <input
+                value={riderRef}
+                onChange={(e) => setRiderRef(e.target.value)}
+                placeholder="ลิงก์ติดตามหรือเลขอ้างอิงงานส่ง"
+                aria-label="ลิงก์ติดตามไรเดอร์"
+                maxLength={500}
+                className="h-11 w-full rounded-control border border-line bg-white px-4 text-base text-ink outline-none placeholder:text-muted focus:ring-[3px] focus:ring-brand/25"
+              />
+            </Step>
           ) : (
-            <Step
-              n={4}
-              title={rider ? 'เลขงานไรเดอร์' : 'เลขพัสดุ'}
-              hint={rider ? 'เรียกไรเดอร์ในแอป (Grab, Lalamove ฯลฯ) แล้วกรอกเลขงาน' : `ลูกค้าเลือก ${shipCarrierName(order.shipCarrier)}`}
-            >
+            <Step n={4} title="เลขพัสดุ" hint={`ลูกค้าเลือก ${shipCarrierName(order.shipCarrier)}`}>
               <input
                 value={tracking}
                 onChange={(e) => setTracking(e.target.value)}
-                placeholder={rider ? 'เลขงานในแอปไรเดอร์' : 'เช่น EF123456789TH'}
-                aria-label={rider ? 'เลขงานไรเดอร์' : 'เลขพัสดุ'}
+                placeholder="เช่น EF123456789TH"
+                aria-label="เลขพัสดุ"
                 autoCapitalize="characters"
                 className="h-11 w-full rounded-control border border-line bg-white px-4 font-mono text-base uppercase text-ink outline-none placeholder:font-sans placeholder:normal-case placeholder:text-muted focus:ring-[3px] focus:ring-brand/25"
               />
@@ -694,6 +742,8 @@ function PackForm({ order, onDone }: { order: OrderSummary; onDone: PanelProps['
             <>ยังขาด: <b className="text-ink">{missing.join(' · ')}</b></>
           ) : pickup ? (
             order.hasRental ? 'ครบแล้ว ออเดอร์จะเปลี่ยนเป็น "ลูกค้าได้รับชุดแล้ว" ทันที' : 'ครบแล้ว ออเดอร์ซื้อสินค้าจะเสร็จสิ้นทันที'
+          ) : rider ? (
+            'ครบแล้ว ลูกค้าจะเห็นลิงก์ติดตาม (ถ้ากรอก) รูป และเช็กลิสต์ทันที'
           ) : (
             'ครบแล้ว ลูกค้าจะเห็นเลขพัสดุ รูป และเช็กลิสต์ทันที'
           )
@@ -807,7 +857,7 @@ function InspectForm({
   settings: BookingSettings
   today: string
   lostOnly: boolean
-  walkIn?: boolean // ลูกค้านำมาคืนที่ร้าน — ไม่ต้องมีเลขพัสดุคืน
+  walkIn?: 'walk_in' | 'rider' | false // ลูกค้านำมาคืนที่ร้าน / ไรเดอร์มาส่ง (Step 53) — ไม่ต้องมีเลขพัสดุคืน
   onCancelWalkIn?: () => void
   onDone: PanelProps['onDone']
 }) {
@@ -884,7 +934,8 @@ function InspectForm({
       deductions,
       waiveLate,
       severity,
-      returnMethod: walkIn ? 'walk_in' : 'ship',
+      // ลูกค้ากดยืนยันคืนทางไรเดอร์แล้ว (return_carrier = rider) → บันทึกวิธีคืนเป็น rider
+      returnMethod: walkIn || (order.returnCarrier === 'rider' ? 'rider' : 'ship'),
     })
     if (err) {
       setSaving(false)
@@ -905,8 +956,8 @@ function InspectForm({
         <div className="flex flex-wrap gap-x-5 gap-y-1 rounded-control border border-line-subtle bg-canvas px-4 py-2.5 text-sm">
           {walkIn ? (
             <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
-              <StorefrontIcon size={16} />
-              ลูกค้านำมาคืนที่ร้านวันนี้
+              {walkIn === 'rider' ? <LightningIcon size={16} /> : <StorefrontIcon size={16} />}
+              {walkIn === 'rider' ? 'ไรเดอร์มาส่งคืนวันนี้ (นับวันคืนช้าถึงวันนี้)' : 'ลูกค้านำมาคืนที่ร้านวันนี้'}
               {onCancelWalkIn && (
                 <button type="button" onClick={onCancelWalkIn} className="ml-2 font-normal text-secondary underline">
                   ยกเลิก
@@ -918,8 +969,15 @@ function InspectForm({
               <span>
                 ลูกค้าส่งคืน <b>{order.returnSubmittedAt ? formatDateTime(order.returnSubmittedAt) : '—'}</b>
               </span>
-              <span className="font-mono">
-                {order.returnCarrier} · {order.returnTrackingNo}
+              <span className="break-all font-mono">
+                {returnCarrierName(order.returnCarrier)} ·{' '}
+                {riderLink(order.returnTrackingNo) ? (
+                  <a href={riderLink(order.returnTrackingNo)!} target="_blank" rel="noreferrer" className="underline">
+                    ลิงก์ติดตามไรเดอร์
+                  </a>
+                ) : (
+                  order.returnTrackingNo
+                )}
               </span>
             </>
           ) : (
@@ -1400,8 +1458,22 @@ function OrderDetails({
             </DetailGroup>
           )}
           <DetailGroup
-            icon={order.deliveryMethod === 'pickup' ? <StorefrontIcon size={16} /> : <MapPinIcon size={16} />}
-            title={order.deliveryMethod === 'pickup' ? 'รับเองที่ร้าน · ผู้ติดต่อ' : `จัดส่งถึง · ${shipCarrierName(order.shipCarrier)}`}
+            icon={
+              order.deliveryMethod === 'pickup' ? (
+                <StorefrontIcon size={16} />
+              ) : order.deliveryMethod === 'rider' ? (
+                <LightningIcon size={16} />
+              ) : (
+                <MapPinIcon size={16} />
+              )
+            }
+            title={
+              order.deliveryMethod === 'pickup'
+                ? 'รับเองที่ร้าน · ผู้ติดต่อ'
+                : order.deliveryMethod === 'rider'
+                  ? 'ส่งด่วนไรเดอร์ถึง · ลูกค้าจ่ายค่าส่งเอง'
+                  : `จัดส่งถึง · ${shipCarrierName(order.shipCarrier)}`
+            }
           >
             <p className="font-semibold text-ink">{order.shipName}</p>
             <a
@@ -1411,7 +1483,23 @@ function OrderDetails({
               <PhoneIcon size={14} className="text-muted" />
               {order.shipPhone}
             </a>
-            {order.deliveryMethod === 'ship' && <p className="mt-1 leading-relaxed text-secondary">{fullAddress(order)}</p>}
+            {order.deliveryMethod !== 'pickup' && <p className="mt-1 leading-relaxed text-secondary">{fullAddress(order)}</p>}
+            {detail?.extras?.rider && (detail.extras.rider.app || detail.extras.rider.ref) && (
+              <p className="mt-1 break-all text-secondary">
+                ไรเดอร์{detail.extras.rider.app ? ` · ${detail.extras.rider.app}` : ''}
+                {detail.extras.rider.ref &&
+                  (riderLink(detail.extras.rider.ref) ? (
+                    <>
+                      {' · '}
+                      <a href={riderLink(detail.extras.rider.ref)!} target="_blank" rel="noreferrer" className="underline">
+                        ลิงก์ติดตาม
+                      </a>
+                    </>
+                  ) : (
+                    ` · ${detail.extras.rider.ref}`
+                  ))}
+              </p>
+            )}
             {order.handoverTo && (
               <p className="mt-1 text-secondary">
                 ส่งมอบให้ <b className="font-semibold text-ink">{order.handoverTo}</b>
@@ -1419,6 +1507,7 @@ function OrderDetails({
               </p>
             )}
             {order.returnMethod === 'walk_in' && <p className="mt-1 text-secondary">ลูกค้านำชุดมาคืนที่ร้าน</p>}
+            {order.returnMethod === 'rider' && <p className="mt-1 text-secondary">คืนทางไรเดอร์</p>}
             {detail?.extras?.receiptIssueNote && (
               <p className="mt-3 flex gap-2 rounded-control bg-warning-subtle px-3 py-2 text-warning">
                 <WarningIcon size={16} weight="fill" className="mt-0.5 flex-none" />

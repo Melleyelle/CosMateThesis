@@ -93,11 +93,14 @@ export type OrderSummary = {
   returnCarrier: string | null
   returnTrackingNo: string | null
   returnSubmittedAt: string | null
-  // วิธีรับชุด (v3): ship = จัดส่ง / pickup = รับเองที่ร้าน (ที่อยู่ ship_* ว่างได้)
+  // วิธีรับชุด (v3): ship = จัดส่ง / pickup = รับเองที่ร้าน (ที่อยู่ ship_* ว่างได้) / rider = ส่งด่วนไรเดอร์ (Step 53)
   deliveryMethod: DeliveryMethod
   handoverTo: string | null
   handedOverAt: string | null
-  returnMethod: 'ship' | 'walk_in' | null
+  returnMethod: 'ship' | 'walk_in' | 'rider' | null
+  // ไรเดอร์ที่ร้านเรียกไปส่ง (Step 53) · โหลดแยกเฉพาะ fetchOrder ของออเดอร์ไรเดอร์ · อื่น ๆ = null
+  riderApp: string | null
+  riderRef: string | null
   lines: OrderLine[]
   // สินค้าซื้อขาด (Step 44) · ยังไม่รัน Step 44 = hasRental true, purchases []
   hasRental: boolean
@@ -156,7 +159,7 @@ type OrderRow = {
   delivery_method?: string | null
   handover_to?: string | null
   handed_over_at?: string | null
-  return_method?: 'ship' | 'walk_in' | null
+  return_method?: 'ship' | 'walk_in' | 'rider' | null
   has_rental?: boolean | null
   goods_total?: number | string | null
   goods_refund_amount?: number | string | null
@@ -297,10 +300,12 @@ function mapOrder(o: OrderRow): OrderSummary {
     returnCarrier: o.return_carrier ?? null,
     returnTrackingNo: o.return_tracking_no ?? null,
     returnSubmittedAt: o.return_submitted_at ?? null,
-    deliveryMethod: o.delivery_method === 'pickup' ? 'pickup' : 'ship',
+    deliveryMethod: o.delivery_method === 'pickup' || o.delivery_method === 'rider' ? o.delivery_method : 'ship',
     handoverTo: o.handover_to ?? null,
     handedOverAt: o.handed_over_at ?? null,
     returnMethod: o.return_method ?? null,
+    riderApp: null,
+    riderRef: null,
     lines: orderLines(o.order_items ?? []),
     hasRental: o.has_rental ?? true,
     goodsTotal: Number(o.goods_total ?? 0),
@@ -378,7 +383,18 @@ export async function fetchOrder(orderId: string): Promise<{ data: OrderSummary 
 
   if (error) return { data: null, error: error.message }
   if (!data) return { data: null, error: 'ไม่พบออเดอร์นี้' }
-  return { data: mapOrder(data as unknown as OrderRow), error: null }
+  const order = mapOrder(data as unknown as OrderRow)
+  if (order.deliveryMethod === 'rider') Object.assign(order, await fetchRiderInfo(orderId))
+  return { data: order, error: null }
+}
+
+// แอป/ลิงก์ไรเดอร์ที่ร้านกรอกตอนส่ง (Step 53) · แยก query ไว้ให้ฐานข้อมูลที่ยังไม่รัน Step 53 ใช้หน้าอื่นได้
+export async function fetchRiderInfo(orderId: string): Promise<{ riderApp: string | null; riderRef: string | null }> {
+  const supabase = createClient()
+  if (!supabase) return { riderApp: null, riderRef: null }
+  const { data } = await supabase.from('orders').select('rider_app, rider_ref').eq('id', orderId).maybeSingle()
+  const row = data as { rider_app: string | null; rider_ref: string | null } | null
+  return { riderApp: row?.rider_app ?? null, riderRef: row?.rider_ref ?? null }
 }
 
 // ลูกค้า: ออเดอร์ทั้งหมดของตัวเอง

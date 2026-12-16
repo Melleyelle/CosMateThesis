@@ -30,14 +30,18 @@ import {
 } from '@/utils/customer/fetchVariantSummaries'
 import { fetchCatalog, type CatalogCostume } from '@/utils/customer/fetchCatalog'
 import { useRequireLogin } from '@/utils/customer/authUser'
+import { useRiderOffer } from '@/utils/customer/riderOffer'
 import {
   DEFAULT_BOOKING_SETTINGS,
+  DELIVERY_LABEL,
   fetchBookingSettings,
   getRentalTimeline,
   minStartOffset,
   shippingFee,
   shippingFeeVaries,
+  riderFeeNote,
   type BookingSettings,
+  type DeliveryMethod,
 } from '@/utils/customer/bookingSettings'
 import { addDays, formatBaht, formatThaiDateLong, todayISO } from '@/utils/dateUtils'
 import { MAX_QTY_PER_LINE, encodeGoods, removeGoods, setGoodsQty, useGoodsCart, type GoodsLine } from '@/utils/customer/goodsCart'
@@ -109,8 +113,17 @@ export default function CartPage() {
   // ค่าเช่า/มัดจำตามชุดจริงตัวที่จะได้ (Step 25) ของรายการที่เลือก · ไม่มี = ใช้ราคาเริ่มต้นของไซส์
   const [quotes, setQuotes] = useState<Record<string, LineQuote | null>>({})
 
-  // ร้านปิดรับเอง (ไม่มีข้อมูลร้าน) → ถือเป็นจัดส่ง แม้ตะกร้าเคยตั้งไว้เป็นรับเอง
-  const delivery = settings.pickupLocation ? cartDelivery : 'ship'
+  // ร้านปิดรับเอง/ไรเดอร์ หรือที่อยู่หลักนอกพื้นที่ไรเดอร์ → ถือเป็นจัดส่ง แม้ตะกร้าเคยตั้งไว้
+  const riderShown = useRiderOffer(settings)
+  const delivery: DeliveryMethod =
+    cartDelivery === 'pickup' && settings.pickupLocation
+      ? 'pickup'
+      : cartDelivery === 'rider' && riderShown
+        ? 'rider'
+        : 'ship'
+  const deliveryOptions = (['ship', 'rider', 'pickup'] as const).filter(
+    (m) => m === 'ship' || (m === 'rider' ? riderShown : !!settings.pickupLocation),
+  )
 
   // แบ่งรายการตามออเดอร์ที่จะเกิด (วันใส่และจำนวนวันเดียวกัน) · วันใส่ใกล้สุดก่อน
   const rounds = useMemo(() => {
@@ -158,6 +171,8 @@ export default function CartPage() {
         setLoading(false)
         // ร้านปิดรับเองแล้ว แต่ตะกร้ายังตั้งเป็นรับเอง → กลับเป็นจัดส่ง (โหลดวันว่างแบบจัดส่งใหม่เอง)
         if (!s.pickupLocation && requests.some((r) => r.delivery === 'pickup')) setCartDelivery('ship')
+        // ร้านปิดไรเดอร์ (Step 53) → กลับเป็นจัดส่งเหมือนกัน
+        if (!s.rider.enabled && requests.some((r) => r.delivery === 'rider')) setCartDelivery('ship')
       },
     )
     return () => {
@@ -425,7 +440,9 @@ export default function CartPage() {
                                     <p className="text-sm text-[#263544]/60">
                                       {delivery === 'pickup'
                                         ? 'รับชุดที่ร้านวันใส่'
-                                        : `ชุดถึงมือคุณ ${formatThaiDateLong(timeline.receiveDate)} (ไม่นับวันเช่า)`}
+                                        : delivery === 'rider' && timeline.receiveDate === timeline.useDate
+                                          ? 'ไรเดอร์ส่งถึงวันใส่'
+                                          : `ชุดถึงมือคุณ ${formatThaiDateLong(timeline.receiveDate)} (ไม่นับวันเช่า)`}
                                     </p>
                                   </div>
                                 )}
@@ -611,16 +628,15 @@ export default function CartPage() {
             <h2 className="mb-4 border-b border-line-subtle pb-4 text-2xl font-bold text-[#263544]">
               สรุปยอด <span className="text-[#E5457F]">{selectedCount} รายการ</span>
             </h2>
-            {settings.pickupLocation && (
+            {deliveryOptions.length > 1 && (
               <fieldset className="mb-5 border-b border-line-subtle pb-5">
                 <legend className="mb-2 text-base font-semibold text-[#263544]">{cart.length > 0 ? 'รับชุดยังไง' : 'รับสินค้ายังไง'}</legend>
-                <div role="radiogroup" aria-label="วิธีรับของ" className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-white p-1">
-                  {(
-                    [
-                      ['ship', 'จัดส่ง'],
-                      ['pickup', 'รับเองที่ร้าน'],
-                    ] as const
-                  ).map(([method, label]) => (
+                <div
+                  role="radiogroup"
+                  aria-label="วิธีรับของ"
+                  className={`grid gap-1 rounded-xl border border-line bg-white p-1 ${deliveryOptions.length > 2 ? 'grid-cols-3' : 'grid-cols-2'}`}
+                >
+                  {deliveryOptions.map((method) => [method, DELIVERY_LABEL[method]] as const).map(([method, label]) => (
                     <button
                       key={method}
                       type="button"
@@ -636,13 +652,15 @@ export default function CartPage() {
                   ))}
                 </div>
                 <p className="mt-2 text-sm text-[#263544]/60">
-                  {cart.length === 0
-                    ? delivery === 'pickup'
-                      ? `รับที่ ${settings.pickupLocation.name} หลังชำระเงิน · ให้ไรเดอร์มารับแทนได้`
-                      : 'ส่งหลังชำระเงิน'
-                    : delivery === 'pickup'
-                      ? `รับชุดวันใส่ที่ ${settings.pickupLocation.name} · ให้ไรเดอร์มารับแทนได้`
-                      : `ได้รับชุด ${settings.bufferDaysBefore} วันก่อนวันใส่`}
+                  {delivery === 'rider'
+                    ? `${riderFeeNote(settings, cart.length > 0 ? 'ชุด' : 'สินค้า')} · ไม่รวมในยอดชำระ`
+                    : cart.length === 0
+                      ? delivery === 'pickup' && settings.pickupLocation
+                        ? `รับที่ ${settings.pickupLocation.name} หลังชำระเงิน · ให้ไรเดอร์มารับแทนได้`
+                        : 'ส่งหลังชำระเงิน'
+                      : delivery === 'pickup' && settings.pickupLocation
+                        ? `รับชุดวันใส่ที่ ${settings.pickupLocation.name} · ให้ไรเดอร์มารับแทนได้`
+                        : `ได้รับชุด ${settings.bufferDaysBefore} วันก่อนวันใส่`}
                   {' · '}ใช้วิธีเดียวกันทั้งตะกร้า
                 </p>
               </fieldset>
@@ -657,7 +675,13 @@ export default function CartPage() {
               )}
               {goodsLines.length > 0 && <Row label="ค่าสินค้า" value={formatBaht(goodsTotal)} />}
               <Row
-                label={delivery === 'ship' && shippingFeeVaries(settings) ? 'ค่าจัดส่ง (เริ่มต้น)' : 'ค่าจัดส่ง'}
+                label={
+                  delivery === 'rider'
+                    ? 'ค่าจัดส่ง (จ่ายไรเดอร์ตอนรับ)'
+                    : delivery === 'ship' && shippingFeeVaries(settings)
+                      ? 'ค่าจัดส่ง (เริ่มต้น)'
+                      : 'ค่าจัดส่ง'
+                }
                 value={formatBaht(shipping)}
               />
               <div className="flex items-center justify-between border-t border-dashed border-line-subtle pt-3">

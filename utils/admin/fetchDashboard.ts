@@ -129,8 +129,11 @@ export function dayDiff(fromISO: string, toISO: string): number {
 
 // วันที่ต้องส่งของออก: ลูกค้าต้องได้รับ (วันใช้งาน - buffer ก่อน) และ EMS ใช้ 1 วัน
 // รับเองที่ร้าน: เตรียมชุดให้พร้อมภายในวันใช้งาน (ลูกค้ามารับวันนั้น)
+// ไรเดอร์: ส่งถึงภายในวันเดียว → เรียกไรเดอร์วันที่ลูกค้าต้องได้รับ (Step 53)
 export function shipByDate(useDate: string, s: BookingSettings, method: DeliveryMethod = 'ship') {
-  return method === 'pickup' ? useDate : addDays(useDate, -s.bufferDaysBefore - 1)
+  if (method === 'pickup') return useDate
+  if (method === 'rider') return addDays(useDate, -bufferBefore(s, 'rider'))
+  return addDays(useDate, -s.bufferDaysBefore - 1)
 }
 
 // ช่วงที่ชุดถูกล็อก — ตรงกับ blocked_during ใน order_items (รับเองไม่มีวันขนส่งก่อนวันใช้งาน)

@@ -10,12 +10,12 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { CheckIcon, ImageIcon, PlusIcon, StarIcon } from '@phosphor-icons/react'
-import { addToCart, cartKeyOf, setCartDelivery, useCart } from '@/utils/customer/cart'
+import { addToCart, cartDelivery, cartKeyOf, setCartDelivery, useCart } from '@/utils/customer/cart'
 import { addGoods, useGoodsCart } from '@/utils/customer/goodsCart'
 import { fetchUnavailableDates, unavailableKey } from '@/utils/customer/fetchVariantSummaries'
 import { fetchPairings, type PairedProp, type Pairings } from '@/utils/customer/pairings'
 import type { ShopItem } from '@/utils/customer/shop'
-import type { DeliveryMethod } from '@/utils/customer/bookingSettings'
+import { DELIVERY_LABEL, type DeliveryMethod } from '@/utils/customer/bookingSettings'
 import { loginHref } from '@/utils/customer/authUser'
 import { formatBaht, formatThaiDate } from '@/utils/dateUtils'
 
@@ -97,8 +97,8 @@ export default function PairedItems({ costume, excludeProductIds, activeDate, re
     const v = p.variants[0]
     let result = addToCart(v.id, activeDate, rentalDays, delivery)
     if (result === 'mismatch') {
-      const label = delivery === 'pickup' ? 'รับเองที่ร้าน' : 'จัดส่ง'
-      const current = delivery === 'pickup' ? 'จัดส่ง' : 'รับเองที่ร้าน'
+      const label = DELIVERY_LABEL[delivery]
+      const current = DELIVERY_LABEL[cartDelivery()]
       if (!confirm(`ตะกร้าของคุณเป็นแบบ "${current}"\nเปลี่ยนทั้งตะกร้าเป็น "${label}" ไหม?`)) return
       setCartDelivery(delivery)
       result = addToCart(v.id, activeDate, rentalDays, delivery)

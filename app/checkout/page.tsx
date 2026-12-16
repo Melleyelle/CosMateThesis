@@ -24,11 +24,14 @@ import {
   fetchBookingSettings,
   getRentalTimeline,
   minStartOffset,
+  riderAreaOk,
+  riderAreaText,
+  riderFeeNote,
   shippingFee,
   type BookingSettings,
   type DeliveryMethod,
 } from '@/utils/customer/bookingSettings'
-import { isBangkokOnly, isBangkokProvince, type ShipCarrier } from '@/utils/tracking'
+import type { ShipCarrier } from '@/utils/tracking'
 import { isDateProblem, outOfStockId, translateRpcError } from '@/utils/bookingErrors'
 import { decodeGoods, removeGoods } from '@/utils/customer/goodsCart'
 import { fetchShopItemsByIds, type ShopItem } from '@/utils/customer/shop'
@@ -112,6 +115,8 @@ function CheckoutInner() {
   const [otherNameAccount, setOtherNameAccount] = useState<string | null>(null)
   const [note, setNote] = useState('')
   const [carrierChoice, setCarrierChoice] = useState<ShipCarrier | null>(null)
+  // ส่งด่วนไรเดอร์ (Step 53) · null = ตามที่เลือกมาจากหน้าชุด/ตะกร้า
+  const [riderChoice, setRiderChoice] = useState<boolean | null>(null)
   // ค่าเช่า/มัดจำตามชุดจริงตัวที่จะได้ (Step 25) ตามลำดับ requested · null = ใช้ราคาเริ่มต้นของไซส์
   const [quotes, setQuotes] = useState<(LineQuote | null)[] | null>(null)
   const [accepted, setAccepted] = useState(false)
@@ -226,17 +231,18 @@ function CheckoutInner() {
     }
   }, [requested, goodsReq, requestedDelivery])
 
-  // ร้านปิดรับเอง (ไม่มีข้อมูลร้าน) → จัดส่งเท่านั้น
-  const delivery: DeliveryMethod = settings.pickupLocation ? requestedDelivery : 'ship'
+  // ร้านปิดรับเอง (ไม่มีข้อมูลร้าน) → จัดส่ง
+  // ไรเดอร์เลือกได้เมื่อร้านเปิดและจังหวัดในที่อยู่อยู่ในพื้นที่ (คำนวณใหม่ทุกครั้งที่พิมพ์ · create_booking ตรวจซ้ำ)
+  const riderOk = settings.rider.enabled && riderAreaOk(settings, address.province)
+  const wantsRider = requestedDelivery !== 'pickup' && (riderChoice ?? requestedDelivery === 'rider')
+  const delivery: DeliveryMethod =
+    requestedDelivery === 'pickup' && settings.pickupLocation ? 'pickup' : wantsRider && riderOk ? 'rider' : 'ship'
+  // เลือกไรเดอร์มาแต่ที่อยู่นอกพื้นที่/ร้านปิดไรเดอร์ → ใช้ขนส่งแทน แล้วบอกเหตุผล
+  const riderBlocked = wantsRider && !riderOk
   const pickup = delivery === 'pickup' ? settings.pickupLocation : null
-  // ไรเดอร์ส่งด่วนเลือกได้เฉพาะที่อยู่ในกรุงเทพฯ (Step 46)
-  const inBangkok = isBangkokProvince(address.province)
-  const carrierOpen = (code: ShipCarrier) => !isBangkokOnly(code) || inBangkok
-  // ยังไม่เลือก, เจ้าที่เลือกถูกปิดไป หรือที่อยู่ไม่อยู่ในพื้นที่ → เจ้าแรกที่เลือกได้
-  const carrier =
-    settings.shipCarriers.find((c) => c.code === carrierChoice && carrierOpen(c.code)) ??
-    settings.shipCarriers.find((c) => carrierOpen(c.code)) ??
-    settings.shipCarriers[0]
+  const rider = delivery === 'rider'
+  // ยังไม่เลือก หรือเจ้าที่เลือกถูกปิดไป → เจ้าแรกที่เปิดอยู่
+  const carrier = settings.shipCarriers.find((c) => c.code === carrierChoice) ?? settings.shipCarriers[0]
   const shipping = shippingFee(settings, delivery, carrier.code)
   const recipientProblem = (a: Address) => (pickup ? contactProblem(a) : addressProblem(a))
 
@@ -272,7 +278,14 @@ function CheckoutInner() {
             : r.startDate < minStart
               ? pickup
                 ? `วันใช้งานกระชั้นเกินไป (รับวันนี้ได้ถ้าจองก่อน ${settings.pickupCutoffHour}:00)`
-                : `วันใช้งานกระชั้นเกินไป (ต้องจองล่วงหน้าอย่างน้อย ${minStartOffset(settings, 'ship')} วัน)`
+                : rider
+                  ? settings.rider.bufferDaysBefore === 0
+                    ? `วันใช้งานกระชั้นเกินไป (ส่งด่วนไรเดอร์ส่งวันนี้ได้ถ้าจองก่อน ${settings.pickupCutoffHour}:00)`
+                    : `วันใช้งานกระชั้นเกินไป (ส่งด่วนไรเดอร์ต้องจองล่วงหน้าอย่างน้อย ${settings.rider.bufferDaysBefore} วัน)`
+                  : `วันใช้งานกระชั้นเกินไป (ต้องจองล่วงหน้าอย่างน้อย ${minStartOffset(settings, 'ship')} วัน)` +
+                    (riderOk && r.startDate >= addDays(todayISO(), minStartOffset(settings, 'rider'))
+                      ? ' หรือเลือกส่งด่วนไรเดอร์ในส่วนการจัดส่ง'
+                      : '')
               : !sameOrderRound(r, requested[0])
                 ? 'ออเดอร์เดียวต้องใช้วันใส่และจำนวนวันเช่าเดียวกัน กรุณาจองรายการนี้เป็นออเดอร์ใหม่'
                 : null,
@@ -365,7 +378,7 @@ function CheckoutInner() {
       p_ship_postal_code: pickup ? null : address.postalCode,
       p_note: note.trim() || null,
       p_delivery_method: delivery,
-      p_ship_carrier: pickup ? null : carrier.code,
+      p_ship_carrier: delivery === 'ship' ? carrier.code : null,
     })
 
     if (error) {
@@ -632,18 +645,37 @@ function CheckoutInner() {
                 <FixedChoice label="รับเองที่ร้าน" />
               ) : (
                 <div role="radiogroup" aria-label="เลือกขนส่ง" className="grid gap-2">
-                  {/* ไรเดอร์โผล่ทันทีที่จังหวัดในที่อยู่เป็นกรุงเทพฯ (คำนวณใหม่ทุกครั้งที่พิมพ์) */}
-                  {settings.shipCarriers.filter((c) => carrierOpen(c.code)).map((c) => (
+                  {settings.shipCarriers.map((c) => (
                     <ShipChoice
                       key={c.code}
                       label={c.name}
-                      fee={c.fee}
-                      checked={c.code === carrier.code}
-                      hint={isBangkokOnly(c.code) ? 'ร้านเรียกไรเดอร์ไปส่งถึงที่อยู่ · ค่าส่งเหมาจ่าย' : undefined}
-                      onSelect={() => setCarrierChoice(c.code)}
+                      fee={formatBaht(c.fee)}
+                      checked={!rider && c.code === carrier.code}
+                      onSelect={() => {
+                        setCarrierChoice(c.code)
+                        setRiderChoice(false)
+                      }}
                     />
                   ))}
+                  {/* ไรเดอร์โผล่ทันทีที่จังหวัดในที่อยู่อยู่ในพื้นที่ (คำนวณใหม่ทุกครั้งที่พิมพ์) */}
+                  {riderOk && (
+                    <ShipChoice
+                      label="ส่งด่วนไรเดอร์"
+                      fee="จ่ายปลายทาง"
+                      checked={rider}
+                      hint={`${riderFeeNote(settings, hasRental ? 'ชุด' : 'สินค้า')} · ร้านส่งลิงก์ติดตามให้เมื่อไรเดอร์ออกเดินทาง`}
+                      onSelect={() => setRiderChoice(true)}
+                    />
+                  )}
                 </div>
+              )}
+              {riderBlocked && !pickup && (
+                <p role="status" className="mt-2 flex gap-1.5 rounded-xl bg-[#FFF3B0] px-3 py-2 text-base text-[#263544]">
+                  <WarningCircleIcon size={14} className="mt-1 flex-shrink-0" />
+                  {settings.rider.enabled
+                    ? `ส่งด่วนไรเดอร์ส่งได้เฉพาะ ${riderAreaText(settings)} ที่อยู่นี้จึงใช้ขนส่งแทน`
+                    : 'ร้านปิดส่งด่วนไรเดอร์ชั่วคราว จึงใช้ขนส่งแทน'}
+                </p>
               )}
             </div>
             <div>
@@ -834,7 +866,9 @@ function CheckoutInner() {
                       <p className="text-base text-[#263544]/60">
                         {pickup
                           ? `รับชุดที่ร้าน ${formatThaiDateLong(l.timeline.receiveDate)}`
-                          : `ชุดถึงมือคุณ ${formatThaiDateLong(l.timeline.receiveDate)} (ไม่นับวันเช่า)`}
+                          : rider
+                            ? `ไรเดอร์ส่งถึง ${formatThaiDateLong(l.timeline.receiveDate)}`
+                            : `ชุดถึงมือคุณ ${formatThaiDateLong(l.timeline.receiveDate)} (ไม่นับวันเช่า)`}
                       </p>
                     </div>
                   )}
@@ -898,7 +932,15 @@ function CheckoutInner() {
               </>
             )}
             {goodsLines.length > 0 && <PriceRow label="ค่าสินค้า" value={goodsTotal} />}
-            <PriceRow label={pickup ? 'ค่าจัดส่ง (รับเองที่ร้าน)' : `ค่าจัดส่ง (${carrier.name})`} value={shipping} />
+            <PriceRow
+              label={pickup ? 'ค่าจัดส่ง (รับเองที่ร้าน)' : rider ? 'ค่าจัดส่ง (ส่งด่วนไรเดอร์)' : `ค่าจัดส่ง (${carrier.name})`}
+              value={shipping}
+            />
+            {rider && (
+              <div>
+                <dd className="text-sm text-[#263544]/60">{riderFeeNote(settings, hasRental ? 'ชุด' : 'สินค้า')} ไม่รวมในยอดนี้</dd>
+              </div>
+            )}
             <div className="flex items-center justify-between border-t border-dashed border-line-subtle pt-3">
               <dt className="font-bold text-[#263544]">ยอดชำระทั้งหมด</dt>
               <dd className="text-3xl font-extrabold text-brand">{formatBaht(grandTotal)}</dd>
@@ -1038,7 +1080,7 @@ function ShipChoice({
   onSelect,
 }: {
   label: string
-  fee: number
+  fee: string
   checked: boolean
   disabled?: boolean
   hint?: string
@@ -1071,7 +1113,7 @@ function ShipChoice({
         <span className="block text-base font-semibold text-[#263544]">{label}</span>
         {hint && <span className="block text-sm text-[#263544]/60">{hint}</span>}
       </span>
-      <span className="text-base font-semibold tabular-nums text-[#263544]">{formatBaht(fee)}</span>
+      <span className="text-base font-semibold tabular-nums text-[#263544]">{fee}</span>
     </button>
   )
 }

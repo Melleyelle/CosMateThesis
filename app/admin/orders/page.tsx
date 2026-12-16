@@ -348,6 +348,11 @@ function AdminOrdersInner() {
                                   รับที่ร้าน
                                 </span>
                               )}
+                              {o.deliveryMethod === 'rider' && (
+                                <span className="ml-2 rounded-full border border-line px-1.5 py-px text-[11px] font-semibold text-secondary">
+                                  ไรเดอร์
+                                </span>
+                              )}
                             </span>
                             <span className="truncate text-sm text-secondary">{item}</span>
                           </>

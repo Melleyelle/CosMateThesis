@@ -24,7 +24,12 @@ function deliveryStorageKey(): string | null {
 }
 
 export function parseDelivery(value: unknown): DeliveryMethod {
-  return value === 'pickup' ? 'pickup' : 'ship'
+  return value === 'pickup' || value === 'rider' ? value : 'ship'
+}
+
+// วิธีรับของที่ตะกร้าใช้อยู่ (ใช้ถามก่อนเปลี่ยนทั้งตะกร้า)
+export function cartDelivery(): DeliveryMethod {
+  return readDelivery()
 }
 
 function readDelivery(): DeliveryMethod {
