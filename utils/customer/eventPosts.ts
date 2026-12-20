@@ -2,8 +2,8 @@ import { createClient } from '@/utils/client'
 import { shrinkImage } from '@/utils/shrinkImage'
 import { eventErrorMessage, eventImageUrl } from '@/utils/customer/events'
 
-// โพสต์ความประทับใจในงานที่จบแล้ว (Step 35) — ข้อความ ≤ 280 + รูป 0–4 · ตอบกลับชั้นเดียว · ไลก์ได้ทั้งโพสต์และคำตอบ
-// เขียนผ่าน RPC (เช็กงานจบแล้ว ขอบเขตรูป ชื่อผู้โพสต์ฝั่งฐานข้อมูล) · ลบของตัวเองตรง ๆ ผ่าน RLS
+// โพสต์ความประทับใจในงานที่เริ่มแล้ว (Step 35 · Step 54 โพสต์ได้ตั้งแต่วันเริ่มงาน) — ข้อความ ≤ 280 + รูป 0–4 · ตอบกลับชั้นเดียว · ไลก์ได้ทั้งโพสต์และคำตอบ
+// เขียนผ่าน RPC (เช็กงานเริ่มแล้ว ขอบเขตรูป ชื่อผู้โพสต์ฝั่งฐานข้อมูล) · ลบของตัวเองตรง ๆ ผ่าน RLS
 
 export const MAX_POST_LENGTH = 280
 export const MAX_POST_IMAGES = 4

@@ -159,15 +159,20 @@ function CostumeGridCardV2({
         )}
         {/* ไซส์ที่พอดีกับสัดส่วนลูกค้า — สีสำเร็จ + ไอคอน + ข้อความ (ไม่ใช้สีอย่างเดียว) */}
         {fitSizes && fitSizes.length > 0 && (
-          <span className={`absolute left-2 top-2 inline-flex ${costume.isNewCostume ? 'max-w-[calc(100%-6.5rem)]' : 'max-w-[calc(100%-1rem)]'} items-center gap-1 rounded-full border border-line bg-success-subtle px-2 py-0.5 text-caption font-bold text-success`}>
+          <span className={`absolute left-2 top-2 inline-flex ${costume.isNewCostume ? 'max-w-[calc(100%-6.5rem)]' : 'max-w-[calc(100%-1rem)]'} items-center gap-1 rounded-full border border-line px-2 py-0.5 text-caption font-bold ${gumroad ? 'bg-ok text-ink' : 'bg-success-subtle text-success'}`}>
             <CheckCircleIcon size={14} weight="fill" className="flex-shrink-0" aria-hidden />
             <span className="truncate">ไซส์ {fitSizes.join(', ')} พอดีกับคุณ</span>
           </span>
         )}
         {/* Step 49 · ชุดใหม่ = ยังไม่คืนทุน ลูกค้าใหม่อาจใช้มัดจำสมาชิกใหม่ (บอกรายละเอียดในหน้าชุด) */}
         {costume.isNewCostume && (
-          <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full border border-line bg-surface/90 px-2 py-0.5 text-caption font-bold text-ink backdrop-blur-sm">
-            <SparkleIcon size={14} weight="fill" className="flex-shrink-0 text-brand" aria-hidden />
+          // v4: ป้าย "ใหม่" = พื้น brand-mid ตัว ink (7.1:1)
+          <span
+            className={`absolute right-2 top-2 inline-flex items-center gap-1 rounded-full border border-line px-2 py-0.5 text-caption font-bold text-ink ${
+              gumroad ? 'bg-brand-mid' : 'bg-surface/90 backdrop-blur-sm'
+            }`}
+          >
+            <SparkleIcon size={14} weight="fill" className={`flex-shrink-0 ${gumroad ? 'text-ink' : 'text-brand'}`} aria-hidden />
             ชุดใหม่
           </span>
         )}
@@ -203,7 +208,8 @@ function CostumeGridCardV2({
         <div className="mt-1 h-6">{sizes && <SizeStockChips sizes={sizes} max={3} />}</div>
         {/* การ์ดแคบบนมือถือ: คะแนนตกลงบรรทัดใหม่แทนการบีบราคา */}
         <div className="mt-auto flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 pt-2">
-          <p className="text-h3 font-bold text-brand">
+          {/* v4: brand เป็นตัวอักษรได้เฉพาะ ≥ 24px → ราคา 16px ใช้ brand-strong (5.5:1) */}
+          <p className={`text-h3 font-bold ${gumroad ? 'text-brand-strong' : 'text-brand'}`}>
             {priceLabel(costume.minPrice)}
           </p>
           {/* แสดงทุกการ์ดให้เนื้อหาเท่ากัน · ยังไม่มีรีวิว = 0.0 (0) ดาวสีเดียวกัน */}

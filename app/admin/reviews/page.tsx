@@ -166,7 +166,7 @@ export default function AdminReviewsPage() {
               >
                 <div className="flex flex-wrap items-start gap-3">
                   <div className="min-w-0 flex-1">
-                    <Link href={`/costumes/${r.productId}#reviews`} target="_blank" className="font-semibold text-[#263544] hover:text-[#C92D67]">
+                    <Link href={`/costumes/${r.productId}#reviews`} target="_blank" className="font-semibold text-[#263544] hover:text-brand-strong">
                       {r.productName}
                     </Link>
                     <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#6B7280]">
@@ -216,8 +216,8 @@ export default function AdminReviewsPage() {
                 )}
 
                 {r.adminReply && replyOpen !== r.id && (
-                  <div className="mt-3 rounded-xl border-l-4 border-[#E5457F] bg-[#FFFAFC] px-3 py-2 text-sm text-[#5B6472]">
-                    <span className="text-xs font-bold text-[#E5457F]">ร้านตอบกลับ: </span>
+                  <div className="mt-3 rounded-xl border-l-4 border-brand bg-brand-tint/50 px-3 py-2 text-sm text-[#5B6472]">
+                    <span className="text-xs font-bold text-brand-strong">ร้านตอบกลับ: </span>
                     {r.adminReply}
                   </div>
                 )}
@@ -230,7 +230,7 @@ export default function AdminReviewsPage() {
                       value={replyDraft[r.id] ?? ''}
                       onChange={(e) => setReplyDraft((d) => ({ ...d, [r.id]: e.target.value }))}
                       placeholder="ขอบคุณลูกค้า หรือชี้แจงปัญหาอย่างสุภาพ (ลบข้อความทั้งหมดแล้วบันทึก = ลบคำตอบ)"
-                      className="w-full rounded-xl border border-[#D5D9E0] px-3 py-2 text-sm outline-none focus:border-[#E5457F] focus:ring-2 focus:ring-[#E5457F]/15"
+                      className="w-full rounded-xl border border-[#D5D9E0] px-3 py-2 text-sm outline-none focus:border-focus focus:ring-2 focus:ring-focus/20"
                     />
                     <div className="mt-2 flex gap-2">
                       <button

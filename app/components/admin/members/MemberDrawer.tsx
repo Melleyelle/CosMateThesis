@@ -128,7 +128,7 @@ export default function MemberDrawer({ member, isSelf, nameOf, onChanged, onClos
           {member.avatarUrl ? (
             <img src={member.avatarUrl} alt="" className="h-12 w-12 flex-shrink-0 rounded-full object-cover" />
           ) : (
-            <span className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-[#FDE3EE] text-lg font-bold uppercase text-[#E5457F]">
+            <span className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-brand-tint text-lg font-bold uppercase text-brand-strong">
               {(name || member.email || '?').charAt(0)}
             </span>
           )}

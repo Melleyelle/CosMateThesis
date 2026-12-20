@@ -230,7 +230,6 @@ export default function ConsumablesPage() {
                           <p className="truncate font-medium text-[#263544]">{c.name}</p>
                           <p className="text-xs text-[#6B7280]">
                             {c.category ?? 'ไม่มีหมวด'}
-                            {c.hygiene && ' · แกะแล้วคืนไม่ได้'}
                           </p>
                         </div>
                       </div>

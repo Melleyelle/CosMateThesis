@@ -175,9 +175,9 @@ export default function EventDetailPage() {
                 />
               )}
             </div>
-            {past && (
+            {(past || ongoing) && (
               <a href="#posts" className="mt-3 block text-body-sm font-semibold text-brand-strong hover:underline">
-                ไปงานนี้มา? แชร์รูปและความประทับใจของคุณ ↓
+                {past ? 'ไปงานนี้มา?' : 'อยู่ที่งานตอนนี้?'} แชร์รูปและความประทับใจของคุณ ↓
               </a>
             )}
 
@@ -213,7 +213,8 @@ export default function EventDetailPage() {
               )}
             </section>
 
-            {past && (
+            {/* โพสต์ได้ตั้งแต่วันเริ่มงาน ไม่ต้องรอจบงาน (Step 54) */}
+            {(past || ongoing) && (
               <div className="mt-10 border-t border-line-subtle pt-8">
                 <EventPosts eventId={event.id} canPost />
               </div>

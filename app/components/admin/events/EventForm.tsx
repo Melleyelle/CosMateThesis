@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { CheckCircleIcon, EyeIcon, EyeSlashIcon, ImageIcon, TrashIcon } from '@phosphor-icons/react'
 import { EmptyState, Panel, primaryButtonClass } from '@/app/components/admin/ui'
-import { FormDateField, FormField, FormTextArea } from '@/app/components/admin/costume-form/FormFields'
+import { FormDateField, FormField, FormTextArea, RequiredMark } from '@/app/components/admin/costume-form/FormFields'
 import {
   deleteEvent,
   EMPTY_EVENT_INPUT,
@@ -95,7 +95,7 @@ export default function EventForm({
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
         {/* ---------- คอลัมน์หลัก ---------- */}
         <div className="space-y-6 lg:col-span-2">
-          <Panel title="ข้อมูลงาน" description="ช่องที่มี * ต้องกรอก">
+          <Panel title="ข้อมูลงาน" description={<>ช่องที่มี<RequiredMark /> ต้องกรอก</>}>
             <div className="space-y-4">
               <FormField
                 id="ev-name"
@@ -197,7 +197,7 @@ export default function EventForm({
                 form.coverImageUrl
                   ? 'border-[#E4E3EA] bg-[#F4F4F6]'
                   : dragOver
-                    ? 'border-dashed border-[#E5457F] bg-[#FDEEF3]'
+                    ? 'border-dashed border-brand bg-brand-tint'
                     : 'border-dashed border-[#C9CED6] bg-[#FAFAFC] hover:border-[#9AA3AF]'
               }`}
             >
@@ -228,9 +228,9 @@ export default function EventForm({
                   type="button"
                   onClick={() => fileRef.current?.click()}
                   disabled={uploading}
-                  className="flex h-full w-full flex-col items-center justify-center gap-2 rounded-xl text-[#5B6472] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#E5457F]"
+                  className="flex h-full w-full flex-col items-center justify-center gap-2 rounded-xl text-[#5B6472] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
                 >
-                  <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#E5457F] ring-1 ring-[#E4E3EA]">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-brand-strong ring-1 ring-[#E4E3EA]">
                     <ImageIcon size={22} />
                   </span>
                   <span className="text-sm font-medium text-[#263544]">{uploading ? 'กำลังอัปโหลด…' : 'เพิ่มรูปปก'}</span>
@@ -262,8 +262,8 @@ export default function EventForm({
                     return (
                       <label
                         key={label}
-                        className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#E5457F]/40 ${
-                          on ? 'border-[#E5457F] bg-[#FDEEF3]' : 'border-[#D5D9E0] hover:border-[#9AA3AF]'
+                        className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus/40 ${
+                          on ? 'border-ink bg-brand-tint' : 'border-[#D5D9E0] hover:border-[#9AA3AF]'
                         }`}
                       >
                         <input
@@ -454,7 +454,7 @@ function EventTypePicker({ value, onChange }: { value: string | null; onChange: 
             return (
               <label
                 key={id ?? 'none'}
-                className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#E5457F]/40 ${
+                className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus/40 ${
                   on ? 'border-[#263544] bg-[#FAFAF9]' : 'border-[#D5D9E0] hover:border-[#9AA3AF]'
                 }`}
               >

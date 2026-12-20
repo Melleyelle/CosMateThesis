@@ -100,7 +100,7 @@ export default function LoginPage() {
             type="submit"
             disabled={loading}
             // ปุ่มหลัก design v2: เส้น 1px · ยก + เงาแข็งเฉพาะตอน hover (.lift)
-            className="lift focus-ring rounded-full border border-ink bg-brand px-14 py-3 text-base font-bold text-white active:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-40"
+            className="lift lift-cta focus-ring min-h-12 rounded-full border-[1.5px] border-ink bg-brand px-14 py-3 text-[19px] font-bold text-on-brand active:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-40"
           >
             {loading ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ'}
           </button>

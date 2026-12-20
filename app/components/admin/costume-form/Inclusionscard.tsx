@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { LabelText } from './FormFields'
 import { createClient } from '@/utils/client'
 import SectionCard from './Sectioncard'
 import ImageUploadTile from './ImageUploadTile'
@@ -20,7 +21,7 @@ const RENT_MODES: { value: PieceRentMode; label: string }[] = [
 ]
 
 const selectClass =
-  'w-full rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-[#E5457F] focus:ring-2 focus:ring-[#E5457F]/15'
+  'w-full rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-focus focus:ring-2 focus:ring-focus/20'
 
 // สินค้ารองเท้าในคลัง (size_system = shoes) ที่เลือกเป็น "รองเท้าที่มากับชุด" ได้
 type ShoeOption = { id: string; name: string; coverImageUrl: string | null; minPrice: number | null; active: boolean }
@@ -143,7 +144,7 @@ export default function InclusionsCard({ inclusions, onChange, excludeProductId 
                     onChange={(e) => updateInclusion(item.id, { name: e.target.value })}
                     placeholder={`ชื่อชิ้นส่วนที่ ${index + 1} เช่น เสื้อคลุม`}
                     aria-label={`ชื่อชิ้นส่วนที่ ${index + 1}`}
-                    className="min-w-0 flex-1 rounded-xl border border-gray-300 px-4 py-2.5 text-sm text-gray-900 outline-none placeholder:text-gray-400 focus:border-[#E5457F] focus:ring-2 focus:ring-[#E5457F]/15"
+                    className="min-w-0 flex-1 rounded-xl border border-gray-300 px-4 py-2.5 text-sm text-gray-900 outline-none placeholder:text-gray-400 focus:border-focus focus:ring-2 focus:ring-focus/20"
                   />
                   <button
                     type="button"
@@ -226,7 +227,7 @@ export default function InclusionsCard({ inclusions, onChange, excludeProductId 
                       type="checkbox"
                       checked={item.noSubstitute}
                       onChange={(e) => updateInclusion(item.id, { noSubstitute: e.target.checked })}
-                      className="mt-0.5 h-4 w-4 shrink-0 accent-[#E5457F]"
+                      className="mt-0.5 h-4 w-4 shrink-0 accent-brand-strong"
                     />
                     <span>
                       หาของแทนไม่ได้
@@ -287,7 +288,9 @@ function MoneyField({
   return (
     <label className="block min-w-0">
       <span className="mb-1 flex items-baseline justify-between gap-2 text-xs">
-        <span className="font-medium text-gray-600">{label}</span>
+        <span className="font-medium text-gray-600">
+          <LabelText label={label} />
+        </span>
         <span className="truncate text-gray-400">{hint}</span>
       </span>
       <span className="relative block">
@@ -299,7 +302,7 @@ function MoneyField({
           onChange={(e) => onChange(e.target.value.replace(/[^0-9.]/g, ''))}
           disabled={disabled}
           placeholder="0"
-          className="w-full rounded-xl border border-gray-300 py-2.5 pl-7 pr-3 text-right text-sm text-gray-900 outline-none placeholder:text-gray-300 focus:border-[#E5457F] focus:ring-2 focus:ring-[#E5457F]/15 disabled:bg-gray-50 disabled:text-gray-300"
+          className="w-full rounded-xl border border-gray-300 py-2.5 pl-7 pr-3 text-right text-sm text-gray-900 outline-none placeholder:text-gray-300 focus:border-focus focus:ring-2 focus:ring-focus/20 disabled:bg-gray-50 disabled:text-gray-300"
         />
       </span>
     </label>

@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { CameraIcon, ImageIcon, SpinnerGapIcon, XIcon } from '@phosphor-icons/react'
 import { StarInput } from './StarRating'
+import { RequiredMark } from '@/app/components/admin/costume-form/FormFields'
 import { SIZE_FIT_LABEL, submitConsumableReview, submitReview, uploadReviewImage, type SizeFit } from '@/utils/customer/reviews'
 import { translateRpcError } from '@/utils/bookingErrors'
 
@@ -137,7 +138,7 @@ export default function ReviewForm({ orderItemId, purchaseId, productName, size,
 
         <section className="mt-5">
           <p className="mb-2 text-base font-semibold text-[#263544]">
-            ความพึงพอใจโดยรวม <span className="text-[#E5457F]">*</span>
+            ความพึงพอใจโดยรวม<RequiredMark />
           </p>
           <StarInput value={rating} onChange={setRating} />
         </section>

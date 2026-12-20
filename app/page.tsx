@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import {
@@ -13,6 +13,7 @@ import {
   MapPinIcon,
   MaskHappyIcon,
   PackageIcon,
+  SparkleIcon,
   WalletIcon,
 } from '@phosphor-icons/react'
 import CustomerLayout from '@/app/components/customer/CustomerLayout'
@@ -82,27 +83,28 @@ export default function HomePage() {
 
   return (
     <CustomerLayout>
-      {/* design v2 (design-system.md): เส้น 1px · เงาแข็งเฉพาะตอน hover (.lift) · ตัวห่อนี้ไม่มี position จึงไม่กระทบ layout หรือ z-index ของตัวละครบนแบนเนอร์ */}
-      <div className="theme-v2">
+      {/* design v4 (design-system-v4.md): ขาวดำเป็นโครง ม่วงเป็นจุดเน้น · เงาแข็งเฉพาะตอน hover (.lift) · ตัวห่อนี้ไม่มี position จึงไม่กระทบ layout หรือ z-index ของตัวละครบนแบนเนอร์ */}
+      <div className="theme-v2 text-ink">
       {/* ===== Banner ===== */}
-      {/* จอใหญ่: ปีกตัวละครล้นขอบการ์ดขึ้นไปทับขอบล่าง navbar เป็นลูกเล่น (เฉพาะตอนอยู่บนสุดของหน้า) */}
+      {/* จอใหญ่: ปีกตัวละครล้นขอบการ์ดขึ้นไปทับขอบล่าง navbar เป็นลูกเล่น (เฉพาะตอนอยู่บนสุดของหน้า)
+          พื้นม่วงอ่อน brand-soft = "พื้นรูปหลัก" ของ v4 · ขอบ ink 1px ให้เข้าชุดกับการ์ดอื่น */}
       <section className="relative">
-        <div className="relative rounded-[28px] bg-gradient-to-b from-[#FBDDE8] via-[#FCE8EF] to-[#FEF6F9] lg:min-h-[436px]">
-          <div className="dot-field absolute inset-0 rounded-[28px] opacity-70" aria-hidden="true" />
+        <div className="relative rounded-[28px] border border-line bg-gradient-to-b from-brand-soft to-brand-tint lg:min-h-[436px]">
+          <div className="dot-field absolute inset-0 rounded-[28px] opacity-60" aria-hidden="true" />
 
           {/* ประกายวิบวับรอบตัวละคร */}
-          <span className="twinkle absolute right-[46%] top-[18%] hidden text-2xl text-[#E5457F] lg:block" style={delay(0)} aria-hidden="true">✦</span>
-          <span className="twinkle absolute right-[6%] top-[12%] hidden text-lg text-[#F5B400] lg:block" style={delay(700)} aria-hidden="true">✦</span>
-          <span className="twinkle absolute bottom-[22%] right-[50%] hidden text-base text-[#8B6FD6] lg:block" style={delay(1400)} aria-hidden="true">✦</span>
+          <SparkleIcon weight="fill" size={26} className="twinkle absolute right-[46%] top-[18%] hidden text-surface lg:block" style={delay(0)} aria-hidden />
+          <SparkleIcon weight="fill" size={20} className="twinkle absolute right-[6%] top-[12%] hidden text-brand-strong lg:block" style={delay(700)} aria-hidden />
+          <SparkleIcon weight="fill" size={16} className="twinkle absolute bottom-[22%] right-[50%] hidden text-ink lg:block" style={delay(1400)} aria-hidden />
 
           {/* จอเล็ก: ข้อความจัดกลางกล่อง / จอใหญ่: ชิดซ้ายคู่กับตัวละครด้านขวา */}
           <div className="relative z-10 px-6 pt-10 text-center sm:px-12 sm:pt-14 lg:max-w-[52%] lg:px-16 lg:pb-14 lg:pt-16 lg:text-left">
-            <h1 className="text-[32px] font-bold leading-[1.35] text-[#263544] sm:text-[48px]">
-              <span className="rise block text-[#E5457F]" style={delay(0)}>เลือกตัวละครที่ใช่</span>
+            <h1 className="text-[32px] font-bold leading-[1.35] text-ink sm:text-[48px]">
+              <span className="rise block font-extrabold" style={delay(0)}>เลือกตัวละครที่ใช่</span>
               <span className="rise block" style={delay(120)}>พร้อมออกไปสนุกกับ</span>
               <span className="rise block" style={delay(240)}>งานอีเวนต์ของคุณ</span>
             </h1>
-            <p className="rise mx-auto mt-4 max-w-sm text-base leading-relaxed text-[#263544]/85 lg:mx-0" style={delay(380)}>
+            <p className="rise mx-auto mt-4 max-w-sm text-base leading-relaxed text-ink lg:mx-0" style={delay(380)}>
               เช่าชุดคอสเพลย์ ชุดแฟนซี และพร็อพที่ใช่
               <br />
               พร้อมไปสนุกกับทุกโมเมนต์ของคุณ
@@ -110,13 +112,13 @@ export default function HomePage() {
             <div className="rise mt-8 flex flex-wrap justify-center gap-4 lg:justify-start" style={delay(500)}>
               <Link
                 href="/costumes"
-                className="lift focus-ring inline-flex h-14 items-center rounded-full border border-line bg-brand px-9 text-base font-bold text-white active:bg-brand-strong"
+                className={`${ctaClass} h-14 px-9`}
               >
                 ไปสำรวจชุด
               </Link>
               <a
                 href="#pick-for-you"
-                className="lift focus-ring inline-flex h-14 items-center rounded-full border border-line bg-surface px-8 text-base font-semibold text-ink"
+                className={`${secondaryClass} h-14 px-8`}
               >
                 ช่วยเลือกชุดให้คุณ
               </a>
@@ -156,14 +158,14 @@ export default function HomePage() {
       <section id="pick-for-you" className="mt-20 scroll-mt-28">
         <Reveal>
           <div className="relative text-center">
-            <h2 className="text-2xl font-bold text-[#263544] sm:text-3xl">
-              ยังไม่รู้จะคอสอะไรให้ <span className="text-[#E5457F]">CosMate ช่วยเลือก!</span>
+            <h2 className="text-2xl font-bold text-ink sm:text-3xl">
+              ยังไม่รู้จะคอสอะไรให้ <span className="text-brand">CosMate ช่วยเลือก!</span>
             </h2>
-            <p className="mt-1 text-base text-[#263544]/70">
+            <p className="mt-1 text-base text-secondary">
               ตอบคำถามสั้น ๆ หรือสุ่มตัวละครใหม่ แล้วค้นพบชุดที่เหมาะกับคุณ
             </p>
             <Image
-              src="/images/page-top.png"
+              src="/images/page-top-v4.png"
               alt=""
               width={490}
               height={852}
@@ -175,7 +177,7 @@ export default function HomePage() {
         <div className="relative z-10 mt-8 grid gap-5 md:grid-cols-2">
           <Reveal delay={0}>
             <PickCard
-              image="/images/banner-quiz.png"
+              image="/images/banner-quiz-v4.png"
               title={['ทำ Quiz', 'ค้นหาชุดที่ใช่!']}
               cta="เริ่มทำ Quiz"
               onClick={() => setQuizOpen(true)}
@@ -183,7 +185,7 @@ export default function HomePage() {
           </Reveal>
           <Reveal delay={120}>
             <PickCard
-              image="/images/banner-gashapon.png"
+              image="/images/banner-gashapon-v4.png"
               title={['ใช้ดวงสุ่มกาชาปอง', 'ลุ้นชุดที่จะออกมา!']}
               cta="สุ่มกาชาปอง"
               onClick={() => setGachaOpen(true)}
@@ -197,13 +199,15 @@ export default function HomePage() {
       {/* ===== วิธีการเช่า: เส้นทางซิกแซก ===== */}
       <section id="how-it-works" className="mt-24 scroll-mt-28">
         <Reveal className="text-center">
-          <h2 className="text-2xl font-bold text-[#E5457F] sm:text-3xl">เช่าชุดกับ CosMate ใน 4 สเต็ป</h2>
-          <p className="mt-1 text-xl font-medium text-[#263544]/45 sm:text-2xl">ง่ายกว่าที่คิด</p>
+          <h2 className="text-2xl font-bold text-ink sm:text-3xl">
+            เช่าชุดกับ CosMate ใน <span className="text-brand">4 สเต็ป</span>
+          </h2>
+          <p className="mt-1 text-xl font-medium text-muted sm:text-2xl">ง่ายกว่าที่คิด</p>
         </Reveal>
 
         <div className="relative mt-12">
           <svg
-            className="absolute inset-x-0 top-0 hidden h-32 w-full text-[#E5457F]/40 lg:block"
+            className="absolute inset-x-0 top-0 hidden h-32 w-full text-brand-mid lg:block"
             viewBox="0 0 1000 128"
             preserveAspectRatio="none"
             aria-hidden="true"
@@ -222,15 +226,16 @@ export default function HomePage() {
             {steps.map((step, i) => (
               <li key={step.title} className={i % 2 === 1 ? 'lg:mt-16' : ''}>
                 <Reveal delay={i * 140}>
-                  <div className="group flex flex-col items-center text-center">
-                    <span className="flex h-16 w-16 items-center justify-center rounded-2xl border border-line bg-white text-[#E5457F] transition duration-300 group-hover:-rotate-12">
-                      <step.icon size={30} weight="duotone" />
+                  {/* ไม่ใช่ปุ่ม จึงวางราบ ไม่มี hover (v4: เงา/การขยับ = กดได้เท่านั้น) */}
+                  <div className="flex flex-col items-center text-center">
+                    <span className="flex h-16 w-16 items-center justify-center rounded-full bg-sunken text-ink">
+                      <step.icon size={30} weight="regular" />
                     </span>
-                    <span className="mt-4 text-4xl font-extrabold leading-none text-[#E5457F] transition duration-300 group-hover:scale-110">
+                    <span className="mt-4 text-4xl font-extrabold leading-none text-brand tabular-nums">
                       0{i + 1}
                     </span>
-                    <p className="mt-3 text-lg font-bold text-[#263544]">{step.title}</p>
-                    <p className="mt-1 max-w-[240px] text-base leading-relaxed text-[#263544]/65">{step.text}</p>
+                    <p className="mt-3 text-lg font-bold text-ink">{step.title}</p>
+                    <p className="mt-1 max-w-[240px] text-base leading-relaxed text-secondary">{step.text}</p>
                   </div>
                 </Reveal>
               </li>
@@ -244,7 +249,7 @@ export default function HomePage() {
         {/* ลำดับสายตา: หัวข้อ → รายการงาน → Facebook · มาสคอตแสดงเฉพาะจอใหญ่ รายการชิดขอบขวาของหน้า */}
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center">
           <Image
-            src="/images/dec-1.png"
+            src="/images/dec-1-v4.png"
             alt=""
             width={432}
             height={868}
@@ -254,17 +259,8 @@ export default function HomePage() {
           <div className="min-w-0">
             <Reveal>
               <div className="mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-                <div>
-                  <p className="text-base font-semibold text-[#E5457F]">ปฏิทินสายคอส</p>
-                  <h2 className="mt-1 text-2xl font-bold text-[#263544] sm:text-3xl">อีเวนต์ที่กำลังจะมาถึง</h2>
-                </div>
-                <Link
-                  href="/events"
-                  className="group inline-flex items-center gap-1 text-base font-semibold text-[#E5457F]"
-                >
-                  ดูอีเวนต์เพิ่มเติม
-                  <ArrowRightIcon size={16} className="transition group-hover:translate-x-1" />
-                </Link>
+                <h2 className="text-2xl font-bold text-ink sm:text-3xl">อีเวนต์ที่กำลังจะมาถึง</h2>
+                <SeeAllLink href="/events">ดูอีเวนต์เพิ่มเติม</SeeAllLink>
               </div>
             </Reveal>
 
@@ -300,7 +296,7 @@ export default function HomePage() {
             <Reveal className="mt-4 flex justify-end">
               <button
                 type="button"
-                className="lift focus-ring inline-flex w-full items-center justify-center gap-2 rounded-full border border-line bg-surface px-5 py-2.5 text-base font-semibold text-ink sm:w-auto"
+                className={`${secondaryClass} min-h-11 w-full gap-2 px-5 sm:w-auto`}
               >
                 <FacebookLogoIcon size={22} weight="fill" className="text-[#1877F2]" />
                 ติดตามข่าวสารบน Facebook
@@ -314,17 +310,8 @@ export default function HomePage() {
       <section className="mt-24">
         <Reveal>
           <div className="mb-6 flex items-end justify-between gap-4">
-            <div>
-              <p className="text-base font-semibold text-[#E5457F]">เพิ่งเข้าร้าน</p>
-              <h2 className="mt-1 text-2xl font-bold text-[#263544] sm:text-3xl">ชุดมาใหม่</h2>
-            </div>
-            <Link
-              href="/costumes"
-              className="group inline-flex items-center gap-1 text-base font-semibold text-[#E5457F]"
-            >
-              ดูทั้งหมด
-              <ArrowRightIcon size={16} className="transition group-hover:translate-x-1" />
-            </Link>
+            <h2 className="text-2xl font-bold text-ink sm:text-3xl">ชุดมาใหม่</h2>
+            <SeeAllLink href="/costumes">ดูทั้งหมด</SeeAllLink>
           </div>
         </Reveal>
         {loading ? (
@@ -342,7 +329,7 @@ export default function HomePage() {
           </div>
         ) : latest.length === 0 ? (
           <EmptyState
-            className="rounded-2xl bg-white"
+            className="rounded-card border border-line bg-surface"
             title="ชุดสวย ๆ กำลังเดินทางมา"
             description="ร้านกำลังเตรียมชุดใหม่ให้เลือกอยู่ แวะกลับมาดูอีกทีเร็ว ๆ นี้นะ"
           />
@@ -371,49 +358,63 @@ const CATEGORIES = [
     title: 'ชุดคอสเพลย์',
     text: 'ชุดตัวละครอนิเมะ เกม หรือซีรีส์แบบครบเซ็ต',
     icon: DressIcon,
-    bg: 'bg-[#FDE3EE]',
   },
   {
     href: '/costumes?category=fancy',
     title: 'ชุดแฟนซี',
     text: 'ชุดสำหรับปาร์ตี้ธีมบริษัทหรืองานอีเวนต์',
     icon: MaskHappyIcon,
-    bg: 'bg-[#FFF3B0]',
   },
   {
     href: '/costumes?category=props_shoes',
     title: 'พร็อพเสริม / รองเท้า',
     text: 'จัดเต็มทุกลุคด้วยพร็อพเสริมของร้านเรา',
     icon: HighHeelIcon,
-    bg: 'bg-[#EDE6FA]',
   },
 ]
 
+// ปุ่มตาม v4 ข้อ 3 · CTA: พื้นม่วง ขอบ 1.5px ตัวขาวหนา 19px (ตัวขาวบน brand ต้อง ≥ 19px) · กดค้าง = brand-strong
+const ctaClass =
+  'lift lift-cta focus-ring inline-flex items-center justify-center rounded-full border-[1.5px] border-ink bg-brand text-[19px] font-bold text-on-brand active:bg-brand-strong'
+// ปุ่มรอง: พื้นขาว ขอบ 1.5px · กดค้าง = sunken
+const secondaryClass =
+  'lift focus-ring inline-flex items-center justify-center rounded-full border-[1.5px] border-ink bg-surface text-base font-semibold text-ink active:bg-sunken'
+
+// ลิงก์ "ดูทั้งหมด" ข้างหัวข้อ section: ตัว ink + เส้นใต้ม่วงตอนชี้ (ไม่ใช่ปุ่ม จึงไม่มีเงา)
+function SeeAllLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link
+      href={href}
+      className="focus-ring group inline-flex min-h-11 items-center gap-1 rounded-sm text-base font-semibold text-ink underline decoration-transparent decoration-[3px] underline-offset-[6px] transition-colors hover:decoration-brand"
+    >
+      {children}
+      <ArrowRightIcon size={16} className="transition-transform group-hover:translate-x-1 motion-reduce:transform-none" aria-hidden />
+    </Link>
+  )
+}
+
+// การ์ดหมวด: วางราบ · ชี้แล้วยก + เงา (.lift) · วงไอคอนพื้น sunken แบบเดียวกับไทล์ "รับชุดยังไง" ของ v4
 function CategoryCard({
   href,
   title,
   text,
   icon: Icon,
-  bg,
 }: {
   href: string
   title: string
   text: string
   icon: typeof MaskHappyIcon
-  bg: string
 }) {
   return (
     <Link
       href={href}
-      className="lift focus-ring group flex h-full flex-col items-center rounded-card border border-line bg-white px-5 py-6 text-center"
+      className="lift focus-ring flex h-full flex-col items-center rounded-card border border-line bg-surface px-5 py-6 text-center active:bg-sunken"
     >
-      <span
-        className={`flex h-16 w-16 items-center justify-center rounded-full border border-line ${bg} text-[#263544] transition duration-300 group-hover:-rotate-12`}
-      >
-        <Icon size={30} />
+      <span className="flex h-14 w-14 items-center justify-center rounded-full bg-sunken text-ink">
+        <Icon size={28} />
       </span>
-      <h3 className="mt-3 text-lg font-bold text-[#E5457F]">{title}</h3>
-      <p className="mt-0.5 text-base text-[#263544]/80">{text}</p>
+      <h3 className="mt-3 text-lg font-bold text-ink">{title}</h3>
+      <p className="mt-0.5 text-base text-secondary">{text}</p>
     </Link>
   )
 }
@@ -432,18 +433,19 @@ function PickCard({
   onClick?: () => void
 }) {
   return (
-    <div className="relative aspect-[1212/556] w-full overflow-hidden rounded-[24px]">
+    <div className="relative aspect-[1212/556] w-full overflow-hidden rounded-[24px] border border-line">
       <Image src={image} alt="" fill sizes="(min-width: 768px) 50vw, 100vw" className="object-cover" />
       <div className="absolute inset-y-0 right-0 flex w-[48%] flex-col items-start justify-center pr-4">
-        <p className="text-xl font-bold leading-snug text-[#263544] sm:text-2xl lg:text-3xl">
+        <p className="text-xl font-bold leading-snug text-ink sm:text-2xl lg:text-3xl">
           {title[0]}
           <br />
           {title[1]}
         </p>
+        {/* ปุ่มเล็กกว่า 19px → พื้น brand-strong ให้ตัวขาวผ่าน 4.5:1 */}
         <button
           type="button"
           onClick={onClick}
-          className="lift focus-ring mt-3 inline-flex items-center rounded-full border border-line bg-brand px-5 py-2 text-sm font-bold text-white active:bg-brand-strong sm:mt-4 sm:px-6 sm:py-2.5 sm:text-base"
+          className="lift lift-cta focus-ring mt-3 inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-brand-strong px-5 text-sm font-bold text-on-brand active:bg-brand-strong sm:mt-4 sm:px-6 sm:text-base"
         >
           {cta}
         </button>
@@ -458,7 +460,7 @@ function EventRow({ event }: { event: CalendarEvent }) {
   return (
     <Link
       href={`/events/${event.id}`}
-      className="flex items-center gap-4 px-4 py-3 outline-none transition-colors hover:bg-sunken focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-brand/45"
+      className="flex items-center gap-4 px-4 py-3 outline-none transition-colors hover:bg-sunken focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus"
     >
       <DateBadge event={event} size="list" />
       <div className="min-w-0 flex-1">

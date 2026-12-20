@@ -176,7 +176,7 @@ export default function AdminEventsPage() {
             <EmptyState>
               {hasFilter ? 'ไม่พบงานตามคำค้นหรือช่วงวันที่ที่เลือก' : 'ยังไม่มีงานในแท็บนี้'}
               {hasFilter && tab !== 'all' && counts.all > 0 && (
-                <button type="button" onClick={() => setTab('all')} className="ml-2 font-semibold text-[#C92D67] hover:underline">
+                <button type="button" onClick={() => setTab('all')} className="ml-2 font-semibold text-brand-strong hover:underline">
                   ดูในแท็บทั้งหมด ({counts.all})
                 </button>
               )}
@@ -209,7 +209,7 @@ export default function AdminEventsPage() {
                       </span>
                     </Link>
                     <span className="hidden items-center gap-1 text-xs tabular-nums text-[#5B6472] sm:flex" title="คนสนใจ">
-                      <StarIcon size={14} weight="fill" className="text-[#E5457F]" />
+                      <StarIcon size={14} weight="fill" className="text-brand" />
                       {ev.interestCount}
                     </span>
                     {!ev.isPublished ? (

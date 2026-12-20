@@ -176,7 +176,7 @@ export default function ExploreFilters({ value, onChange, categoryCounts, fit }:
             <button
               type="button"
               onClick={fit.onEdit}
-              className="lift focus-ring mt-3 inline-flex min-h-10 items-center rounded-full border border-line bg-surface px-4 text-body-sm font-semibold text-ink"
+              className="lift focus-ring mt-3 inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-surface px-4 text-body-sm font-semibold text-ink active:bg-sunken"
             >
               กรอกสัดส่วน
             </button>
@@ -252,7 +252,7 @@ export default function ExploreFilters({ value, onChange, categoryCounts, fit }:
                 aria-label={`สี${option.label}`}
                 title={option.label}
                 className={`focus-ring flex h-10 w-10 items-center justify-center rounded-full border transition ${
-                  active ? 'border-ink ring-2 ring-ink ring-offset-2' : 'border-black/15 hover:scale-105'
+                  active ? 'border-ink ring-2 ring-ink ring-offset-2' : 'border-black/15 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:border-ink hover:shadow-hover motion-reduce:hover:transform-none'
                 }`}
                 style={{ backgroundColor: option.hex }}
               >
@@ -305,7 +305,7 @@ export default function ExploreFilters({ value, onChange, categoryCounts, fit }:
   )
 }
 
-function FilterSection({ title, children }: { title: string; children: ReactNode }) {
+export function FilterSection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="border-b border-line-subtle pb-6 last:border-0 last:pb-0">
       <h2 className="mb-3 text-h3 font-bold text-ink">{title}</h2>
@@ -314,19 +314,15 @@ function FilterSection({ title, children }: { title: string; children: ReactNode
   )
 }
 
-// ตัวเลือกแบบเปิด/ปิด: เลือกแล้วมีเครื่องหมายถูกคู่กับสี (ไม่บอกด้วยสีอย่างเดียว)
-// design v2: ที่เลือก = พื้น brand-soft เส้นดำ ตัวดำหนา · ไม่ได้เลือก = เส้นบาง hover แล้วเส้นดำโผล่
-function Pill({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
+// ตัวเลือกแบบเปิด/ปิด: เลือกแล้วมี ✓ หน้าข้อความคู่กับสี (ไม่บอกด้วยสีอย่างเดียว)
+// design v4 .opt: ปกติขอบ ink 1px ไม่มีเงา · ชี้ = ยก + เงา · เลือกแล้ว = พื้น selected ตัวหนา ✓ ไม่ลอย
+export function Pill({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`focus-ring inline-flex min-h-10 items-center gap-1 rounded-full border px-3.5 text-body-sm transition ${
-        active
-          ? 'border-line bg-brand-soft font-bold text-ink'
-          : 'border-line-subtle bg-surface font-medium text-ink hover:border-line'
-      }`}
+      className="opt inline-flex min-h-11 items-center gap-1 rounded-full px-3.5 text-body-sm font-medium text-ink"
     >
       {active && <CheckIcon size={14} weight="bold" />}
       {children}

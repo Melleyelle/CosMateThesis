@@ -119,7 +119,7 @@ export default function PairedItems({ costume, excludeProductIds, activeDate, re
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-h2 font-bold text-ink">ซื้อคู่กันกับชุดนี้</h2>
-          <p className="mt-1 text-base text-[#263544]/60">
+          <p className="mt-1 text-base text-muted">
             {activeDate
               ? `พร็อพที่เพิ่มจากตรงนี้ใช้วันเดียวกับชุด (${formatThaiDate(activeDate)} · ${rentalDays} วัน) ส่งมาในกล่องเดียวกัน`
               : 'เลือกวันใช้งานด้านบนก่อน แล้วเพิ่มพร็อพลงตะกร้าพร้อมชุดได้ทันที'}
@@ -129,7 +129,7 @@ export default function PairedItems({ costume, excludeProductIds, activeDate, re
           <p role="status" className={`text-base font-medium ${message.ok ? 'text-[#1F7A4D]' : 'text-[#B42318]'}`}>
             {message.text}
             {message.ok && (
-              <Link href="/cart" className="ml-2 font-semibold text-brand hover:underline">
+              <Link href="/cart" className="ml-2 font-semibold text-brand-strong underline-offset-2 hover:underline">
                 ไปที่ตะกร้า
               </Link>
             )}
@@ -150,8 +150,8 @@ export default function PairedItems({ costume, excludeProductIds, activeDate, re
                     <div className="px-3 pt-3">
                       <p className="line-clamp-2 text-base font-semibold text-ink group-hover:underline">{p.name}</p>
                       <Rating avg={p.avgRating} count={p.reviewCount} />
-                      <p className="mt-1 text-base font-bold text-brand">เช่า เริ่มต้น {formatBaht(p.minPrice)}</p>
-                      <p className="text-sm text-[#263544]/55">
+                      <p className="mt-1 text-base font-bold text-brand-strong">เช่า เริ่มต้น {formatBaht(p.minPrice)}</p>
+                      <p className="text-sm text-muted">
                         {p.variants.length > 1 ? `${p.variants.length} ไซส์` : `ไซส์ ${p.variants[0].size}`} · มีมัดจำ
                       </p>
                     </div>
@@ -165,9 +165,9 @@ export default function PairedItems({ costume, excludeProductIds, activeDate, re
                     ) : state === 'inCart' ? (
                       <Done>อยู่ในตะกร้าแล้ว</Done>
                     ) : state === 'busy' ? (
-                      <p className="rounded-full bg-sunken py-2 text-center text-sm text-[#263544]/70">ไม่ว่างวันที่เลือก</p>
+                      <p className="rounded-full bg-sunken py-2 text-center text-sm text-secondary">ไม่ว่างวันที่เลือก</p>
                     ) : state === 'checking' ? (
-                      <p className="py-2 text-center text-sm text-[#263544]/50">กำลังเช็กวันว่าง…</p>
+                      <p className="py-2 text-center text-sm text-muted">กำลังเช็กวันว่าง…</p>
                     ) : (
                       <Link
                         href={propHref(p)}
@@ -197,8 +197,7 @@ export default function PairedItems({ costume, excludeProductIds, activeDate, re
                     <div className="px-3 pt-3">
                       <p className="line-clamp-2 text-base font-semibold text-ink group-hover:underline">{g.name}</p>
                       <Rating avg={g.avgRating} count={g.reviewCount} />
-                      <p className="mt-1 text-base font-bold text-brand">{formatBaht(g.price)}</p>
-                      {g.hygiene && <p className="text-sm text-[#263544]/55">แกะแล้วคืนไม่ได้</p>}
+                      <p className="mt-1 text-base font-bold text-brand-strong">{formatBaht(g.price)}</p>
                     </div>
                   </Link>
                   <div className="mt-auto p-3">
@@ -206,7 +205,7 @@ export default function PairedItems({ costume, excludeProductIds, activeDate, re
                       <button
                         type="button"
                         onClick={() => addItem(g)}
-                        className="focus-ring flex w-full items-center justify-center gap-1.5 rounded-full bg-brand-soft py-2 text-sm font-bold text-ink"
+                        className="focus-ring flex w-full items-center justify-center gap-1.5 rounded-full border-[1.5px] border-ink bg-selected py-2 text-sm font-bold text-on-selected"
                       >
                         <CheckIcon size={16} weight="bold" />
                         ในตะกร้า {inCart} ชิ้น · เพิ่มอีก
@@ -222,7 +221,7 @@ export default function PairedItems({ costume, excludeProductIds, activeDate, re
               )
             })}
           </ul>
-          <p className="mt-3 text-sm text-[#263544]/55">
+          <p className="mt-3 text-sm text-muted">
             ซื้อพร้อมชุดได้เลย ระบบรวมเป็นออเดอร์เดียวกับวันเช่าที่เลือกในตะกร้า ค่าส่งไม่เพิ่ม
           </p>
         </>
@@ -238,11 +237,11 @@ function canQuickAdd(p: PairedProp) {
 
 function Thumb({ url, alt }: { url: string | null; alt: string }) {
   return (
-    <div className="aspect-square overflow-hidden bg-[#FDE3EE]">
+    <div className="aspect-square overflow-hidden bg-brand-tint">
       {url ? (
         <img src={url} alt={alt} className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
       ) : (
-        <div className="flex h-full items-center justify-center text-[#E5457F]/50">
+        <div className="flex h-full items-center justify-center text-brand/60">
           <ImageIcon size={36} />
         </div>
       )}
@@ -253,7 +252,7 @@ function Thumb({ url, alt }: { url: string | null; alt: string }) {
 function Rating({ avg, count }: { avg: number | null; count: number }) {
   if (!count || avg == null) return null
   return (
-    <p className="mt-0.5 flex items-center gap-1 text-sm text-[#263544]/70">
+    <p className="mt-0.5 flex items-center gap-1 text-sm text-secondary">
       <StarIcon size={14} weight="fill" className="text-[#F5B400]" />
       {avg.toFixed(1)} ({count})
     </p>
@@ -274,7 +273,7 @@ function ActionButton({ onClick, children }: { onClick: () => void; children: Re
 
 function Done({ children }: { children: React.ReactNode }) {
   return (
-    <p className="flex items-center justify-center gap-1.5 rounded-full bg-brand-soft py-2 text-sm font-bold text-ink">
+    <p className="flex items-center justify-center gap-1.5 rounded-full border-[1.5px] border-ink bg-selected py-2 text-sm font-bold text-on-selected">
       <CheckIcon size={16} weight="bold" />
       {children}
     </p>

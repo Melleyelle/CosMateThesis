@@ -22,9 +22,9 @@ const MAX_BODY_H = 60 + 44 * MAX_VISIBLE_ROWS
 type SegType = 'transit' | 'use' | 'return' | 'buffer'
 
 const SEG_STYLE: Record<SegType, CSSProperties> = {
-  transit: { background: '#2F7FD6' },
-  use: { background: '#E5457F' },
-  return: { background: '#6E4FC0' },
+  transit: { background: '#A796FE' },
+  use: { background: '#706ED3' },
+  return: { background: '#181818' },
   buffer: {
     background: 'repeating-linear-gradient(135deg, #C5CAD3 0 2px, #EEF0F3 2px 6px)',
     boxShadow: 'inset 0 0 0 1px #C5CAD3',
@@ -131,7 +131,7 @@ export default function OccupancyBoard({ data }: { data: DashboardData }) {
           <button
             type="button"
             onClick={() => setShowAll((v) => !v)}
-            className="text-xs font-medium text-[#C92D67] hover:underline"
+            className="text-xs font-medium text-brand-strong hover:underline"
           >
             {showAll ? 'แสดงเฉพาะชุดที่มีคิว' : `แสดงชุดที่ว่างด้วย (${idle})`}
           </button>
@@ -141,7 +141,7 @@ export default function OccupancyBoard({ data }: { data: DashboardData }) {
       {rows.length === 0 ? (
         <p className="px-5 pb-8 pt-4 text-center text-sm text-[#6B7280]">
           ยังไม่มีชุดที่เปิดให้เช่า{' '}
-          <Link href="/admin/inventory" className="font-medium text-[#C92D67] hover:underline">
+          <Link href="/admin/inventory" className="font-medium text-brand-strong hover:underline">
             ไปที่คลังชุด
           </Link>
         </p>
@@ -176,12 +176,12 @@ export default function OccupancyBoard({ data }: { data: DashboardData }) {
                           {date.toLocaleDateString('th-TH', { month: 'short' })}
                         </span>
                       )}
-                      <span className={`mt-2 ${isToday ? 'font-semibold text-[#C92D67]' : 'text-[#6B7280]'}`}>
+                      <span className={`mt-2 ${isToday ? 'font-semibold text-brand-strong' : 'text-[#6B7280]'}`}>
                         {date.toLocaleDateString('th-TH', { weekday: 'narrow' })}
                       </span>
                       <span
                         className={`mt-0.5 flex h-6 w-6 items-center justify-center rounded-full tabular-nums ${
-                          isToday ? 'bg-[#E5457F] font-bold text-white' : 'font-medium text-[#263544]'
+                          isToday ? 'bg-brand-strong font-bold text-white' : 'font-medium text-[#263544]'
                         }`}
                       >
                         {date.getDate()}
@@ -221,7 +221,7 @@ export default function OccupancyBoard({ data }: { data: DashboardData }) {
                           key={d}
                           style={{ width: DAY_W }}
                           className={`${dow === 0 || dow === 6 ? 'bg-[#F7F6FA]' : ''} ${
-                            d === today ? 'border-x border-[#E5457F]/30 bg-[#FDF2F6]' : ''
+                            d === today ? 'border-x border-brand/30 bg-brand-tint' : ''
                           }`}
                         />
                       )

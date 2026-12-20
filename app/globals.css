@@ -2,7 +2,7 @@
 
 :root {
   --background: #ffffff;
-  --foreground: #171717;
+  --foreground: #181818;
 }
 
 @theme inline {
@@ -13,25 +13,38 @@
   --font-display: var(--font-noto-sans-thai);
 }
 
-/* ===== Design system (Phase 2) — ดู design-system.md =====
-   เป็น token ใหม่ล้วน ไม่ทับของเดิม หน้าไหนยังไม่ย้ายมาก็หน้าตาเหมือนเดิม
-   ใช้ผ่าน Tailwind: bg-brand, text-ink, border-line, rounded-card, shadow-raised, text-h1 ... */
+/* ===== Design system v4 (ขาวดำ + ม่วงแบรนด์) — ดู design-system-v4.md =====
+   สัดส่วนบนหนึ่งจอ: ขาว/เทา ~57% · ดำ ~22% · ม่วง ~18% · เขียว ~3% (สถานะ "ว่าง/ฟรี" เท่านั้น)
+   ใช้ผ่าน Tailwind: bg-brand, text-ink, border-line, bg-selected, bg-ok, shadow-hover, rounded-card, text-h1 ... */
 @theme {
-  /* แบรนด์: ปุ่มหลัก/จุดเน้น ~10% · ตัวอักษรชมพูบนขาวใช้ brand-strong (6:1) */
-  --color-brand: #e4487d;
-  --color-brand-strong: #b8285d;
-  --color-brand-soft: #fad2e1;
-  --color-brand-subtle: #fdeef3;
+  /* แบรนด์ม่วง · ตัวขาวบน brand ใช้ได้เฉพาะตัวหนา ≥ 19px (4.3:1) ตัวเล็กกว่านั้นใช้ brand-strong (5.5:1)
+     brand เป็นสีตัวอักษรบนขาวได้เฉพาะหัวข้อ ≥ 24px */
+  --color-brand: #706ed3;
+  --color-on-brand: #ffffff;
+  --color-brand-strong: #5e5bc8;
+  --color-brand-mid: #a796fe; /* แถบประกาศ · ป้าย "ใหม่" (ตัว ink 7.1:1) */
+  --color-brand-soft: #d8baff; /* พื้นรูปหลัก/ภาพประกอบ */
+  --color-brand-tint: #efe6ff; /* วันระหว่างช่วงในปฏิทิน · พื้นอ่อน */
+  --color-brand-subtle: #efe6ff; /* ชื่อเดิมของ v3 → ชี้ไปที่ brand-tint */
+
+  /* สถานะเลือกแล้ว: พื้นม่วงกลาง + ตัว ink + ✓ (ไม่ใช้สีอย่างเดียว) */
+  --color-selected: #a796fe;
+  --color-on-selected: #181818;
+  --color-focus: #5e5bc8;
+
+  /* เขียว: สถานะดีเท่านั้น · ห้ามใช้ตัวขาวบนเขียว */
+  --color-ok: #b5c996;
+  --color-ok-dot: #8d9d76;
 
   /* ข้อความ 3 ระดับ (ผ่าน 4.5:1 บน surface และ canvas) */
-  --color-ink: #2e2e2e;
-  --color-secondary: #5c5c5c;
-  --color-muted: #6e6e6e;
+  --color-ink: #181818;
+  --color-secondary: #4a4a4a;
+  --color-muted: #555555;
 
   /* พื้น */
   --color-surface: #ffffff;
   --color-canvas: #f7f7f7;
-  --color-sunken: #f0f0f0;
+  --color-sunken: #f4f4f4;
 
   /* เส้น */
   --color-line: #e5e5e5;
@@ -73,40 +86,95 @@
   --radius-card: 16px;
   --radius-hero: 24px;
 
-  /* เงา 3 แบบ */
-  --shadow-pop: 3px 3px 0 0 #2e2e2e;
-  --shadow-raised: 0 6px 20px -6px rgb(46 46 46 / 0.18);
-  --shadow-overlay: 0 16px 48px -12px rgb(46 46 46 / 0.3);
+  /* เงา · v4: เงาทึบมีความหมายเดียว = "ชี้อยู่ กดได้" (hover เท่านั้น) · overlay ใช้กับเมนู/ป๊อปอัปที่ลอยเหนือหน้า */
+  --shadow-hover: 3px 3px 0 0 #181818;
+  --shadow-hover-lg: 4px 4px 0 0 #181818;
+  --shadow-pop: 3px 3px 0 0 #181818;
+  --shadow-raised: 0 6px 20px -6px rgb(24 24 24 / 0.18);
+  --shadow-overlay: 0 16px 48px -12px rgb(24 24 24 / 0.3);
 }
 
 /* ===== Design v2 (แนว Gumroad) — ดู design-v2-gumroad.md · ทดลองที่หน้าสำรวจชุดก่อน =====
    ใส่ .theme-v2 ที่ตัวห่อของหน้า → token ด้านในเปลี่ยนเฉพาะหน้านั้น หน้าอื่นยังเหมือนเดิม
    เส้นเข้ม 1px (เส้นคั่นภายในใช้ line-subtle) · มุมการ์ด 12px · ช่องกรอก 10px */
 .theme-v2 {
-  --color-line: #2e2e2e;
-  --color-line-strong: #2e2e2e;
-  --color-line-subtle: rgb(46 46 46 / 0.15);
-  --color-canvas: #faf8f7;
+  --color-line: #181818;
+  --color-line-strong: #181818;
+  --color-line-subtle: #e5e5e5;
+  --color-canvas: #f7f7f7;
   --color-sunken: #f4f4f4;
   --radius-card: 12px;
   --radius-control: 10px;
 }
 
-/* เงาแข็งเป็นฟีดแบ็กการโต้ตอบ: ปกติไม่มีเงา · hover ยกซ้ายบน 4px + เงาแข็ง 4px · กดแล้วกลับที่เดิม */
-.lift {
+/* v4 · เงาแข็ง = "ชี้อยู่ กดได้" เท่านั้น: ปกติวางราบ · hover ยกซ้ายบน 2px + เงา 3px · กดค้างกลับที่เดิม เงาหาย
+   ของที่เลือกแล้ว (aria-pressed/checked/selected) ไม่ลอย บอกด้วยพื้น selected + ✓ แทน
+   .lift-cta = ปุ่มหลัก ใช้เงา 4px */
+.lift,
+.opt {
   transition:
-    transform 150ms ease-out,
-    box-shadow 150ms ease-out,
-    background-color 150ms ease-out,
-    border-color 150ms ease-out;
+    transform 120ms ease-out,
+    box-shadow 120ms ease-out,
+    background-color 120ms ease-out,
+    border-color 120ms ease-out;
 }
-.lift:hover:not(:disabled):not([aria-disabled='true']) {
-  transform: translate(-4px, -4px);
-  box-shadow: 4px 4px 0 0 #2e2e2e;
+.lift:hover:not(:disabled):not([aria-disabled='true']):not([aria-pressed='true']):not([aria-checked='true']):not(
+    [aria-selected='true']
+  ) {
+  transform: translate(-2px, -2px);
+  box-shadow: var(--shadow-hover);
+}
+.lift.lift-cta:hover:not(:disabled):not([aria-disabled='true']) {
+  box-shadow: var(--shadow-hover-lg);
 }
 .lift:active:not(:disabled) {
   transform: none;
   box-shadow: none;
+}
+
+/* ตัวเลือก (ไซส์ ตัวกรอง การ์ดตัวเลือก checkbox radio toggle) ตามตารางสถานะ v4 */
+.opt {
+  position: relative;
+  border: 1px solid var(--color-ink);
+  background: var(--color-surface);
+}
+.opt:hover:not(:disabled) {
+  transform: translate(-2px, -2px);
+  box-shadow: var(--shadow-hover);
+  border-width: 1.5px;
+}
+.opt:active:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+  background: var(--color-sunken);
+}
+.opt[aria-pressed='true'],
+.opt[aria-checked='true'],
+.opt[aria-selected='true'] {
+  background: var(--color-selected);
+  color: var(--color-on-selected);
+  border: 1.5px solid var(--color-ink);
+  font-weight: 800;
+}
+.opt[aria-pressed='true']:hover,
+.opt[aria-checked='true']:hover,
+.opt[aria-selected='true']:hover {
+  transform: none;
+  box-shadow: none;
+  border-width: 2px;
+}
+.opt:disabled {
+  background: var(--color-sunken);
+  color: #9a9a9a;
+  border-color: #d4d4d4;
+  transform: none;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+::selection {
+  background: var(--color-selected);
+  color: var(--color-on-selected);
 }
 
 /* เลื่อนได้ (ล้อเมาส์/นิ้ว) แต่ไม่แสดงแถบ scroll — ใช้กับแถบรูปย่อยที่มีปุ่มเลื่อนรูปอยู่แล้ว */
@@ -118,8 +186,9 @@
 }
 
 /* focus ring เดียวกันทั้งระบบ */
-.focus-ring:focus-visible {
-  outline: 3px solid rgb(228 72 125 / 0.45);
+.focus-ring:focus-visible,
+.opt:focus-visible {
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
@@ -227,9 +296,12 @@ body {
   width: 22px;
   border-radius: 9999px;
   background: #ffffff;
-  border: 2px solid var(--pop-color, #263544);
-  box-shadow: 2px 2px 0 0 var(--pop-color, #263544);
+  border: 2px solid var(--pop-color, #181818);
   cursor: grab;
+  transition: box-shadow 120ms ease-out;
+}
+.range-thumb::-webkit-slider-thumb:hover {
+  box-shadow: 2px 2px 0 0 var(--pop-color, #181818);
 }
 .range-thumb::-moz-range-thumb {
   pointer-events: auto;
@@ -237,22 +309,24 @@ body {
   width: 18px;
   border-radius: 9999px;
   background: #ffffff;
-  border: 2px solid var(--pop-color, #263544);
-  box-shadow: 2px 2px 0 0 var(--pop-color, #263544);
+  border: 2px solid var(--pop-color, #181818);
   cursor: grab;
 }
+.range-thumb::-moz-range-thumb:hover {
+  box-shadow: 2px 2px 0 0 var(--pop-color, #181818);
+}
 .range-thumb:focus-visible::-webkit-slider-thumb {
-  outline: 3px solid rgba(229, 69, 127, 0.4);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 .range-thumb:focus-visible::-moz-range-thumb {
-  outline: 3px solid rgba(229, 69, 127, 0.4);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
 /* จุดลายพื้นแบนเนอร์ ค่อย ๆ ไหลเฉียง */
 .dot-field {
-  background-image: radial-gradient(#f0a9c3 1.6px, transparent 1.8px);
+  background-image: radial-gradient(#a796fe 1.6px, transparent 1.8px);
   background-size: 22px 22px;
   animation: dot-drift 18s linear infinite;
 }
@@ -376,9 +450,12 @@ body {
     transform: none;
   }
   /* เหลือแค่เงา ไม่ยก */
+  /* important: ต้องชนะ selector ของ hover ที่ยาวกว่า (เงายังแสดงตามปกติ) */
   .lift,
-  .lift:hover:not(:disabled):not([aria-disabled='true']) {
+  .lift:hover,
+  .opt,
+  .opt:hover {
     transition: none;
-    transform: none;
+    transform: none !important;
   }
 }

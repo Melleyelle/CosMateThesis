@@ -33,7 +33,7 @@ export function Panel({
   bodyClassName = 'p-5',
 }: {
   title?: string
-  description?: string
+  description?: ReactNode
   action?: ReactNode
   children: ReactNode
   className?: string
@@ -107,11 +107,11 @@ export function Metric({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`relative px-5 py-4 text-left transition ${active ? '!bg-[#FDEEF3]' : 'hover:!bg-[#FAFAFC]'}`}
+      className={`relative px-5 py-4 text-left transition ${active ? '!bg-brand-tint' : 'hover:!bg-[#FAFAFC]'}`}
     >
       {body}
       {/* แถบชมพูล่างช่องที่เลือก — ไม่บอกด้วยสีพื้นอย่างเดียว */}
-      {active && <span aria-hidden className="absolute inset-x-0 bottom-0 h-[3px] bg-[#E5457F]" />}
+      {active && <span aria-hidden className="absolute inset-x-0 bottom-0 h-[3px] bg-brand" />}
     </button>
   ) : (
     <div className="px-5 py-4">{body}</div>
@@ -152,7 +152,7 @@ export function FilterTabs<T extends string>({
             aria-selected={active}
             onClick={() => onChange(t.value)}
             className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition ${
-              active ? 'bg-[#E5457F] text-white' : 'text-[#5B6472] hover:bg-[#FDEEF3] hover:text-[#263544]'
+              active ? 'bg-selected font-semibold text-on-selected' : 'text-[#5B6472] hover:bg-brand-tint hover:text-[#263544]'
             }`}
           >
             {t.label}
@@ -196,7 +196,7 @@ export function Segmented<T extends string>({
             aria-checked={active}
             onClick={() => onChange(o.value)}
             className={`flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium transition ${
-              active ? 'bg-[#E5457F] text-white' : 'text-[#5B6472] hover:text-[#263544]'
+              active ? 'bg-selected font-semibold text-on-selected' : 'text-[#5B6472] hover:text-[#263544]'
             }`}
           >
             {o.label}

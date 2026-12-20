@@ -17,9 +17,9 @@ function pageList(current: number, total: number): (number | 'gap')[] {
   return result
 }
 
-// design v2: ปุ่มรองเส้น 1px ยก + เงาแข็งตอน hover (.lift) · หน้าปัจจุบันพื้น brand-soft เส้นดำ (ไม่ใช้พื้นดำ)
+// design v4: ปุ่มก่อน/ถัดไปเส้น ink 1.5px ยก + เงาตอน hover (.lift) · หน้าปัจจุบัน = พื้น selected ตัวหนา ไม่ลอย
 const stepClass =
-  'lift focus-ring flex h-11 w-11 items-center justify-center rounded-full border border-line bg-surface text-ink disabled:cursor-not-allowed disabled:opacity-40'
+  'lift focus-ring flex h-11 w-11 items-center justify-center rounded-full border-[1.5px] border-ink bg-surface text-ink active:bg-sunken disabled:cursor-not-allowed disabled:opacity-40'
 
 export default function Pagination({
   page,
@@ -55,7 +55,9 @@ export default function Pagination({
             onClick={() => onChange(p)}
             aria-current={p === page ? 'page' : undefined}
             className={`focus-ring h-11 min-w-11 rounded-full border px-3 text-body tabular-nums transition ${
-              p === page ? 'border-line bg-brand-soft font-bold text-ink' : 'border-transparent font-semibold text-ink hover:border-line'
+              p === page
+                ? 'border-[1.5px] border-ink bg-selected font-extrabold text-on-selected'
+                : 'border-transparent font-semibold text-ink hover:border-ink'
             }`}
           >
             {p}

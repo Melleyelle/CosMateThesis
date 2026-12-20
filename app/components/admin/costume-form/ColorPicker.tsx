@@ -25,7 +25,7 @@ export default function ColorPicker({ selected, onChange }: { selected: string[]
               aria-pressed={active}
               className={`flex items-center gap-1.5 rounded-full border py-1 pl-1 pr-3 text-sm transition ${
                 active
-                  ? 'border-[#E5457F] bg-[#FCE7EF] font-semibold text-[#C92D67]'
+                  ? 'border-ink bg-selected font-semibold text-on-selected'
                   : 'border-gray-200 bg-white text-gray-600 hover:border-gray-400'
               }`}
             >

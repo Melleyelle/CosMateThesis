@@ -33,17 +33,17 @@ export default function TagInput({ label, placeholder, tags, onChange }: Props) 
   return (
     <div className="space-y-1.5">
       <label className="block text-sm font-medium text-gray-700">{label}</label>
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-gray-300 bg-white px-3 py-2 focus-within:border-[#E5457F] focus-within:ring-2 focus-within:ring-[#E5457F]/15">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-gray-300 bg-white px-3 py-2 focus-within:border-focus focus-within:ring-2 focus-within:ring-focus/20">
         {tags.map((tag) => (
           <span
             key={tag}
-            className="flex items-center gap-1 rounded-full bg-[#FCE7EF] px-3 py-1 text-xs font-medium text-[#E5457F]"
+            className="flex items-center gap-1 rounded-full bg-brand-tint px-3 py-1 text-xs font-medium text-brand-strong"
           >
             {tag}
             <button
               type="button"
               onClick={() => onChange(tags.filter((t) => t !== tag))}
-              className="text-[#E5457F]/70 hover:text-[#E5457F]"
+              className="text-brand-strong/70 hover:text-brand-strong"
               aria-label={`ลบแท็ก ${tag}`}
             >
               ×

@@ -217,7 +217,7 @@ export default function EventTypesPage() {
                     return (
                       <label
                         key={c}
-                        className={`flex cursor-pointer items-center gap-2 rounded-xl border p-2 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#E5457F]/40 ${
+                        className={`flex cursor-pointer items-center gap-2 rounded-xl border p-2 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-focus/40 ${
                           on ? 'border-[#263544] bg-[#FAFAF9]' : 'border-[#D5D9E0] hover:border-[#9AA3AF]'
                         }`}
                       >

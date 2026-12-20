@@ -101,7 +101,7 @@ export default function MeasureGuideButton({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`inline-flex items-center gap-1.5 rounded-full text-sm font-semibold text-[#B8285D] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E4487D] focus-visible:ring-offset-2 ${className}`}
+        className={`inline-flex items-center gap-1.5 rounded-full text-sm font-semibold text-brand-strong underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 ${className}`}
       >
         <RulerIcon size={18} aria-hidden="true" />
         {shoes ? 'วิธีวัดเท้า' : 'วิธีวัดตัว'}
@@ -128,7 +128,7 @@ export default function MeasureGuideButton({
               type="button"
               onClick={() => setOpen(false)}
               aria-label="ปิด"
-              className="flex h-11 w-11 items-center justify-center rounded-full text-[#5C5C5C] hover:bg-[#F0F0F0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E4487D]"
+              className="flex h-11 w-11 items-center justify-center rounded-full text-secondary hover:bg-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             >
               <XIcon size={20} weight="bold" />
             </button>
@@ -147,7 +147,7 @@ export default function MeasureGuideButton({
                 <ol className="space-y-3">
                   {steps.map((s) => (
                     <li key={s.no} className="flex gap-3">
-                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#E4487D] text-sm font-bold text-white">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-strong text-sm font-bold text-white">
                         {s.no}
                       </span>
                       <div>
@@ -202,7 +202,7 @@ function CmToInch() {
             value={cm}
             onChange={(e) => setCm(e.target.value)}
             placeholder="เช่น 86"
-            className="h-11 w-32 rounded-xl border border-[#D4D4D4] px-3 pr-11 text-base outline-none focus-visible:border-[#E4487D] focus-visible:ring-2 focus-visible:ring-[#E4487D]/30"
+            className="h-11 w-32 rounded-xl border border-[#D4D4D4] px-3 pr-11 text-base outline-none focus-visible:border-focus focus-visible:ring-2 focus-visible:ring-focus/30"
           />
           <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-[#6E6E6E]">
             ซม.

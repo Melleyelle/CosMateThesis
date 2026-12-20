@@ -35,8 +35,8 @@ import { fetchSizeStock, type SizeStock } from '@/utils/sizeStock'
 import { fitSizesOf, hasBodyMeasurements, measurementSummary, useMyMeasurements } from '@/utils/customer/sizeFit'
 import MeasurementForm from '@/app/components/customer/MeasurementForm'
 
-// หน้านี้ทดลอง design v2 แนว Gumroad (design-v2-gumroad.md) ผ่าน .theme-v2 ที่ตัวห่อของหน้า:
-// เส้นเข้ม 1px ทุกการ์ด/ปุ่ม/ช่องกรอก · เงาแข็งโผล่เฉพาะตอน hover (.lift) · ปุ่มหลักชมพู · ไม่มีพื้นดำ
+// design v4 (design-system-v4.md) ผ่าน .theme-v2 ที่ตัวห่อของหน้า:
+// เส้น ink 1px ทุกการ์ด/ปุ่ม/ช่องกรอก · เงาแข็ง = ชี้อยู่ กดได้ (.lift/.opt) · เลือกแล้ว = พื้น selected + ✓ ไม่มีเงา · ปุ่มหลักม่วง
 
 const PAGE_SIZE = 9
 
@@ -56,10 +56,11 @@ const GENDER_LABEL: Record<string, string> = { male: 'ชาย', female: 'ห�
 const COLOR_LABEL = Object.fromEntries(COLOR_OPTIONS.map((c) => [c.key, `สี${c.label}`]))
 const THEME_LABEL = Object.fromEntries(THEME_OPTIONS.map((t) => [t.key, t.label]))
 
+// CTA: ตัวขาวบน brand ต้องหนา ≥ 19px (4.3:1) · กดค้าง = brand-strong
 const primaryButtonClass =
-  'lift focus-ring inline-flex items-center justify-center gap-2 rounded-full border border-line bg-brand px-5 text-body font-bold text-white active:bg-brand-strong'
+  'lift lift-cta focus-ring inline-flex items-center justify-center gap-2 rounded-full border-[1.5px] border-ink bg-brand px-5 text-[19px] font-bold text-on-brand active:bg-brand-strong'
 const secondaryButtonClass =
-  'lift focus-ring inline-flex items-center justify-center gap-2 rounded-full border border-line bg-surface px-4 text-body font-semibold text-ink'
+  'lift focus-ring inline-flex items-center justify-center gap-2 rounded-full border-[1.5px] border-ink bg-surface px-4 text-body font-semibold text-ink active:bg-sunken'
 const textLinkClass = 'focus-ring rounded text-body font-semibold text-brand-strong underline-offset-2 hover:underline'
 
 function ExploreInner() {
@@ -326,10 +327,10 @@ function ExploreInner() {
   return (
     // --pop-color: หัวจับแถบราคาเป็นสี ink
     <div className="theme-v2 text-ink [--pop-color:var(--color-ink)]">
-      {/* ---------------- แบนเนอร์ค้นหา: พื้นชมพูลายจุด · ช่องค้นหาทรงแคปซูลเส้นเข้ม + เงาแข็ง ปุ่มแว่นขยายชมพูติดขวา ---------------- */}
+      {/* ---------------- แบนเนอร์ค้นหา: พื้นม่วงอ่อนลายจุด · ช่องค้นหาทรงแคปซูลเส้น ink · ปุ่มค้นหาม่วงติดขวา ---------------- */}
       <div className="mx-auto max-w-7xl px-4 pt-4 sm:px-6">
         <section
-          className="relative overflow-hidden rounded-hero bg-brand-subtle px-4 py-9 text-center sm:py-12"
+          className="relative overflow-hidden rounded-hero border border-line bg-brand-tint px-4 py-9 text-center sm:py-12"
           style={{
             backgroundImage: 'radial-gradient(var(--color-brand-soft) 1.5px, transparent 1.5px)',
             backgroundSize: '22px 22px',
@@ -337,17 +338,17 @@ function ExploreInner() {
         >
           {/* สติกเกอร์ตกแต่ง (จอ ≥ 768px) — โยกช้า ๆ คนละจังหวะ ปิดเองเมื่อผู้ใช้ตั้ง reduced motion */}
           <div aria-hidden="true" className="pointer-events-none hidden md:block">
-            <BannerSticker icon={MaskHappyIcon} className="left-[7%] top-7 -rotate-12" tone="bg-deco-yellow" delay="0s" />
+            <BannerSticker icon={MaskHappyIcon} className="left-[7%] top-7 -rotate-12" tone="bg-surface" delay="0s" />
             <BannerSticker icon={CoatHangerIcon} className="bottom-7 left-[14%] rotate-6" tone="bg-surface" delay="-1.1s" small />
-            <BannerSticker icon={CrownSimpleIcon} className="right-[8%] top-8 rotate-12" tone="bg-deco-lavender" delay="-2s" />
+            <BannerSticker icon={CrownSimpleIcon} className="right-[8%] top-8 rotate-12" tone="bg-brand-mid" delay="-2s" />
             <BannerSticker icon={SparkleIcon} className="bottom-8 right-[15%] -rotate-6" tone="bg-brand-soft" delay="-0.6s" small />
           </div>
 
           <h1 className="rise relative text-h1 font-bold text-ink sm:text-display">
             สำรวจ
             <span className="relative inline-block">
-              {/* แถบไฮไลต์เหลืองเอียงหลังคำ — ให้หัวข้อมีจุดโฟกัส ไม่ใช้ตัวอักษรไล่สี */}
-              <span aria-hidden="true" className="absolute inset-x-[-4px] bottom-[0.08em] h-[0.6em] -rotate-2 rounded-md bg-deco-yellow" />
+              {/* แถบไฮไลต์ม่วงกลางเอียงหลังคำ (ตัว ink บน brand-mid 7.1:1) — จุดโฟกัสของหัวข้อ ไม่ใช้ตัวอักษรไล่สี */}
+              <span aria-hidden="true" className="absolute inset-x-[-4px] bottom-[0.08em] h-[0.6em] -rotate-2 rounded-md bg-brand-mid" />
               <span className="relative">ชุด</span>
             </span>
           </h1>
@@ -365,10 +366,10 @@ function ExploreInner() {
               e.preventDefault()
               setSearch(searchInput)
             }}
-            className="rise relative mx-auto mt-5 flex h-[52px] max-w-xl items-center gap-1 rounded-full border border-ink bg-surface p-[3px] pl-4 transition-shadow duration-200 ease-out hover:shadow-[3px_3px_0_0_var(--color-ink)] focus-within:shadow-[3px_3px_0_0_var(--color-ink)]"
+            className="rise relative mx-auto mt-5 flex h-[52px] max-w-xl items-center gap-1 rounded-full border border-ink bg-surface p-[3px] pl-4 transition-shadow duration-200 ease-out hover:shadow-hover focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus"
             style={riseDelay(160)}
           >
-            {/* แคปซูลเดียว: แว่นขยายนำหน้าบอกว่าเป็นช่องค้นหา · ปุ่มชมพูแคปซูลอยู่ด้านในขอบ · เงาแข็งโผล่ตอน hover/พิมพ์ */}
+            {/* แคปซูลเดียว: แว่นขยายนำหน้าบอกว่าเป็นช่องค้นหา · ปุ่มม่วงแคปซูลอยู่ด้านในขอบ · เงาตอน hover · วงโฟกัสตอนพิมพ์ */}
             <label className="flex h-full min-w-0 flex-1 cursor-text items-center gap-2.5">
               <MagnifyingGlassIcon size={20} weight="bold" aria-hidden="true" className="flex-shrink-0 text-muted" />
               <span className="sr-only">ค้นหาชุด</span>
@@ -399,7 +400,7 @@ function ExploreInner() {
             <button
               type="submit"
               aria-label="ค้นหา"
-              className="focus-ring flex h-11 min-w-11 flex-shrink-0 items-center justify-center gap-1.5 rounded-full border border-ink bg-brand px-3 text-body font-bold text-white transition-colors active:bg-brand-strong sm:px-5"
+              className="focus-ring flex h-11 min-w-11 flex-shrink-0 items-center justify-center gap-1.5 rounded-full border border-ink bg-brand-strong px-3 text-body font-bold text-on-brand transition-colors hover:bg-brand-strong/90 sm:px-5"
             >
               <MagnifyingGlassIcon size={18} weight="bold" className="sm:hidden" />
               <span className="hidden sm:inline">ค้นหา</span>
@@ -423,9 +424,8 @@ function ExploreInner() {
                     onClick={() =>
                       setFilters((f) => ({ ...f, series: f.series === s.name ? null : s.name, character: null }))
                     }
-                    className={`lift focus-ring inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line px-3.5 text-body-sm font-semibold text-ink ${
-                      selected ? 'bg-brand-soft' : 'bg-surface'
-                    }`}
+                    // v4 .opt: เลือกแล้ว = พื้น selected + ✓ ไม่ลอย
+                    className="opt inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-body-sm font-semibold text-ink"
                   >
                     {selected && <CheckIcon size={12} weight="bold" />}
                     {s.name}
@@ -488,7 +488,7 @@ function ExploreInner() {
               <FunnelSimpleIcon size={18} />
               ตัวกรอง
               {activeCount > 0 && (
-                <span className="min-w-5 rounded-full border border-line bg-brand-soft px-1.5 text-caption font-bold text-ink">
+                <span className="min-w-5 rounded-full border border-line bg-brand-mid px-1.5 text-caption font-bold text-ink tabular-nums">
                   {activeCount}
                 </span>
               )}
@@ -531,7 +531,7 @@ function ExploreInner() {
                   type="button"
                   onClick={chip.remove}
                   aria-label={`เอาตัวกรอง ${chip.label} ออก`}
-                  className="lift focus-ring inline-flex min-h-8 items-center gap-1.5 rounded-full border border-line bg-brand-soft px-3 text-body-sm font-semibold text-ink"
+                  className="lift focus-ring inline-flex min-h-9 items-center gap-1.5 rounded-full border-[1.5px] border-ink bg-selected px-3 text-body-sm font-bold text-on-selected"
                 >
                   {chip.label}
                   <XIcon size={12} weight="bold" />
@@ -631,7 +631,7 @@ function ExploreInner() {
             <div className="pb-4">
               {/* เส้นคั่นแยกส่วนแนะนำออกจากข้อความ "ไม่พบ" ด้านบน */}
               <div className="flex items-center gap-4">
-                <h2 className="text-h2 font-bold text-brand">ชุดที่คุณอาจสนใจ</h2>
+                <h2 className="text-h2 font-bold text-ink">ชุดที่คุณอาจสนใจ</h2>
                 <span aria-hidden="true" className="h-px flex-1 bg-line-subtle" />
               </div>
               <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3">
@@ -798,7 +798,7 @@ function SelectField({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         disabled={disabled}
-        className={`${selectClass} w-full ${value ? 'bg-brand-soft font-bold' : ''}`}
+        className={`${selectClass} w-full ${value ? 'border-[1.5px] bg-selected font-bold text-on-selected' : ''}`}
       >
         <option value="">{value ? placeholder : label}</option>
         {options.map((o) => (

@@ -8,20 +8,23 @@ import {
   ArrowLeftIcon,
   ArrowUUpLeftIcon,
   CaretDownIcon,
-  CaretLeftIcon,
-  CaretRightIcon,
   CheckCircleIcon,
+  CheckIcon,
   ImageIcon,
   MagnifyingGlassPlusIcon,
   MinusIcon,
+  MopedIcon,
   PackageIcon,
   PlusIcon,
   RulerIcon,
   ShoppingCartSimpleIcon,
   StarIcon,
+  StorefrontIcon,
+  TruckIcon,
   XIcon,
 } from '@phosphor-icons/react'
 import CustomerLayout from '@/app/components/customer/CustomerLayout'
+import ProductGallery from '@/app/components/customer/ProductGallery'
 import BookingCalendar, { type SizeBooking } from '@/app/components/customer/BookingCalendar'
 import { sortSizes } from '@/utils/sizeStock'
 import FavoriteButton from '@/app/components/customer/FavoriteButton'
@@ -77,26 +80,6 @@ export default function CostumeDetailPage() {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [settings, setSettings] = useState<BookingSettings>(DEFAULT_BOOKING_SETTINGS)
-  const [activeImage, setActiveImage] = useState(0)
-  const thumbsRef = useRef<HTMLDivElement>(null)
-  const imageCount = detail?.images.length ?? 0
-  // ลูกศรบนรูปใหญ่: วนกลับหัว/ท้ายได้
-  const stepImage = useCallback(
-    (dir: 1 | -1) => setActiveImage((i) => (imageCount ? (i + dir + imageCount) % imageCount : 0)),
-    [imageCount],
-  )
-  // เลื่อนแถบรูปย่อให้เห็นรูปที่เลือกอยู่ (เลื่อนเฉพาะในแถบ ไม่เลื่อนทั้งหน้า)
-  useEffect(() => {
-    const strip = thumbsRef.current
-    const thumb = strip?.querySelector<HTMLElement>(`[data-thumb="${activeImage}"]`)
-    if (!strip || !thumb) return
-    strip.scrollTo({
-      top: thumb.offsetTop - strip.offsetTop - (strip.clientHeight - thumb.offsetHeight) / 2,
-      left: thumb.offsetLeft - strip.offsetLeft - (strip.clientWidth - thumb.offsetWidth) / 2,
-      behavior: 'smooth',
-    })
-  }, [activeImage])
-
   const [variantId, setVariantId] = useState<string | null>(null)
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
   // จำนวนวันเช่า: rentalDays เปลี่ยนทันทีตามปุ่ม · queryDays ตามหลัง 300ms ใช้ยิง RPC (กดรัว ๆ ไม่ยิงทุกครั้ง)
@@ -432,8 +415,8 @@ export default function CostumeDetailPage() {
     return (
       <CustomerLayout>
         <div className="grid gap-8 lg:grid-cols-2">
-          <div className="aspect-[3/4] animate-pulse rounded-3xl bg-gray-100" />
-          <div className="h-96 animate-pulse rounded-3xl bg-gray-100" />
+          <div className="aspect-[3/4] animate-pulse rounded-3xl bg-sunken" />
+          <div className="h-96 animate-pulse rounded-3xl bg-sunken" />
         </div>
       </CustomerLayout>
     )
@@ -442,9 +425,9 @@ export default function CostumeDetailPage() {
   if (loadError || !detail) {
     return (
       <CustomerLayout>
-        <div className="rounded-3xl bg-[#F7F7F8] px-6 py-16 text-center">
-          <p className="text-[#263544]/60">{loadError}</p>
-          <Link href="/costumes" className="mt-4 inline-block font-semibold text-[#E5457F] hover:underline">
+        <div className="rounded-3xl bg-canvas px-6 py-16 text-center">
+          <p className="text-muted">{loadError}</p>
+          <Link href="/costumes" className="mt-4 inline-block font-semibold text-brand-strong hover:underline">
             กลับไปหน้าสำรวจชุด
           </Link>
         </div>
@@ -500,6 +483,19 @@ export default function CostumeDetailPage() {
   const grandTotal = variant ? price.rentalPrice + depositAmount + laundryFee + shippingFee(settings, delivery) : 0
   const noPiecesYet = pieceMode && selectedPieces.size === 0
 
+  // ลำดับไทล์วิธีรับชุด — ใช้กับปุ่มลูกศรใน radiogroup (roving tabindex)
+  const deliveryOptions = (['ship', riderShown && 'rider', settings.pickupLocation && 'pickup'] as const).filter(
+    (m): m is 'ship' | 'rider' | 'pickup' => !!m,
+  )
+  function onDeliveryKey(e: React.KeyboardEvent<HTMLDivElement>) {
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0
+    if (!step) return
+    e.preventDefault()
+    const next = (deliveryOptions.indexOf(delivery as 'ship' | 'rider' | 'pickup') + step + deliveryOptions.length) % deliveryOptions.length
+    setDeliveryChoice(deliveryOptions[next])
+    e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]')[next]?.focus()
+  }
+
   function togglePiece(id: string) {
     setSelectedPieces((prev) => {
       const next = new Set(prev)
@@ -517,136 +513,79 @@ export default function CostumeDetailPage() {
 
   return (
     <CustomerLayout>
-      {/* design v2 (design-system.md): เส้น 1px · เงาแข็งเฉพาะตอน hover (.lift) · สถานะที่เลือกพื้น brand-soft */}
-      <div className="theme-v2">
+      {/* design v4 (design-system-v4.md): เส้น 1px · เงาแข็ง = ชี้อยู่ กดได้ (.lift/.opt) · เลือกแล้ว = พื้น selected + ✓ ไม่มีเงา */}
+      <div className="theme-v2 text-ink">
       <Link
         href="/costumes"
-        className="mb-4 inline-flex items-center gap-1 text-base font-medium text-[#263544]/60 hover:text-[#263544]"
+        className="focus-ring mb-4 inline-flex min-h-11 items-center gap-1 rounded-sm text-base font-medium text-muted transition-colors hover:text-ink"
       >
         <ArrowLeftIcon size={16} />
         กลับไปหน้าสำรวจชุด
       </Link>
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-12">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:gap-12">
         {/* ------------- รูป: จอใหญ่ติดหน้าจอไว้ขณะเลื่อนอ่านข้อมูลด้านขวา ------------- */}
-        <div className="lg:sticky lg:top-28 lg:self-start">
-          <div className="flex flex-col-reverse gap-3 lg:flex-row">
-            {detail.images.length > 1 && (
-              <div ref={thumbsRef} className="flex gap-2 overflow-x-auto pb-1 lg:max-h-[calc(100vh-9rem)] lg:flex-col lg:overflow-y-auto lg:overflow-x-visible lg:pb-0">
-                {detail.images.map((url, i) => (
-                  <button
-                    key={url + i}
-                    type="button"
-                    data-thumb={i}
-                    onClick={() => setActiveImage(i)}
-                    aria-label={`รูปที่ ${i + 1}`}
-                    className={`focus-ring h-20 w-16 flex-shrink-0 overflow-hidden rounded-xl border transition ${
-                      i === activeImage ? 'border-line ring-2 ring-brand-soft' : 'border-line-subtle opacity-70 hover:opacity-100'
-                    }`}
-                  >
-                    <img src={url} alt="" className="h-full w-full object-cover" />
-                  </button>
-                ))}
-              </div>
-            )}
-            {/* สูงไม่เกินหน้าจอ เพื่อให้เห็นรูปทั้งรูปตอนติดอยู่ (ถ้าจอเตี้ยจะครอปบน-ล่างเล็กน้อย) */}
-            <div className="relative aspect-[3/4] w-full overflow-hidden rounded-3xl border border-line bg-[#FDE3EE] lg:max-h-[calc(100vh-9rem)]">
-              {detail.images.length > 0 ? (
-                <>
-                  <img
-                    src={detail.images[activeImage]}
-                    alt={detail.name}
-                    className="h-full w-full object-cover"
-                  />
-                  {detail.images.length > 1 && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => stepImage(-1)}
-                        aria-label="รูปก่อนหน้า"
-                        className="focus-ring absolute left-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-ink shadow-md backdrop-blur transition hover:bg-white"
-                      >
-                        <CaretLeftIcon size={20} weight="bold" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => stepImage(1)}
-                        aria-label="รูปถัดไป"
-                        className="focus-ring absolute right-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-ink shadow-md backdrop-blur transition hover:bg-white"
-                      >
-                        <CaretRightIcon size={20} weight="bold" />
-                      </button>
-                      <span className="absolute bottom-3 right-3 rounded-full bg-black/55 px-2.5 py-0.5 text-xs font-semibold text-white">
-                        {activeImage + 1} / {detail.images.length}
-                      </span>
-                    </>
-                  )}
-                </>
-              ) : (
-                <div className="flex h-full items-center justify-center text-[#E5457F]/40">
-                  <ImageIcon size={64} />
-                </div>
-              )}
-            </div>
-          </div>
+        {/* min-w-0: แถบรูปย่อเลื่อนแนวนอนไม่ดันคอลัมน์ให้กว้างกว่าจอมือถือ */}
+        <div className="min-w-0 lg:sticky lg:top-28 lg:self-start">
+          <ProductGallery images={detail.images} alt={detail.name} placeholder={<ImageIcon size={64} />} />
         </div>
 
         {/* ---------- ข้อมูลทั้งหมด: รู้จักชุด → ได้อะไร → ไซส์ → วัน → สรุปยอด → รายละเอียด → รีวิว ---------- */}
         <div className="min-w-0">
           <div className="flex flex-wrap gap-2">
             {detail.costumeCategory && (
-              <span className="rounded-full bg-[#FFF3B0] px-3 py-1 text-sm font-semibold text-[#7A5A00]">
+              <span className="rounded-full bg-sunken px-3 py-1 text-sm font-semibold text-ink">
                 {CATEGORY_LABEL[detail.costumeCategory] ?? detail.costumeCategory}
               </span>
             )}
             {detail.franchiseType && (
-              <span className="rounded-full bg-[#FDE3EE] px-3 py-1 text-sm font-semibold text-[#B8285D]">
+              <span className="rounded-full bg-brand-tint px-3 py-1 text-sm font-semibold text-ink">
                 {FRANCHISE_LABEL[detail.franchiseType] ?? detail.franchiseType}
               </span>
             )}
             {detail.genderTag && (
-              <span className="rounded-full bg-[#EDE6FA] px-3 py-1 text-sm font-semibold text-[#5B3FA8]">
+              <span className="rounded-full bg-brand-tint px-3 py-1 text-sm font-semibold text-ink">
                 {GENDER_LABEL[detail.genderTag] ?? detail.genderTag}
               </span>
             )}
             {isNewCostume && (
-              <span className="rounded-full bg-[#E3F4EA] px-3 py-1 text-sm font-semibold text-[#1F6B43]">ชุดใหม่</span>
+              <span className="rounded-full bg-brand-mid px-3 py-1 text-sm font-semibold text-ink">ชุดใหม่</span>
             )}
             {detail.crossplayFriendly && (
-              <span className="rounded-full bg-[#FFF3B0] px-3 py-1 text-sm font-semibold text-[#263544]">
+              <span className="rounded-full border border-line-subtle bg-surface px-3 py-1 text-sm font-semibold text-ink">
                 เหมาะกับ Crossplay
               </span>
             )}
             {detail.isGroupSet && (
-              <span className="rounded-full bg-[#FFF3B0] px-3 py-1 text-sm font-semibold text-[#263544]">
+              <span className="rounded-full border border-line-subtle bg-surface px-3 py-1 text-sm font-semibold text-ink">
                 ชุดธีมกลุ่ม/คู่
               </span>
             )}
           </div>
 
-          {detail.seriesName && <p className="mt-4 text-base text-[#263544]/50">{detail.seriesName}</p>}
+          {detail.seriesName && <p className="mt-4 text-base text-muted">{detail.seriesName}</p>}
           <div className="mt-1 flex items-start justify-between gap-3">
-            <h1 className="text-3xl font-extrabold leading-tight text-[#263544]">{detail.name}</h1>
+            <h1 className="text-3xl font-extrabold leading-tight text-ink">{detail.name}</h1>
             <FavoriteButton productId={detail.id} size="lg" />
           </div>
           {rating && rating.reviewCount > 0 && (
-            <a href="#reviews" className="mt-2 inline-flex items-center gap-2 text-base text-[#263544]">
+            <a href="#reviews" className="mt-2 inline-flex items-center gap-2 text-base text-ink">
               <StarDisplay value={rating.avgRating} size={16} />
               <span className="font-semibold">{rating.avgRating.toFixed(1)}</span>
-              <span className="text-[#263544]/60 underline">{rating.reviewCount} รีวิว</span>
+              <span className="text-muted underline">{rating.reviewCount} รีวิว</span>
             </a>
           )}
           {/* หัวสินค้าบอกแค่ราคา — ราคาแต่ละไซส์อยู่บนปุ่มไซส์ ค่าวันเพิ่มอยู่ขั้น "เช่ากี่วัน" */}
           {detail.variants.length > 0 && (
-            <p className="mt-3 text-2xl font-bold text-brand">
+            <p className="mt-3 text-2xl font-bold text-brand tabular-nums">
               เริ่มต้น {formatBaht(variant ? variant.packagePrice : minPrice)}
             </p>
           )}
 
           {/* สิ่งที่ได้รับ — ให้รู้ก่อนเลือกไซส์/วันว่าชุดนี้ครบแค่ไหน (กดรูปเพื่อดูขนาดใหญ่) */}
           {detail.inclusions.length > 0 && (
-            <section className="mt-6 rounded-2xl bg-[#F7F7F8] p-4">
-              <h2 className="mb-3 text-base font-bold text-[#263544]">สิ่งที่ได้รับในชุดนี้</h2>
+            <section className="mt-6 rounded-card bg-canvas p-4">
+              <h2 className="mb-3 text-base font-bold text-ink">สิ่งที่ได้รับในชุดนี้</h2>
               <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4">
                 {detail.inclusions.map((inc) => (
                   <li key={inc.id}>
@@ -657,25 +596,25 @@ export default function CostumeDetailPage() {
                         aria-label={`ดูรูป ${inc.name}`}
                         className="focus-ring group block w-full rounded-xl text-left"
                       >
-                        {/* hover แบบเดียวกับ .lift: ยกซ้ายบน + เงาแข็ง (ยกจากปุ่มแม่ด้วย group) */}
-                        <span className="relative block aspect-square overflow-hidden rounded-xl bg-white ring-1 ring-line-subtle transition group-hover:-translate-x-1 group-hover:-translate-y-1 group-hover:shadow-[4px_4px_0_0_var(--color-ink)] group-hover:ring-line motion-reduce:group-hover:translate-x-0 motion-reduce:group-hover:translate-y-0">
+                        {/* hover แบบเดียวกับ .lift v4: ยกซ้ายบน 2px + เงา 3px (ยกจากปุ่มแม่ด้วย group) */}
+                        <span className="relative block aspect-square overflow-hidden rounded-xl bg-white ring-1 ring-line-subtle transition group-hover:-translate-x-0.5 group-hover:-translate-y-0.5 group-hover:shadow-hover group-hover:ring-line motion-reduce:group-hover:translate-x-0 motion-reduce:group-hover:translate-y-0">
                           <img
                             src={inc.imageUrl}
                             alt=""
                             className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                           />
-                          <span className="absolute bottom-1.5 right-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-[#263544] opacity-0 shadow transition group-hover:opacity-100">
+                          <span className="absolute bottom-1.5 right-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-ink opacity-0 shadow transition group-hover:opacity-100">
                             <MagnifyingGlassPlusIcon size={16} weight="bold" />
                           </span>
                         </span>
-                        <span className="mt-1.5 block text-sm font-medium leading-snug text-[#263544]">{inc.name}</span>
+                        <span className="mt-1.5 block text-sm font-medium leading-snug text-ink">{inc.name}</span>
                       </button>
                     ) : (
                       <div>
-                        <span className="flex aspect-square items-center justify-center rounded-xl bg-white text-[#E5457F] ring-1 ring-line-subtle">
+                        <span className="flex aspect-square items-center justify-center rounded-xl bg-white text-brand-strong ring-1 ring-line-subtle">
                           <CheckCircleIcon size={32} weight="fill" />
                         </span>
-                        <span className="mt-1.5 block text-sm font-medium leading-snug text-[#263544]">{inc.name}</span>
+                        <span className="mt-1.5 block text-sm font-medium leading-snug text-ink">{inc.name}</span>
                       </div>
                     )}
                   </li>
@@ -688,11 +627,11 @@ export default function CostumeDetailPage() {
           <section className="mt-6">
             {/* ปุ่มวิธีวัดตัวอยู่บรรทัดเดียวกับหัวข้อ — เห็นได้แม้ชุดยังไม่มีตารางไซส์ */}
             <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-              <p className="text-base font-semibold text-[#263544]">1. เลือกไซส์</p>
+              <p className="text-[17px] font-bold text-ink">1. เลือกไซส์</p>
               {detail.variants.length > 0 && <MeasureGuideButton kind={isShoes ? 'shoes' : 'clothing'} />}
             </div>
             {detail.variants.length === 0 ? (
-              <p className="text-base text-[#263544]/50">ชุดนี้ยังไม่ได้ตั้งไซส์และราคา</p>
+              <p className="text-base text-muted">ชุดนี้ยังไม่ได้ตั้งไซส์และราคา</p>
             ) : (
               <div className="flex flex-wrap gap-2">
                 {detail.variants.map((v) => {
@@ -706,19 +645,16 @@ export default function CostumeDetailPage() {
                       onClick={() => selectVariant(v.id)}
                       aria-pressed={active}
                       aria-label={`ไซส์ ${v.size} ค่าเช่า ${formatBaht(v.packagePrice)}${soldOut ? ' (หมด)' : ''}`}
-                      // ไซส์ที่เลือก = พื้น brand ตัวขาว (เด่นกว่า brand-soft เพราะเป็นตัวเลือกหลักของการจอง) · ยังไม่เลือก = ปุ่มรอง .lift · หมด = เส้นจาง
-                      className={`focus-ring flex min-w-[64px] flex-col items-center rounded-xl border px-4 py-2 ${
-                        active
-                          ? 'border-line bg-brand text-white'
-                          : soldOut
-                            ? 'border-line-subtle bg-canvas text-muted'
-                            : 'lift border-line bg-white text-ink'
+                      // v4: .opt · เลือกแล้ว = พื้น selected + ✓ (aria-pressed) · หมด = สไตล์ปิดใช้ + ขีดฆ่า แต่ยังกดดูปฏิทินได้
+                      className={`relative flex min-w-[64px] flex-col items-center rounded-xl px-4 py-2 ${
+                        soldOut && !active ? 'focus-ring border border-[#D4D4D4] bg-sunken text-[#9A9A9A]' : 'opt text-ink'
                       }`}
                     >
+                      {active && <CheckBadge />}
                       <span className={`text-base font-bold ${soldOut && !active ? 'line-through' : ''}`}>{v.size}</span>
                       {pricesVary && (
                         <span
-                          className={`text-sm tabular-nums ${active ? 'font-semibold text-white' : soldOut ? '' : 'text-secondary'}`}
+                          className={`text-sm tabular-nums ${active ? 'font-semibold text-on-selected' : soldOut ? '' : 'text-secondary'}`}
                         >
                           {soldOut ? 'หมด' : formatBaht(v.packagePrice)}
                         </span>
@@ -729,7 +665,7 @@ export default function CostumeDetailPage() {
               </div>
             )}
             {variant && (
-              <p className="mt-2 text-base text-[#263544]/60">
+              <p className="mt-2 text-base text-muted">
                 ไซส์ {variant.size}: ค่าเช่าวันแรก {priceText} · มัดจำ {depositText} (ได้คืน)
                 {unitsVary && ' ขึ้นกับตัวชุดที่ได้ ตัวที่ใหม่กว่าราคาสูงกว่า เลือกวันแล้วจะเห็นราคาจริง'}
               </p>
@@ -739,7 +675,7 @@ export default function CostumeDetailPage() {
             {setShoes && variant && (
               <div className="mt-4">
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-                  <p className="text-base font-semibold text-[#263544]">ไซส์รองเท้า</p>
+                  <p className="text-[17px] font-bold text-ink">ไซส์รองเท้า</p>
                   <MeasureGuideButton kind="shoes" />
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -755,17 +691,14 @@ export default function CostumeDetailPage() {
                         onClick={() => setShoeChoice(s.id)}
                         aria-pressed={active}
                         aria-label={`รองเท้าไซส์ ${s.size}${soldOut ? ' (หมด)' : busy ? ' (ไม่ว่างวันที่เลือก)' : ''}`}
-                        className={`focus-ring flex min-w-[56px] flex-col items-center rounded-xl border px-3 py-2 ${
-                          active
-                            ? 'border-line bg-brand text-white'
-                            : soldOut
-                              ? 'border-line-subtle bg-canvas text-muted'
-                              : 'lift border-line bg-white text-ink'
+                        className={`relative flex min-w-[56px] flex-col items-center rounded-xl px-3 py-2 ${
+                          soldOut && !active ? 'focus-ring border border-[#D4D4D4] bg-sunken text-[#9A9A9A]' : 'opt text-ink'
                         }`}
                       >
+                        {active && <CheckBadge />}
                         <span className={`text-base font-bold ${soldOut && !active ? 'line-through' : ''}`}>{s.size}</span>
                         {busy && (
-                          <span className={`text-xs font-semibold ${active ? 'text-white' : 'text-secondary'}`}>ไม่ว่าง</span>
+                          <span className={`text-xs font-semibold ${active ? 'text-on-selected' : 'text-secondary'}`}>ไม่ว่าง</span>
                         )}
                       </button>
                     )
@@ -776,16 +709,15 @@ export default function CostumeDetailPage() {
                       type="button"
                       onClick={() => setShoeChoice('none')}
                       aria-pressed={shoeChoice === 'none'}
-                      className={`focus-ring rounded-xl border px-4 py-2 text-base ${
-                        shoeChoice === 'none' ? 'border-line bg-brand-soft font-bold text-ink' : 'lift border-line bg-white font-semibold text-ink'
-                      }`}
+                      className="opt rounded-xl px-4 py-2 text-base font-semibold text-ink"
                     >
+                      {shoeChoice === 'none' && <CheckBadge />}
                       ไม่รับรองเท้า
-                      <span className="ml-1 text-sm font-normal text-[#263544]/60">−{formatBaht(setShoes.price)}</span>
+                      <span className="ml-1 text-sm font-normal text-muted">−{formatBaht(setShoes.price)}</span>
                     </button>
                   )}
                 </div>
-                <p className="mt-2 text-base text-[#263544]/60">
+                <p className="mt-2 text-base text-muted">
                   {setShoes.variants.length === 0
                     ? 'รองเท้าของชุดนี้ยังไม่พร้อมให้เช่า เช่าได้เฉพาะชุดแบบไม่รับรองเท้า'
                     : pieceMode && !shoePieceTicked
@@ -795,22 +727,26 @@ export default function CostumeDetailPage() {
               </div>
             )}
 
-            {/* ตารางไซส์อยู่ติดกับปุ่มไซส์ ดูประกอบตอนเลือกได้ทันที — ตัวเลขเป็นช่วงสัดส่วนร่างกายที่ใส่ได้ */}
+            {/* ตารางไซส์อยู่ติดกับปุ่มไซส์ ดูประกอบตอนเลือกได้ทันที — ตัวเลขเป็นช่วงสัดส่วนร่างกายที่ใส่ได้
+                v4 แบบ 1 "ตารางคลาสสิก": กรอบ ink มุม 16px · หัวตารางดำ · แถวไซส์ที่เลือก = พื้น selected + ✓ (ตรงกับปุ่มไซส์ด้านบน) */}
             {(hasSizeChart || hasShoeChart) && (
-              <details className="group mt-3 rounded-card border border-line bg-white" open>
-                <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-base font-semibold text-[#263544]">
-                  <RulerIcon size={18} />
+              <details className="group mt-4 rounded-[16px] border border-ink bg-surface p-5" open>
+                {/* summary เป็นปุ่มย่อ/ขยายในตัว (เบราว์เซอร์บอกสถานะเปิด/ปิดให้โปรแกรมอ่านหน้าจอเอง) */}
+                <summary className="focus-ring flex cursor-pointer list-none items-center gap-2 rounded-lg text-[18px] font-bold text-ink [&::-webkit-details-marker]:hidden">
+                  <RulerIcon size={20} aria-hidden />
                   {hasSizeChart && hasShoeChart
                     ? 'ตารางไซส์'
                     : isShoes || showShoeChart
                       ? 'ตารางไซส์รองเท้า (ซม.)'
                       : 'ตารางไซส์ (นิ้ว)'}
-                  <CaretDownIcon size={14} className="ml-auto transition group-open:rotate-180" />
+                  <span className="ml-auto flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-sunken" aria-hidden>
+                    <CaretDownIcon size={16} weight="bold" className="transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+                  </span>
                 </summary>
-                <div className="overflow-x-auto px-4 pb-4">
-                  {/* ชุดที่มีรองเท้า: สลับดูตารางไซส์ชุด (นิ้ว) กับไซส์รองเท้า (ซม.) */}
+                <div className="mt-3.5">
+                  {/* ชุดที่มีรองเท้า: แท็บเส้นใต้ม่วง สลับตารางไซส์ชุด (นิ้ว) กับไซส์รองเท้า (ซม.) */}
                   {hasSizeChart && hasShoeChart && (
-                    <div role="tablist" aria-label="ประเภทตารางไซส์" className="mb-3 inline-grid grid-cols-2 gap-1 rounded-xl border border-line bg-white p-1">
+                    <div role="tablist" aria-label="ประเภทตารางไซส์" className="mb-3.5 flex gap-6 border-b border-line-subtle">
                       {(
                         [
                           ['clothing', 'ไซส์ชุด (นิ้ว)'],
@@ -823,87 +759,61 @@ export default function CostumeDetailPage() {
                           role="tab"
                           aria-selected={chartTab === tab}
                           onClick={() => setChartTab(tab)}
-                          className={`focus-ring rounded-lg px-4 py-2 text-sm transition ${
-                            chartTab === tab ? 'bg-brand-soft font-bold text-ink' : 'font-semibold text-ink hover:bg-sunken'
+                          className={`focus-ring relative -mb-px min-h-11 rounded-sm py-2 text-base transition-colors ${
+                            chartTab === tab ? 'font-bold text-ink' : 'font-medium text-muted hover:text-ink'
                           }`}
                         >
                           {label}
+                          {chartTab === tab && <span className="absolute inset-x-0 bottom-0 h-[3px] rounded-full bg-brand" aria-hidden />}
                         </button>
                       ))}
                     </div>
                   )}
-                  {showShoeChart ? (
-                    <>
-                      <p className="mb-2 text-sm text-[#5B6472]">
-                        วัดความยาวเท้าจากส้นถึงปลายนิ้วที่ยาวที่สุด แล้วเลือกไซส์ที่ช่วงครอบความยาวเท้าคุณ
-                      </p>
-                      <table className="w-full min-w-[280px] text-center text-base">
-                        <thead className="bg-[#FDE3EE] text-[#263544]">
-                          <tr>
-                            <th className="rounded-l-lg px-2 py-2">ไซส์ (EU)</th>
-                            <th className="rounded-r-lg px-2 py-2">ความยาวเท้า</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-line-subtle tabular-nums text-[#263544]/80">
-                          {shoeVariants.map((s) => (
-                            <tr key={s.id} className={s.id === shoeChoice ? 'bg-[#FFFAFC] font-semibold' : ''}>
-                              <td className="px-2 py-2 font-bold text-[#263544]">{s.size}</td>
-                              <td className="px-2 py-2">{formatRange(s.footMinCm, s.footMaxCm) ?? '—'}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </>
-                  ) : (
-                  <>
-                  <p className="mb-2 text-sm text-[#5B6472]">
-                    {isShoes
+                  <p className="mb-3.5 text-sm text-secondary">
+                    {isShoes || showShoeChart
                       ? 'วัดความยาวเท้าจากส้นถึงปลายนิ้วที่ยาวที่สุด แล้วเลือกไซส์ที่ช่วงครอบความยาวเท้าคุณ'
-                      : 'ตัวเลขคือสัดส่วนร่างกายที่ใส่ได้ ถ้าสัดส่วนคุณอยู่ระหว่างสองไซส์ เลือกไซส์ใหญ่กว่าจะสบายกว่า'}
+                      : 'ตัวเลขคือสัดส่วนร่างกายที่ใส่ได้ ถ้าอยู่ระหว่างสองไซส์ เลือกไซส์ใหญ่กว่าจะสบายกว่า'}
                   </p>
-                  <table className={`w-full text-center text-base ${isShoes ? 'min-w-[280px]' : 'min-w-[480px]'}`}>
-                    <thead className="bg-[#FDE3EE] text-[#263544]">
-                      <tr>
-                        <th className="rounded-l-lg px-2 py-2">ไซส์</th>
-                        {isShoes ? (
-                          <th className="rounded-r-lg px-2 py-2">ความยาวเท้า</th>
-                        ) : (
-                          <>
-                            <th className="px-2 py-2">รอบอก</th>
-                            <th className="px-2 py-2">รอบเอว</th>
-                            <th className="px-2 py-2">รอบสะโพก</th>
-                            <th className="px-2 py-2">ความยาว</th>
-                            <th className="rounded-r-lg px-2 py-2">ส่วนสูง (ซม.)</th>
-                          </>
-                        )}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-line-subtle tabular-nums text-[#263544]/80">
-                      {detail.variants
-                        .filter((v) => v.chart)
-                        .map((v) => (
-                          <tr key={v.id} className={v.id === variantId ? 'bg-[#FFFAFC] font-semibold' : ''}>
-                            <td className="px-2 py-2 font-bold text-[#263544]">{v.size}</td>
-                            {isShoes ? (
-                              <td className="px-2 py-2">{formatRange(v.chart?.footMinCm ?? null, v.chart?.footMaxCm ?? null) ?? '—'}</td>
-                            ) : (
-                              <>
-                                <td className="px-2 py-2">{formatRange(v.chart?.chestIn ?? null, v.chart?.chestMaxIn ?? null) ?? '—'}</td>
-                                <td className="px-2 py-2">{formatRange(v.chart?.waistIn ?? null, v.chart?.waistMaxIn ?? null) ?? '—'}</td>
-                                <td className="px-2 py-2">{formatRange(v.chart?.hipIn ?? null, v.chart?.hipMaxIn ?? null) ?? '—'}</td>
-                                <td className="px-2 py-2">{v.chart?.lengthIn ?? '—'}</td>
-                                <td className="px-2 py-2">
-                                  {v.chart?.heightMin || v.chart?.heightMax
-                                    ? `${v.chart?.heightMin ?? '?'}–${v.chart?.heightMax ?? '?'}`
-                                    : '—'}
-                                </td>
-                              </>
-                            )}
-                          </tr>
-                        ))}
-                    </tbody>
-                  </table>
-                  </>
+                  {showShoeChart ? (
+                    <SizeChartTable
+                      headers={['ไซส์ (EU)', 'ความยาวเท้า']}
+                      rows={shoeVariants.map((s) => ({
+                        id: s.id,
+                        size: s.size,
+                        selected: s.id === shoeChoice,
+                        cells: [formatRange(s.footMinCm, s.footMaxCm) ?? '—'],
+                      }))}
+                    />
+                  ) : isShoes ? (
+                    <SizeChartTable
+                      headers={['ไซส์', 'ความยาวเท้า']}
+                      rows={sortSizes(detail.variants.filter((v) => v.chart)).map((v) => ({
+                        id: v.id,
+                        size: v.size,
+                        selected: v.id === variantId,
+                        cells: [formatRange(v.chart?.footMinCm ?? null, v.chart?.footMaxCm ?? null) ?? '—'],
+                      }))}
+                    />
+                  ) : (
+                    <SizeChartTable
+                      headers={['ไซส์', 'รอบอก', 'รอบเอว', 'รอบสะโพก', 'ความยาว', 'ส่วนสูง (ซม.)']}
+                      wide
+                      // เรียง XS → XXL ตามลำดับไซส์ (ไม่ใช่ลำดับที่บันทึก)
+                      rows={sortSizes(detail.variants.filter((v) => v.chart)).map((v) => ({
+                        id: v.id,
+                        size: v.size,
+                        selected: v.id === variantId,
+                        cells: [
+                          formatRange(v.chart?.chestIn ?? null, v.chart?.chestMaxIn ?? null) ?? '—',
+                          formatRange(v.chart?.waistIn ?? null, v.chart?.waistMaxIn ?? null) ?? '—',
+                          formatRange(v.chart?.hipIn ?? null, v.chart?.hipMaxIn ?? null) ?? '—',
+                          v.chart?.lengthIn != null ? String(v.chart.lengthIn) : '—',
+                          v.chart?.heightMin || v.chart?.heightMax
+                            ? `${v.chart?.heightMin ?? '?'}–${v.chart?.heightMax ?? '?'}`
+                            : '—',
+                        ],
+                      }))}
+                    />
                   )}
                 </div>
               </details>
@@ -913,19 +823,19 @@ export default function CostumeDetailPage() {
           {/* ขั้นที่ 2: จำนวนวันเช่า — เลือกก่อนวันใส่ เพราะวันที่ว่างขึ้นกับจำนวนวัน */}
           {variant && (
             <section className="mt-6">
-              <p className="mb-2 text-base font-semibold text-[#263544]">2. เช่ากี่วัน</p>
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-                <div className="flex items-center rounded-full border border-line bg-white">
+              <p className="mb-3 text-[17px] font-bold text-ink">2. เช่ากี่วัน</p>
+              <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => changeDays(rentalDays - 1)}
                     disabled={rentalDays <= settings.minRentalDays}
                     aria-label="ลดจำนวนวัน"
-                    className="focus-ring flex h-11 w-11 items-center justify-center rounded-full text-ink hover:bg-sunken disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent"
+                    className="opt flex h-11 w-11 items-center justify-center rounded-xl text-ink"
                   >
-                    <MinusIcon size={18} weight="bold" />
+                    <MinusIcon size={20} weight="bold" aria-hidden />
                   </button>
-                  <output aria-live="polite" className="min-w-[4.5rem] text-center text-lg font-bold tabular-nums text-ink">
+                  <output aria-live="polite" className="min-w-[72px] text-center text-[22px] font-extrabold tabular-nums text-ink">
                     {rentalDays} วัน
                   </output>
                   <button
@@ -933,32 +843,44 @@ export default function CostumeDetailPage() {
                     onClick={() => changeDays(rentalDays + 1)}
                     disabled={rentalDays >= settings.maxRentalDays}
                     aria-label="เพิ่มจำนวนวัน"
-                    className="focus-ring flex h-11 w-11 items-center justify-center rounded-full text-ink hover:bg-sunken disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent"
+                    className="opt flex h-11 w-11 items-center justify-center rounded-xl text-ink"
                   >
-                    <PlusIcon size={18} weight="bold" />
+                    <PlusIcon size={20} weight="bold" aria-hidden />
                   </button>
                 </div>
-                <p className="text-base text-[#263544]/70">
-                  {noPiecesYet
-                    ? 'เลือกชิ้นที่จะเช่าด้านล่าง เพื่อดูค่าเช่า'
-                    : `เช่าเพิ่ม +${formatBaht(price.dayRate)} ต่อวัน · สูงสุด ${settings.maxRentalDays} วัน`}
-                </p>
+                {/* ราคาที่เพิ่มจากวันแรก คิดจากตรรกะเดียวกับสรุปยอด (calcRentalPrice) ไม่เขียนตัวเลขตายตัว */}
+                {!noPiecesYet && (
+                  <div className="text-right">
+                    <p className="text-[17px] font-extrabold tabular-nums text-ink">+{formatBaht(price.extraFee)}</p>
+                    <p className="text-[13px] text-muted">
+                      {rentalDays > 1 ? `เช่าเพิ่ม ${rentalDays - 1} วัน` : 'รวมในค่าเช่าแล้ว'}
+                    </p>
+                  </div>
+                )}
               </div>
+              <p className="mt-2 text-sm text-muted">
+                {noPiecesYet
+                  ? 'เลือกชิ้นที่จะเช่าด้านล่าง เพื่อดูค่าเช่า'
+                  : `+${formatBaht(price.dayRate)} ต่อวัน · สูงสุด ${settings.maxRentalDays} วัน`}
+              </p>
             </section>
           )}
 
           {/* ขั้นที่ 3: วิธีรับชุด — ก่อนปฏิทิน เพราะวันที่ว่างขึ้นกับวิธีรับ (รับเอง/ไรเดอร์ไม่ต้องกันวันขนส่ง) */}
           {variant && hasDeliveryChoice && (
             <section className="mt-6">
-              <p className="mb-2 text-base font-semibold text-[#263544]">3. รับชุดยังไง</p>
+              <p className="mb-3 text-[17px] font-bold text-ink">3. รับชุดยังไง</p>
+              {/* 2 วิธี = 2 คอลัมน์ทุกจอ · 3 วิธี (มีไรเดอร์) = มือถือเรียงลงเป็นแถว จอใหญ่ 3 คอลัมน์ · ลูกศรเลื่อนเลือกได้ */}
               <div
                 role="radiogroup"
                 aria-label="วิธีรับชุด"
-                className={`grid gap-2 ${settings.pickupLocation && riderShown ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}
+                onKeyDown={onDeliveryKey}
+                className={`grid gap-3.5 ${deliveryOptions.length === 3 ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2'}`}
               >
                 <DeliveryOption
                   checked={delivery === 'ship'}
                   onSelect={() => setDeliveryChoice('ship')}
+                  icon={<TruckIcon size={28} />}
                   title="จัดส่งถึงบ้าน"
                   lines={[
                     `ค่าส่ง ${shippingFeeText(settings)}`,
@@ -969,6 +891,7 @@ export default function CostumeDetailPage() {
                   <DeliveryOption
                     checked={delivery === 'rider'}
                     onSelect={() => setDeliveryChoice('rider')}
+                    icon={<MopedIcon size={28} />}
                     title="ส่งด่วนไรเดอร์"
                     lines={[
                       `จ่ายค่าส่งกับไรเดอร์ ~${settings.rider.feeMin}–${settings.rider.feeMax} บาท`,
@@ -983,18 +906,19 @@ export default function CostumeDetailPage() {
                   <DeliveryOption
                     checked={delivery === 'pickup'}
                     onSelect={() => setDeliveryChoice('pickup')}
+                    icon={<StorefrontIcon size={28} />}
                     title="รับเองที่ร้าน"
                     lines={['ไม่มีค่าส่ง', 'รับชุดวันใส่']}
                   />
                 )}
               </div>
               {delivery === 'rider' && (
-                <p className="mt-2 text-sm text-[#263544]/60">
+                <p className="mt-2 text-sm text-muted">
                   {riderFeeNote(settings)} · ไม่รวมในยอดชำระ · ร้านส่งลิงก์ติดตามให้เมื่อไรเดอร์ออกเดินทาง
                 </p>
               )}
               {delivery === 'pickup' && settings.pickupLocation && (
-                <p className="mt-2 text-sm text-[#263544]/60">
+                <p className="mt-2 text-sm text-muted">
                   {settings.pickupLocation.name} · {settings.pickupLocation.address}
                   {settings.pickupLocation.hours && ` · ${settings.pickupLocation.hours}`}
                 </p>
@@ -1005,10 +929,10 @@ export default function CostumeDetailPage() {
           {/* ขั้นที่ 4 (หรือ 3 ถ้าร้านไม่เปิดรับเอง): วันใช้งาน */}
           {variant && (
             <section className="mt-6">
-              <p className="mb-1 text-base font-semibold text-[#263544]">
+              <p className="mb-1 text-[17px] font-bold text-ink">
                 {hasDeliveryChoice ? 4 : 3}. เลือกวันที่จะใส่ชุด
               </p>
-              <p className="mb-3 text-base text-[#263544]/60">
+              <p className="mb-3 text-base text-muted">
                 {delivery !== 'ship'
                   ? minStartOffset(settings, delivery) === 0
                     ? `จองก่อน ${settings.pickupCutoffHour}:00 ใส่วันนี้ได้`
@@ -1016,7 +940,7 @@ export default function CostumeDetailPage() {
                   : `จองล่วงหน้าอย่างน้อย ${minStartOffset(settings, 'ship')} วัน`}
               </p>
               {riderOnlyDates.length > 0 && (
-                <p className="mb-3 flex flex-wrap items-center gap-x-2 rounded-xl bg-brand-soft px-4 py-2.5 text-base text-[#263544]">
+                <p className="mb-3 flex flex-wrap items-center gap-x-2 rounded-xl bg-brand-soft px-4 py-2.5 text-base text-ink">
                   <span>
                     ใส่{riderOnlyDates.map((d) => formatThaiDateWithWeekday(d)).join(', ')} ได้เฉพาะส่งด่วนไรเดอร์
                   </span>
@@ -1030,13 +954,13 @@ export default function CostumeDetailPage() {
                 </p>
               )}
               {selectedInvalid && (
-                <p role="status" className="mb-3 rounded-xl bg-[#FFF3B0] px-4 py-2.5 text-base text-[#263544]">
+                <p role="status" className="mb-3 rounded-xl bg-warning-subtle px-4 py-2.5 text-base text-ink">
                   ช่วงวันนี้ไม่ว่างสำหรับการเช่า {rentalDays} วัน
                   {hasDeliveryChoice && ` แบบ${DELIVERY_LABEL[delivery]}`} กรุณาเลือกวันใหม่
                 </p>
               )}
               {datesError ? (
-                <p className="rounded-xl bg-red-50 px-4 py-3 text-base text-red-600">{datesError}</p>
+                <p className="rounded-xl bg-danger-subtle px-4 py-3 text-base text-danger">{datesError}</p>
               ) : (
                 <BookingCalendar
                   unavailable={unavailable}
@@ -1058,7 +982,7 @@ export default function CostumeDetailPage() {
 
           {/* สรุปช่วงเช่า + ราคา */}
           {variant && (
-            <section className="mt-6 rounded-card border border-line bg-white p-5">
+            <section className="mt-6 rounded-[16px] border border-line bg-surface p-5">
               {timeline ? (
                 <div className="mb-4 grid grid-cols-3 gap-2 text-center">
                   <TimelineStep
@@ -1077,20 +1001,20 @@ export default function CostumeDetailPage() {
                     label="ส่งคืนภายใน"
                     date={formatThaiDateWithWeekday(timeline.returnBy)}
                   />
-                  <p className="col-span-3 text-sm text-[#263544]/60">
+                  <p className="col-span-3 text-sm text-muted">
                     เช่า {rentalDays} วัน (วันใช้งานถึงวันส่งคืน) · วันที่ชุดถึงมือคุณไม่นับเป็นวันเช่า
                   </p>
                 </div>
               ) : (
-                <p className="mb-4 rounded-xl bg-[#F7F7F8] px-4 py-2.5 text-center text-base text-[#263544]/75">
+                <p className="mb-4 rounded-xl bg-canvas px-4 py-2.5 text-center text-base text-secondary">
                   เลือกวันที่จะใส่ชุดในปฏิทิน เพื่อดูวันรับและวันคืนชุด
                 </p>
               )}
 
               {canSplit && (
                 <div className="mb-4 border-b border-line-subtle pb-4">
-                  <p className="mb-2 text-base font-semibold text-[#263544]">รูปแบบการเช่า</p>
-                  <div role="radiogroup" aria-label="รูปแบบการเช่า" className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-white p-1">
+                  <p className="mb-2 text-[17px] font-bold text-ink">รูปแบบการเช่า</p>
+                  <div role="radiogroup" aria-label="รูปแบบการเช่า" className="grid grid-cols-2 gap-2.5">
                     {(
                       [
                         ['set', 'เช่าทั้งชุด'],
@@ -1103,10 +1027,9 @@ export default function CostumeDetailPage() {
                         role="radio"
                         aria-checked={rentMode === mode}
                         onClick={() => setRentMode(mode)}
-                        className={`focus-ring rounded-lg py-2.5 text-base transition ${
-                          rentMode === mode ? 'bg-brand-soft font-bold text-ink' : 'font-semibold text-ink hover:bg-sunken'
-                        }`}
+                        className="opt min-h-11 rounded-xl py-2.5 text-base font-semibold text-ink"
                       >
+                        {rentMode === mode && <CheckBadge />}
                         {label}
                       </button>
                     ))}
@@ -1117,28 +1040,28 @@ export default function CostumeDetailPage() {
                       <ul className="mt-4 space-y-1">
                         {pricedPieces.map((p) => (
                           <li key={p.id}>
-                            <label className="flex cursor-pointer items-center gap-3 rounded-xl px-2 py-2 text-base text-[#263544]">
+                            <label className="flex cursor-pointer items-center gap-3 rounded-xl px-2 py-2 text-base text-ink">
                               <input
                                 type="checkbox"
                                 checked={selectedPieces.has(p.id)}
                                 onChange={() => togglePiece(p.id)}
-                                className="h-5 w-5 shrink-0 accent-[#E5457F]"
+                                className="h-5 w-5 shrink-0 accent-brand-strong"
                               />
                               <span className="flex-1 font-medium">
                                 {p.name}
                                 {p.laundryFee > 0 && (
-                                  <span className="block text-sm font-normal text-[#263544]/50">
+                                  <span className="block text-sm font-normal text-muted">
                                     ค่าซักรีด {formatBaht(p.laundryFee)}
                                   </span>
                                 )}
                               </span>
-                              <span className="tabular-nums text-[#263544]/70">{pieceText(p.id)}</span>
+                              <span className="tabular-nums text-secondary">{pieceText(p.id)}</span>
                             </label>
                           </li>
                         ))}
                       </ul>
                       {piecesSum > piecesTotal && (
-                        <p role="status" className="mt-2 rounded-xl bg-sunken px-3 py-2 text-sm text-[#263544]/80">
+                        <p role="status" className="mt-2 rounded-xl bg-sunken px-3 py-2 text-sm text-secondary">
                           ยอดรวมเกินค่าเช่าทั้งชุด คิดแค่ {formatBaht(piecesTotal)} · เช่าทั้งชุดได้ครบทุกชิ้นในราคาใกล้เคียงกัน
                         </p>
                       )}
@@ -1149,11 +1072,11 @@ export default function CostumeDetailPage() {
 
               {/* รองเท้าไซส์ที่เลือกไม่ว่าง: ชุดยังจองได้ ลูกค้าเลือกเองว่าจะเปลี่ยนไซส์ ไม่รับ หรือให้ร้านจัดหาคู่ใกล้เคียง */}
               {selectedShoeBusy && setShoes && (
-                <div role="status" className="mb-4 rounded-xl bg-[#FFF3B0] px-4 py-3 text-base text-[#263544]">
+                <div role="status" className="mb-4 rounded-xl bg-warning-subtle px-4 py-3 text-base text-ink">
                   <p className="font-semibold">
                     รองเท้าไซส์ {shoeVariants.find((s) => s.id === shoeVariantId)?.size} ไม่ว่างช่วงวันที่เลือก
                   </p>
-                  <p className="mt-0.5 text-[#263544]/75">
+                  <p className="mt-0.5 text-secondary">
                     เลือกไซส์อื่นด้านบน{!pieceMode && ' หรือไม่รับรองเท้า'} หรือให้ร้านจัดหาคู่ใกล้เคียงให้
                   </p>
                   <label className="mt-2 flex cursor-pointer items-start gap-3">
@@ -1161,11 +1084,11 @@ export default function CostumeDetailPage() {
                       type="checkbox"
                       checked={shoeSubstitute}
                       onChange={(e) => setShoeSubstitute(e.target.checked)}
-                      className="mt-0.5 h-5 w-5 shrink-0 accent-[#E5457F]"
+                      className="mt-0.5 h-5 w-5 shrink-0 accent-brand-strong"
                     />
                     <span>
                       ให้ร้านจัดหาคู่ใกล้เคียงให้ ยอมรับว่ารุ่นหรือสีอาจต่างจากรูปเล็กน้อย
-                      <span className="block text-sm text-[#263544]/70">
+                      <span className="block text-sm text-secondary">
                         ราคาเท่าเดิม · ร้านจะโทรคุยรายละเอียดก่อนส่ง · ถ้าหาไม่ได้ คืนค่ารองเท้า {formatBaht(setShoes.price)}
                       </span>
                     </span>
@@ -1175,21 +1098,21 @@ export default function CostumeDetailPage() {
 
               {/* บางชิ้นไม่ว่างวันนั้น (มีคนเช่าแยกไปก่อน): ยังจองได้ ร้านหาของใกล้เคียงมาแทน · ชิ้นที่หาแทนไม่ได้ ระบบไม่ให้จองตั้งแต่ปฏิทิน */}
               {substitutes.length > 0 && (
-                <div role="status" className="mb-4 rounded-xl bg-[#FFF3B0] px-4 py-3 text-base text-[#263544]">
+                <div role="status" className="mb-4 rounded-xl bg-warning-subtle px-4 py-3 text-base text-ink">
                   <p className="font-semibold">
                     วันที่เลือก {substitutes.map((p) => p.name).join(', ')} ไม่อยู่ที่ร้าน
                   </p>
-                  <p className="mt-0.5 text-[#263544]/75">มีลูกค้าเช่าชิ้นนี้ไปก่อน ร้านจะหาของที่ใกล้เคียงมาแทนให้</p>
+                  <p className="mt-0.5 text-secondary">มีลูกค้าเช่าชิ้นนี้ไปก่อน ร้านจะหาของที่ใกล้เคียงมาแทนให้</p>
                   <label className="mt-2 flex cursor-pointer items-start gap-3">
                     <input
                       type="checkbox"
                       checked={pieceSubstitute}
                       onChange={(e) => setPieceSubstitute(e.target.checked)}
-                      className="mt-0.5 h-5 w-5 shrink-0 accent-[#E5457F]"
+                      className="mt-0.5 h-5 w-5 shrink-0 accent-brand-strong"
                     />
                     <span>
                       ยอมรับของทดแทน ซึ่งแบบหรือสีอาจต่างจากรูปเล็กน้อย
-                      <span className="block text-sm text-[#263544]/70">
+                      <span className="block text-sm text-secondary">
                         ราคาเท่าเดิม · ร้านจะแจ้งรายละเอียดในหน้าออเดอร์ · ถ้าหาไม่ได้ คืนค่าชิ้นนั้น
                         {substitutes.some((p) => piecePriceOf[p.id] != null) &&
                           ` (${substitutes
@@ -1221,7 +1144,7 @@ export default function CostumeDetailPage() {
                 )}
                 <PriceRow label="ค่ามัดจำ (ได้คืนหลังตรวจชุด)" value={depositAmount} />
                 {depositRaised && (
-                  <div><dd className="text-sm text-[#263544]/60">
+                  <div><dd className="text-sm text-muted">
                     ช่วงวันนี้เหลือแต่ชุดใหม่ จึงใช้มัดจำสมาชิกใหม่ (ได้คืนเต็มเมื่อคืนชุด)
                   </dd></div>
                 )}
@@ -1239,8 +1162,9 @@ export default function CostumeDetailPage() {
                   value={shippingFee(settings, delivery)}
                 />
                 <div className="flex items-center justify-between border-t border-dashed border-line-subtle pt-2">
-                  <dt className="font-bold text-[#263544]">ยอดชำระทั้งหมด</dt>
-                  <dd className="text-xl font-extrabold text-brand">{formatBaht(grandTotal)}</dd>
+                  <dt className="font-bold text-ink">ยอดชำระทั้งหมด</dt>
+                  {/* 20px < 24px → ใช้ brand-strong ให้ผ่าน 4.5:1 */}
+                  <dd className="text-xl font-extrabold tabular-nums text-brand-strong">{formatBaht(grandTotal)}</dd>
                 </div>
               </dl>
 
@@ -1249,7 +1173,7 @@ export default function CostumeDetailPage() {
                   type="button"
                   onClick={handleAddToCart}
                   disabled={bookingBlocked}
-                  className="lift focus-ring flex items-center justify-center gap-2 rounded-full border border-line bg-white py-3 text-base font-bold text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                  className="lift focus-ring flex min-h-12 items-center justify-center gap-2 rounded-full border-[1.5px] border-ink bg-surface py-3 text-base font-bold text-ink active:bg-sunken disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <ShoppingCartSimpleIcon size={18} weight="bold" />
                   เพิ่มลงตะกร้า
@@ -1258,7 +1182,8 @@ export default function CostumeDetailPage() {
                   type="button"
                   onClick={handleRent}
                   disabled={bookingBlocked}
-                  className="lift focus-ring rounded-full border border-line bg-brand py-3 text-base font-bold text-white active:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-40"
+                  // ตัวขาว 16px บนม่วง → ใช้ brand-strong (5.5:1) แทน brand ที่ผ่านเฉพาะตัว ≥ 19px · ปุ่มครึ่งจอบนมือถือ 19px จะล้น
+                  className="lift lift-cta focus-ring min-h-12 rounded-full border-[1.5px] border-ink bg-brand-strong py-3 text-base font-bold text-on-brand disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {!activeDate
                     ? 'เลือกวันใช้งานก่อน'
@@ -1271,7 +1196,7 @@ export default function CostumeDetailPage() {
                           : 'เช่าเลย'}
                 </button>
               </div>
-              <p className="mt-2 text-center text-base text-[#263544]/50">
+              <p className="mt-2 text-center text-base text-muted">
                 มัดจำคืนภายใน {settings.depositReturnHours} ชม. หลังร้านได้รับชุดคืนและตรวจสภาพเรียบร้อย
               </p>
             </section>
@@ -1298,7 +1223,7 @@ export default function CostumeDetailPage() {
           role="dialog"
           aria-modal="true"
           aria-label={previewInclusion.name}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#263544]/80 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/80 p-4"
           onClick={() => setPreviewInclusion(null)}
         >
           <figure className="relative max-w-3xl" onClick={(e) => e.stopPropagation()}>
@@ -1337,23 +1262,27 @@ function TimelineStep({
   highlight?: boolean
 }) {
   return (
-    <div className={`rounded-xl px-2 py-2.5 ${highlight ? 'bg-[#E5457F] text-white' : 'bg-[#FDE3EE] text-[#263544]'}`}>
+    // v4: วันใช้งาน = พื้น selected ตัว ink (เข้ากับวันที่เลือกในปฏิทิน) · วันอื่นพื้น sunken
+    <div className={`rounded-xl px-2 py-2.5 text-ink ${highlight ? 'bg-selected' : 'bg-sunken'}`}>
       <div className="flex justify-center">{icon}</div>
-      <p className={`mt-1 text-sm ${highlight ? 'text-white/80' : 'text-[#263544]/60'}`}>{label}</p>
+      <p className={`mt-1 text-sm ${highlight ? 'font-semibold text-ink' : 'text-secondary'}`}>{label}</p>
       <p className="text-base font-bold">{date}</p>
     </div>
   )
 }
 
-// การ์ดตัวเลือกวิธีรับชุด — เลือกอยู่ = พื้น brand-soft เส้นเข้ม (สถานะที่เลือกแบบเดียวกับปุ่มรูปแบบการเช่า)
+// v4 ข้อ 4.3 ไทล์ไอคอนใหญ่: .opt มุม 16px · วงไอคอน 56px (ไม่เลือก = พื้น sunken · เลือก = พื้นขาวขอบ ink)
+// เลือกแล้ว = พื้น selected + badge ✓ มุมขวาบน (ไม่ใช้วงกลม radio) · roving tabindex คู่กับปุ่มลูกศรของ radiogroup
 function DeliveryOption({
   checked,
   onSelect,
+  icon,
   title,
   lines,
 }: {
   checked: boolean
   onSelect: () => void
+  icon: ReactNode
   title: string
   lines: string[]
 }) {
@@ -1362,23 +1291,21 @@ function DeliveryOption({
       type="button"
       role="radio"
       aria-checked={checked}
+      tabIndex={checked ? 0 : -1}
       onClick={onSelect}
-      className={`focus-ring flex gap-3 rounded-xl border px-4 py-3 text-left transition ${
-        checked ? 'border-line bg-brand-soft' : 'border-line-subtle bg-white hover:border-line'
-      }`}
+      className="opt flex flex-col items-center gap-2 rounded-[16px] p-5 text-center text-ink"
     >
+      {checked && <CheckBadge size="lg" />}
       <span
         aria-hidden
-        className={`mt-1 flex h-4 w-4 flex-none items-center justify-center rounded-full border ${
-          checked ? 'border-ink' : 'border-line'
-        }`}
+        className={`flex h-14 w-14 items-center justify-center rounded-full ${checked ? 'border border-ink bg-surface' : 'bg-sunken'}`}
       >
-        {checked && <span className="h-2 w-2 rounded-full bg-ink" />}
+        {icon}
       </span>
-      <span className="min-w-0">
-        <span className="block text-base font-bold text-ink">{title}</span>
+      <span className="text-[17px] font-bold">{title}</span>
+      <span className="text-sm font-normal text-[#333333]">
         {lines.map((l) => (
-          <span key={l} className="block text-sm text-[#263544]/70">
+          <span key={l} className="block">
             {l}
           </span>
         ))}
@@ -1387,11 +1314,81 @@ function DeliveryOption({
   )
 }
 
+// ✓ ของสถานะเลือกแล้ว: วงกลมดำมุมขวาบน · md 20px (ปุ่มตัวเลือก) · lg 22px เลยขอบออกไป 9px (ไทล์)
+function CheckBadge({ size = 'md' }: { size?: 'md' | 'lg' }) {
+  return (
+    <span
+      aria-hidden
+      className={`absolute flex items-center justify-center rounded-full bg-ink text-white ${
+        size === 'lg' ? '-right-[9px] -top-[9px] h-[22px] w-[22px]' : '-right-2 -top-2 h-5 w-5'
+      }`}
+    >
+      <CheckIcon size={size === 'lg' ? 13 : 12} weight="bold" />
+    </span>
+  )
+}
+
+// v4 ข้อ 4.1: หัวตารางพื้น ink ตัวขาว มุม 10px · แถวที่เลือก = พื้น selected ตัวหนา ✓ หน้าชื่อไซส์ ไม่มีเส้นคั่น
+function SizeChartTable({
+  headers,
+  rows,
+  wide = false,
+}: {
+  headers: string[]
+  rows: { id: string; size: string; selected: boolean; cells: string[] }[]
+  wide?: boolean
+}) {
+  const last = headers.length - 1
+  return (
+    <div className="overflow-x-auto">
+      <table className={`w-full border-separate border-spacing-0 text-center text-base ${wide ? 'min-w-[480px]' : 'min-w-[280px]'}`}>
+        <thead>
+          <tr>
+            {headers.map((h, i) => (
+              <th
+                key={h}
+                scope="col"
+                className={`bg-ink px-2 py-2.5 text-sm font-bold text-white ${i === 0 ? 'rounded-l-[10px]' : ''} ${i === last ? 'rounded-r-[10px]' : ''}`}
+              >
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="tabular-nums">
+          {rows.map((r) => {
+            const cell = (i: number) =>
+              r.selected
+                ? `bg-selected font-bold text-on-selected ${i === 0 ? 'rounded-l-[10px]' : ''} ${i === last ? 'rounded-r-[10px]' : ''}`
+                : 'border-b border-[#EDEDED] font-normal text-ink'
+            return (
+              <tr key={r.id}>
+                <th scope="row" className={`px-2 py-2.5 ${cell(0)} ${r.selected ? '' : 'font-bold'}`}>
+                  <span className="inline-flex items-center justify-center gap-1">
+                    {r.selected && <CheckIcon size={14} weight="bold" aria-hidden />}
+                    {r.size}
+                    {r.selected && <span className="sr-only">(ไซส์ที่เลือก)</span>}
+                  </span>
+                </th>
+                {r.cells.map((c, i) => (
+                  <td key={i} className={`px-2 py-2.5 ${cell(i + 1)}`}>
+                    {c}
+                  </td>
+                ))}
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
 function PriceRow({ label, value }: { label: string; value: number }) {
   return (
     <div className="flex items-center justify-between">
-      <dt className="text-[#263544]/70">{label}</dt>
-      <dd className="font-medium text-[#263544]">{formatBaht(value)}</dd>
+      <dt className="text-secondary">{label}</dt>
+      <dd className="font-medium text-ink">{formatBaht(value)}</dd>
     </div>
   )
 }

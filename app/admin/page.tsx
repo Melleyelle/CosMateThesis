@@ -373,7 +373,7 @@ function QueueColumn({
       </div>
 
       {count > 4 && (
-        <Link href={href} className="border-t border-[#EEEDF2] px-5 py-2.5 text-xs font-medium text-[#C92D67] hover:bg-[#FAFAFC]">
+        <Link href={href} className="border-t border-[#EEEDF2] px-5 py-2.5 text-xs font-medium text-brand-strong hover:bg-[#FAFAFC]">
           ดูทั้งหมด {count} รายการ
         </Link>
       )}

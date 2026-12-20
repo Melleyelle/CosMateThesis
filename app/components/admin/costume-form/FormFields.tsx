@@ -10,7 +10,7 @@ const controlClass = (invalid: boolean) =>
   `w-full rounded-xl border bg-white px-4 py-2.5 text-sm text-gray-900 outline-none placeholder:text-gray-400 focus:ring-2 ${
     invalid
       ? 'border-[#D92D20] focus:border-[#D92D20] focus:ring-[#D92D20]/15'
-      : 'border-gray-300 focus:border-[#E5457F] focus:ring-[#E5457F]/15'
+      : 'border-gray-300 focus:border-focus focus:ring-focus/20'
   }`
 
 function FieldFeedback({ id, error, hint }: Feedback & { id?: string }) {
@@ -27,8 +27,7 @@ export function FormField({ label, id, error, hint, ...inputProps }: FieldProps)
   return (
     <div className="space-y-1.5">
       <label htmlFor={id} className="block text-sm font-medium text-gray-700">
-        {label}
-        {inputProps.required && <RequiredMark />}
+        <LabelText label={label} required={inputProps.required} />
       </label>
       <input
         id={id}
@@ -56,7 +55,7 @@ export function FormDateField({ label, id, error, hint, ...dateProps }: DateFiel
   return (
     <div className="space-y-1.5">
       <label htmlFor={id} className="block text-sm font-medium text-gray-700">
-        {label}
+        <LabelText label={label} />
       </label>
       <DateInput
         id={id}
@@ -78,8 +77,7 @@ export function FormTextArea({ label, id, error, hint, ...textAreaProps }: TextA
   return (
     <div className="space-y-1.5">
       <label htmlFor={id} className="block text-sm font-medium text-gray-700">
-        {label}
-        {textAreaProps.required && <RequiredMark />}
+        <LabelText label={label} required={textAreaProps.required} />
       </label>
       <textarea
         id={id}
@@ -102,13 +100,12 @@ export function FormSelect({ label, id, children, ...selectProps }: SelectProps)
   return (
     <div className="space-y-1.5">
       <label htmlFor={id} className="block text-sm font-medium text-gray-700">
-        {label}
-        {selectProps.required && <RequiredMark />}
+        <LabelText label={label} required={selectProps.required} />
       </label>
       <select
         id={id}
         {...selectProps}
-        className="w-full rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-900 outline-none focus:border-[#E5457F] focus:ring-2 focus:ring-[#E5457F]/15"
+        className="w-full rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-900 outline-none focus:border-focus focus:ring-2 focus:ring-focus/20"
       >
         {children}
       </select>
@@ -127,7 +124,7 @@ export function FormCheckbox({
         id={id}
         type="checkbox"
         {...inputProps}
-        className="h-4 w-4 rounded border-gray-300 text-[#E5457F] focus:ring-[#E5457F]/30"
+        className="h-4 w-4 rounded border-gray-300 text-brand-strong focus:ring-focus/30"
       />
       {label}
     </label>
@@ -140,5 +137,19 @@ export function RequiredMark() {
     <span aria-hidden className="ml-0.5 text-[#B42318]">
       *
     </span>
+  )
+}
+
+/**
+ * ชื่อช่อง + * สีแดง · ใช้กับทุกช่องในฟอร์มหลังร้าน
+ * รับได้ทั้ง required (ช่อง input ที่ตั้ง required) และชื่อที่ลงท้ายด้วย " *" (ฟอร์มที่ตรวจเองโดยไม่ใช้ required ของเบราว์เซอร์)
+ */
+export function LabelText({ label, required }: { label: string; required?: boolean }) {
+  const marked = /\s*\*$/.test(label)
+  return (
+    <>
+      {marked ? label.replace(/\s*\*$/, '') : label}
+      {(marked || required) && <RequiredMark />}
+    </>
   )
 }

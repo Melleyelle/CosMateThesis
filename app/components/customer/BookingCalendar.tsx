@@ -42,6 +42,8 @@ function sizesCaption(sizes: string[]) {
 }
 
 const WEEKDAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.']
+// แถบงานใต้วันที่แสดงได้สูงสุดเท่านี้ต่อวัน (ที่เหลือบอกเป็น +n มุมขวาบน)
+const MAX_EVENT_BARS = 2
 
 function shiftMonth(month: string, amount: number): string {
   const [year, monthNumber] = month.split('-').map(Number)
@@ -88,7 +90,11 @@ export default function BookingCalendar({
   const lastMonth = lastDate.slice(0, 7)
   const [visibleMonth, setVisibleMonth] = useState(firstMonth)
 
-  const eventMap = useMemo(() => eventsByDate(events), [events])
+  // เรียงงานตามวันเริ่มก่อนแยกรายวัน — แถบของงานเดียวกันอยู่แถวเดิมทุกวันเท่าที่ทำได้ (เหมือน Google Calendar)
+  const eventMap = useMemo(
+    () => eventsByDate([...events].sort((a, b) => a.startDate.localeCompare(b.startDate) || a.id.localeCompare(b.id))),
+    [events],
+  )
 
   const [year, monthNumber] = visibleMonth.split('-').map(Number)
   const firstDay = new Date(year, monthNumber - 1, 1)
@@ -99,6 +105,8 @@ export default function BookingCalendar({
     if (day < 1 || day > dayCount) return null
     return toISODate(new Date(year, monthNumber - 1, day))
   })
+  // เดือนที่แสดงมีป้ายงาน → ตัวเลขชิดบนทุกช่อง (แนวเดียวกันทั้งแถว) · ไม่มีงาน → ตัวเลขกลางช่องแบบเดิม
+  const hasEventBars = days.some((d) => d && eventMap.has(d))
   const monthLabel = firstDay.toLocaleDateString('th-TH', { month: 'long', year: 'numeric' })
 
   const isDisabled = (date: string) =>
@@ -162,22 +170,25 @@ export default function BookingCalendar({
             .filter(Boolean)
             .join('·')
           const sizesHere = bookedSizes.get(date) ?? []
-          // หลายงานประเภทเดียวกันในวันเดียว แสดงขีดเดียว
-          const dayTypes = uniqueTypes(dayEvents ?? [])
+          // แถบงานใต้วันที่: แสดงได้ 2 งาน เกินกว่านั้นบอกเป็น +n
+          const barEvents = (dayEvents ?? []).slice(0, MAX_EVENT_BARS)
+          const moreEvents = (dayEvents?.length ?? 0) - barEvents.length
 
           const tone = isUse
-            ? 'bg-brand text-white font-bold'
+            ? 'bg-selected text-on-selected font-extrabold' // v4: เลือกแล้ว = พื้น selected ตัว ink (+ วงดำ ring-ink)
             : isReceive || isReturn
-              ? 'bg-brand-soft text-brand-strong font-semibold'
+              ? 'bg-brand-soft text-ink font-semibold'
               : inRange
-                ? 'bg-brand-subtle text-ink'
+                ? 'bg-brand-tint text-ink'
                 : isLate
                   ? 'bg-warning-subtle text-warning font-semibold'
                   : isBooked
                   ? 'cursor-not-allowed bg-sunken text-muted'
                   : disabled
-                    ? 'cursor-not-allowed text-muted/50 line-through'
+                    ? 'cursor-not-allowed text-muted/50'
                     : 'text-ink hover:bg-sunken'
+          // ขีดฆ่าเฉพาะตัวเลขวันที่ (ไม่ใส่ที่ปุ่ม) — ป้ายงานด้านล่างจะได้ไม่โดนขีดฆ่าตาม
+          const struck = disabled && !isBooked && !isUse && !isReceive && !isReturn && !inRange && !isLate
 
           return (
             <button
@@ -192,11 +203,14 @@ export default function BookingCalendar({
                   .join('\n') || undefined
               }
               onClick={() => onSelect(date)}
-              className={`focus-ring relative flex h-12 flex-col items-center justify-center rounded-control text-body tabular-nums transition sm:h-14 ${tone} ${
+              // สูงขั้นต่ำเท่าเดิม แถวที่มีป้ายงานค่อยสูงขึ้นเท่าที่ป้ายต้องใช้ (ช่องอื่นในแถวยืดตาม grid)
+              className={`focus-ring relative flex min-h-12 flex-col items-center rounded-control py-1.5 text-body tabular-nums transition sm:min-h-14 ${
+                hasEventBars ? 'justify-start' : 'justify-center'
+              } ${tone} ${
                 selected === date ? 'ring-2 ring-ink ring-offset-1' : ''
               }`}
             >
-              <span>{Number(date.slice(-2))}</span>
+              <span className={struck ? 'line-through' : undefined}>{Number(date.slice(-2))}</span>
               {labels && <span className="mt-0.5 text-caption font-medium leading-none">{labels}</span>}
               {!labels && sizesHere.length > 0 ? (
                 <span
@@ -212,12 +226,25 @@ export default function BookingCalendar({
                   <span className="mt-0.5 whitespace-nowrap text-caption font-medium leading-none">จองแล้ว</span>
                 )
               )}
-              {/* ขีดสี่เหลี่ยม (ไม่ใช่จุดกลม ซึ่งเป็นรูปร่างของสีชุด) */}
-              {dayTypes.length > 0 && (
-                <span className="absolute right-1.5 top-1.5 flex gap-0.5" aria-hidden="true">
-                  {dayTypes.map((t) => (
-                    <span key={t?.id ?? 'none'} className={`h-1.5 w-2.5 rounded-[1px] ring-1 ring-white ${eventColorOf(t).mark}`} />
+              {/* ป้ายงานชิดใต้ตัวเลขวันที่ เต็มความกว้างช่อง (เว้นขอบเล็กน้อย) สีเข้มตามประเภทงาน ตัวอักษรขาว
+                  ทุกวันของงานมีป้ายของตัวเองพร้อมชื่องาน (จอ ≥ 640px · มือถือเป็นแถบสีอย่างเดียว) */}
+              {barEvents.length > 0 && (
+                <span className="mt-1 flex w-full flex-col gap-0.5 px-1" aria-hidden="true">
+                  {barEvents.map((ev) => (
+                    <span
+                      key={ev.id}
+                      className={`block h-2 truncate rounded-[4px] px-1 text-center text-[11px] font-semibold leading-4 text-white sm:h-4 ${
+                        eventColorOf(ev.type).mark
+                      }`}
+                    >
+                      <span className="hidden sm:inline">{ev.name}</span>
+                    </span>
                   ))}
+                </span>
+              )}
+              {moreEvents > 0 && (
+                <span className="absolute right-1 top-1 text-[10px] font-bold leading-none text-secondary" aria-hidden="true">
+                  +{moreEvents}
                 </span>
               )}
             </button>
@@ -255,7 +282,7 @@ export default function BookingCalendar({
         {/* ขีดสีบนวันที่ = ประเภทงาน · บอกชื่อประเภทกำกับทุกสี */}
         {legendTypes.map((t) => (
           <span key={t?.id ?? 'none'} className="flex items-center gap-1.5">
-            <span className={`h-1.5 w-2.5 rounded-[1px] ${eventColorOf(t).mark}`} aria-hidden />
+            <span className={`h-3 w-5 rounded-[3px] ${eventColorOf(t).mark}`} aria-hidden />
             {t ? <EventTypeTag type={t} size="sm" /> : 'งานอีเวนต์'}
           </span>
         ))}

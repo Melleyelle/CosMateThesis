@@ -60,7 +60,7 @@ export default function ImagesCard({ coverImage, onCoverImageChange, images, onI
             <button
               type="button"
               onClick={addGallerySlot}
-              className="flex h-28 w-28 flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-gray-300 text-gray-400 hover:border-[#E5457F] hover:bg-[#FCE7EF]/40"
+              className="flex h-28 w-28 flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-gray-300 text-gray-400 hover:border-brand hover:bg-brand-tint/60"
             >
               <span className="text-2xl">+</span>
               <span className="text-xs">เพิ่มรูป</span>

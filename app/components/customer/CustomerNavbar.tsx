@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
+  CheckIcon,
   HeartIcon,
   ListIcon,
   ReceiptIcon,
@@ -113,15 +114,16 @@ export default function CustomerNavbar() {
     return href === '/' ? pathname === '/' : pathname.startsWith(href)
   }
 
+  // ปุ่มไอคอนไม่มีกรอบ: ขยับเล็กน้อยตอนชี้ (.nudge) · 44px ตาม touch target
   const iconButton =
-    'nudge relative flex h-10 w-10 items-center justify-center rounded-full text-[#263544]'
+    'nudge focus-ring relative flex h-11 w-10 items-center justify-center rounded-full text-ink sm:w-11'
 
   return (
     // ตัวละครบนแบนเนอร์หน้าแรกล้นขึ้นมาทับขอบ navbar ด้วย z-50 → ตอนเปิดเมนูโปรไฟล์ยก header ขึ้นเหนือรูป ไม่ให้เมนูโดนบัง
     <header className={`sticky top-0 ${menuOpen ? 'z-[60]' : 'z-40'} bg-white/95 backdrop-blur`}>
       <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-4 sm:px-6">
         <Link href="/" aria-label="CosMate หน้าหลัก" className="flex-shrink-0">
-          <CosMateLogo />
+          <CosMateLogo size="responsive" />
         </Link>
 
         <nav className="hidden flex-1 items-center justify-center gap-8 md:flex">
@@ -131,18 +133,20 @@ export default function CustomerNavbar() {
               <Link
                 key={link.href}
                 href={link.href}
-                className={`relative py-1 text-base font-medium transition ${
-                  active ? 'text-[#E5457F]' : 'text-[#263544] hover:text-[#E5457F]'
+                aria-current={active ? 'page' : undefined}
+                // v4 แท็บ/เมนู: ปกติ muted · ชี้ ink · เลือกแล้ว ink หนา 700 + เส้นใต้ม่วง 3px (ไม่ใช้กติกาเงา)
+                className={`focus-ring relative rounded-sm py-1 text-base transition-colors ${
+                  active ? 'font-bold text-ink' : 'font-medium text-muted hover:text-ink'
                 }`}
               >
                 {link.label}
-                {active && <span className="absolute inset-x-0 -bottom-1 h-0.5 rounded-full bg-[#E5457F]" />}
+                {active && <span className="absolute inset-x-0 -bottom-1.5 h-[3px] rounded-full bg-brand" aria-hidden />}
               </Link>
             )
           })}
         </nav>
 
-        <div className="ml-auto flex items-center gap-1 md:ml-0">
+        <div className="ml-auto flex items-center gap-0.5 sm:gap-1 md:ml-0">
           <Link href="/favorites" aria-label="รายการโปรด" className={iconButton}>
             <HeartIcon
               size={24}
@@ -173,7 +177,7 @@ export default function CustomerNavbar() {
                 }}
                 aria-label="บัญชีของฉัน"
                 aria-expanded={menuOpen}
-                className="nudge flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-[#FDE3EE] text-[#E5457F]"
+                className="nudge focus-ring flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border border-ink bg-brand-tint text-ink"
               >
                 {avatarUrl ? (
                   <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
@@ -183,8 +187,8 @@ export default function CustomerNavbar() {
               </button>
 
               {menuOpen && (
-                // เส้นขอบ 1px ตาม design v2 · คงเงาแข็งไว้ให้เมนูดูลอยเหนือหน้า
-                <div className="absolute right-0 top-12 w-60 overflow-hidden rounded-2xl border border-[#263544] bg-white shadow-[4px_4px_0_0_#263544]">
+                // v4: เงาแข็งสงวนไว้ให้ hover → เมนูลอยใช้เงานุ่ม (overlay) แทน
+                <div className="absolute right-0 top-13 w-60 overflow-hidden rounded-2xl border border-ink bg-surface shadow-overlay">
                   <MenuLink href="/account" icon={<UserIcon size={18} />} label="บัญชีของฉัน" />
                   <MenuLink href="/orders" icon={<ReceiptIcon size={18} />} label="ออเดอร์ของฉัน" />
                   {isAdmin && (
@@ -193,7 +197,7 @@ export default function CustomerNavbar() {
                   <button
                     type="button"
                     onClick={handleLogout}
-                    className="group flex w-full items-center gap-2 border-t border-gray-100 px-4 py-3 text-left text-base font-medium text-red-600"
+                    className="group flex w-full items-center gap-2 border-t border-[#E5E5E5] px-4 py-3 text-left text-base font-medium text-danger hover:bg-sunken"
                   >
                     <span className="flex items-center gap-2 transition-transform duration-150 group-hover:translate-x-1">
                       <SignOutIcon size={18} />
@@ -206,7 +210,8 @@ export default function CustomerNavbar() {
           ) : (
             <Link
               href={`/login?next=${encodeURIComponent(pathname)}`}
-              className="whitespace-nowrap px-2 text-base font-medium text-[#263544] transition hover:text-[#E4487D]"
+              // v4: "เข้าสู่ระบบ" เป็นปุ่มดำ
+              className="lift focus-ring ml-1 inline-flex h-11 items-center whitespace-nowrap rounded-full border-[1.5px] border-ink bg-ink px-3 text-base font-semibold text-white sm:px-4"
             >
               เข้าสู่ระบบ
             </Link>
@@ -231,7 +236,7 @@ export default function CustomerNavbar() {
 
       {/* เมนูหลักบนมือถือ */}
       {navOpen && (
-        <nav id="mobile-nav" className="border-t border-gray-100 bg-white px-4 pb-4 pt-2 md:hidden">
+        <nav id="mobile-nav" className="border-t border-[#E5E5E5] bg-surface px-4 pb-4 pt-2 md:hidden">
           <ul className="space-y-1">
             {NAV_LINKS.map((link) => {
               const active = isActive(link.href)
@@ -240,11 +245,12 @@ export default function CustomerNavbar() {
                   <Link
                     href={link.href}
                     aria-current={active ? 'page' : undefined}
-                    className={`block rounded-xl px-4 py-3 text-base font-medium ${
-                      active ? 'bg-[#FDE3EE] text-[#E5457F]' : 'text-[#263544] hover:bg-[#F7F7F8]'
+                    className={`focus-ring flex items-center justify-between rounded-xl px-4 py-3 text-base ${
+                      active ? 'bg-selected font-bold text-on-selected' : 'font-medium text-ink hover:bg-sunken'
                     }`}
                   >
                     {link.label}
+                    {active && <CheckIcon size={18} weight="bold" aria-hidden />}
                   </Link>
                 </li>
               )
@@ -258,7 +264,7 @@ export default function CustomerNavbar() {
 
 function Badge({ count }: { count: number }) {
   return (
-    <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-[20px] items-center justify-center rounded-full border-2 border-white bg-[#E5457F] px-1 text-[10px] font-bold text-white">
+    <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-[20px] items-center justify-center rounded-full border-2 border-white bg-brand-strong px-1 text-[11px] font-bold text-white tabular-nums">
       {count > 99 ? '99+' : count}
     </span>
   )
@@ -268,7 +274,7 @@ function MenuLink({ href, icon, label }: { href: string; icon: ReactNode; label:
   return (
     <Link
       href={href}
-      className="group flex items-center gap-2 px-4 py-2.5 text-base font-medium text-[#263544]"
+      className="group flex items-center gap-2 px-4 py-2.5 text-base font-medium text-ink hover:bg-sunken"
     >
       <span className="flex items-center gap-2 transition-transform duration-150 group-hover:translate-x-1">
         {icon}

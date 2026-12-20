@@ -139,7 +139,7 @@ export default function CostumeCard({ costume, onToggleStatus, onDelete, statusU
           >
             <span
               className={`relative h-5 w-9 flex-shrink-0 rounded-full transition-colors ${
-                isActive ? 'bg-[#E5457F]' : 'bg-[#D5D9E0]'
+                isActive ? 'bg-brand-strong' : 'bg-[#D5D9E0]'
               }`}
             >
               <span

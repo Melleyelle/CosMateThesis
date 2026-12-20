@@ -137,7 +137,7 @@ function Picker({
             return (
               <li key={id} className="flex items-center gap-3 rounded-xl border border-[#E4E3EA] px-3 py-2">
                 <span className="w-5 text-center text-xs tabular-nums text-[#6B7280]">{i + 1}</span>
-                <span className="flex h-10 w-10 flex-none items-center justify-center overflow-hidden rounded-lg bg-[#FDE3EE] text-[#E5457F]/50">
+                <span className="flex h-10 w-10 flex-none items-center justify-center overflow-hidden rounded-lg bg-brand-tint text-brand/50">
                   {o?.imageUrl ? <img src={o.imageUrl} alt="" className="h-full w-full object-cover" /> : <ImageIcon size={18} />}
                 </span>
                 <span className="min-w-0 flex-1 truncate text-sm text-[#263544]">

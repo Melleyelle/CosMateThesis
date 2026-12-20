@@ -106,7 +106,7 @@ export default function PricingCard({ pricing, onChange, tiers, settings, requir
                     setAutoPrice(true)
                     onChange({ ...pricing, price: String(suggested) })
                   }}
-                  className="text-xs font-medium text-[#C92D67] underline-offset-2 hover:underline"
+                  className="text-xs font-medium text-brand-strong underline-offset-2 hover:underline"
                 >
                   ใช้ค่าแนะนำ {formatBaht(suggested)}
                 </button>

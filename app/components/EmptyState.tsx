@@ -26,8 +26,8 @@ export default function EmptyState({ className, title, description, action, illu
   return (
     <div className={`flex flex-col items-center justify-center px-6 py-12 text-center ${className ?? ''}`}>
       {illustration && <EmptyIllustration className="mb-4" />}
-      <h2 className="text-lg font-semibold text-[#263544]">{title}</h2>
-      {description && <p className="mt-2 max-w-lg text-base text-[#263544]/65">{description}</p>}
+      <h2 className="text-lg font-semibold text-ink">{title}</h2>
+      {description && <p className="mt-2 max-w-lg text-base text-secondary">{description}</p>}
       {action && <div className="mt-5">{action}</div>}
     </div>
   )

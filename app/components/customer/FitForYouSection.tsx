@@ -60,17 +60,14 @@ export default function FitForYouSection() {
     <section className="mt-20">
       <Reveal>
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-base font-semibold text-[#E5457F]">ไม่ต้องเดาไซส์</p>
-            <h2 className="mt-1 text-2xl font-bold text-[#263544] sm:text-3xl">ชุดที่ใส่พอดีกับคุณ</h2>
-          </div>
+          <h2 className="text-2xl font-bold text-ink sm:text-3xl">ชุดที่ใส่พอดีกับคุณ</h2>
           {hasBody && !editing && matches.length > 0 && (
             <Link
               href="/costumes?fit=1"
-              className="group inline-flex items-center gap-1 text-base font-semibold text-[#E5457F]"
+              className="focus-ring group inline-flex min-h-11 items-center gap-1 rounded-sm text-base font-semibold text-ink underline decoration-transparent decoration-[3px] underline-offset-[6px] transition-colors hover:decoration-brand"
             >
               ดูทั้งหมด {matches.length} ชุด
-              <ArrowRightIcon size={16} className="transition group-hover:translate-x-1" />
+              <ArrowRightIcon size={16} className="transition-transform group-hover:translate-x-1 motion-reduce:transform-none" aria-hidden />
             </Link>
           )}
         </div>
@@ -137,7 +134,7 @@ export default function FitForYouSection() {
               </p>
               <Link
                 href="/costumes"
-                className="lift focus-ring mt-4 inline-flex min-h-11 items-center rounded-full border border-line bg-surface px-5 text-base font-semibold text-ink"
+                className="lift focus-ring mt-4 inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-surface px-5 text-base font-semibold text-ink active:bg-sunken"
               >
                 ดูชุดทั้งหมด
               </Link>

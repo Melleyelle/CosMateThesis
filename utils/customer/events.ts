@@ -182,7 +182,8 @@ const ERROR_TEXT: Record<string, string> = {
   NOT_AUTHENTICATED: 'กรุณาเข้าสู่ระบบก่อน',
   EVENT_NOT_FOUND: 'ไม่พบงานนี้ หรืองานถูกซ่อนแล้ว',
   EVENT_ENDED: 'งานนี้จบไปแล้ว กดสนใจไม่ได้',
-  EVENT_NOT_ENDED: 'โพสต์ได้หลังงานจบแล้ว',
+  EVENT_NOT_STARTED: 'โพสต์ได้ตั้งแต่วันเริ่มงาน',
+  EVENT_NOT_ENDED: 'โพสต์ได้หลังงานจบแล้ว', // Step 35 เดิม เผื่อฐานข้อมูลยังไม่ได้รัน Step 54
 }
 
 export function eventErrorMessage(raw: string): string {

@@ -102,7 +102,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
             aria-current={active ? 'page' : undefined}
             // หน้าตาเดียวกับเมนูหน้า "บัญชีของฉัน" ฝั่งลูกค้า
             className={`flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium ${
-              active ? 'bg-[#FDE3EE] text-[#E5457F]' : 'nudge-x text-[#263544]'
+              active ? 'bg-brand-tint font-semibold text-brand-strong' : 'nudge-x text-[#263544]'
             }`}
           >
             <Icon size={20} weight={active ? 'fill' : 'regular'} />

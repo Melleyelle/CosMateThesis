@@ -39,7 +39,7 @@ const REPLIES_PREVIEW = 3
 
 type Likes = { posts: Set<string>; replies: Set<string> }
 
-// ความประทับใจจากงานที่จบแล้ว: ทุกคนอ่านได้ · สมาชิกโพสต์ข้อความ ≤ 280 + รูป ≤ 4 · ตอบกลับชั้นเดียว · ไลก์ได้
+// ความประทับใจจากงานที่เริ่มแล้ว (ตั้งแต่วันเริ่มงาน): ทุกคนอ่านได้ · สมาชิกโพสต์ข้อความ ≤ 280 + รูป ≤ 4 · ตอบกลับชั้นเดียว · ไลก์ได้
 export default function EventPosts({ eventId, canPost }: { eventId: string; canPost: boolean }) {
   const { userId, ready } = useAuthUser()
   const [posts, setPosts] = useState<EventPost[]>([])

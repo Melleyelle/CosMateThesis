@@ -74,7 +74,7 @@ export default function ForgotPasswordForm({ initialEmail }: { initialEmail: str
               type="button"
               onClick={send}
               disabled={loading || cooldown > 0}
-              className="lift focus-ring rounded-full border border-ink bg-white px-8 py-3 text-base font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-40"
+              className="lift focus-ring min-h-12 rounded-full border-[1.5px] border-ink bg-surface px-8 py-3 text-base font-semibold text-ink active:bg-sunken disabled:cursor-not-allowed disabled:opacity-40"
             >
               {loading ? 'กำลังส่ง...' : cooldown > 0 ? `ส่งอีกครั้งได้ใน ${cooldown} วินาที` : 'ส่งลิงก์อีกครั้ง'}
             </button>
@@ -84,7 +84,7 @@ export default function ForgotPasswordForm({ initialEmail }: { initialEmail: str
                 setSentTo(null)
                 setError(null)
               }}
-              className="text-base text-gray-500 underline"
+              className="focus-ring min-h-11 rounded-sm text-base text-secondary underline underline-offset-2 hover:text-ink"
             >
               ใช้อีเมลอื่น
             </button>
@@ -118,7 +118,7 @@ export default function ForgotPasswordForm({ initialEmail }: { initialEmail: str
             <button
               type="submit"
               disabled={loading}
-              className="lift focus-ring rounded-full border border-ink bg-brand px-14 py-3 text-base font-bold text-white active:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-40"
+              className="lift lift-cta focus-ring min-h-12 rounded-full border-[1.5px] border-ink bg-brand px-14 py-3 text-[19px] font-bold text-on-brand active:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-40"
             >
               {loading ? 'กำลังส่ง...' : 'ส่งลิงก์ตั้งรหัสผ่านใหม่'}
             </button>

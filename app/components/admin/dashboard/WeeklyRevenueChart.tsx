@@ -8,11 +8,11 @@ type Week = { start: string; rental: number; goods: number; total: number; order
 const HEIGHT = 168
 const GAP = 2 // เส้นพื้นขาวคั่นระหว่างชั้นของแท่ง
 
-// 2 ชุดข้อมูล ตรวจด้วย dataviz validate_palette แล้ว (ผ่านทุกข้อ · CVD ΔE 8.6)
+// 2 ชุดข้อมูลตามสี v4: ดำ (ค่าเช่า) กับม่วงแบรนด์ (สินค้า) ต่างกันที่ความสว่างชัด อ่านได้แม้ตาบอดสี
 // สีผูกกับชนิดรายได้เสมอ สัปดาห์ปัจจุบันบอกด้วยป้าย "สัปดาห์นี้" ไม่ใช้สีแยก
 const SERIES = [
-  { key: 'rental', label: 'ค่าเช่า + ค่าซัก', color: '#2F5E9E' },
-  { key: 'goods', label: 'ขายสินค้า', color: '#E5457F' },
+  { key: 'rental', label: 'ค่าเช่า + ค่าซัก', color: '#181818' },
+  { key: 'goods', label: 'ขายสินค้า', color: '#706ED3' },
 ] as const
 
 function niceMax(v: number) {

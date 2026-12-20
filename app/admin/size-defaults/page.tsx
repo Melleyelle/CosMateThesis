@@ -65,7 +65,7 @@ function NumberCell({
       className={`w-full min-w-0 max-w-16 rounded-lg border bg-white px-1 py-1.5 text-center text-sm tabular-nums text-[#263544] outline-none focus:ring-2 ${
         invalid
           ? 'border-[#D92D20] focus:ring-[#D92D20]/15'
-          : 'border-[#D5D9E0] focus:border-[#E5457F] focus:ring-[#E5457F]/15'
+          : 'border-[#D5D9E0] focus:border-focus focus:ring-focus/20'
       }`}
     />
   )

@@ -59,13 +59,13 @@ export function StarInput({ value, onChange }: { value: number; onChange: (v: nu
             tabIndex={value === i || (value === 0 && i === 1) ? 0 : -1}
             onClick={() => onChange(i)}
             onMouseEnter={() => setHover(i)}
-            className="rounded transition hover:scale-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E5457F]/40"
+            className="rounded transition hover:scale-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
             <StarIcon size={34} weight="fill" className={i <= shown ? 'text-[#E5A900]' : 'text-[#E5E7EB]'} />
           </button>
         ))}
       </div>
-      <span className="min-w-[64px] text-base font-semibold text-[#263544]">{RATING_WORD[shown]}</span>
+      <span className="min-w-[64px] text-base font-semibold text-ink">{RATING_WORD[shown]}</span>
     </div>
   )
 }

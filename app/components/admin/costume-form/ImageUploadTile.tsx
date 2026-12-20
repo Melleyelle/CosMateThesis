@@ -60,7 +60,7 @@ export default function ImageUploadTile({ image, onChange, size = 'sm' }: Props)
         className={`relative ${dimension} cursor-pointer overflow-hidden rounded-xl border-2 border-dashed transition ${
           image?.error
             ? 'border-red-300 bg-red-50'
-            : 'border-gray-300 bg-gray-50 hover:border-[#E5457F] hover:bg-[#FCE7EF]/40'
+            : 'border-gray-300 bg-gray-50 hover:border-brand hover:bg-brand-tint/60'
         }`}
       >
         <input

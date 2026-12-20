@@ -61,7 +61,7 @@ function RangeField({
   const inputClass = `w-full min-w-0 rounded-xl border bg-white px-3 py-2.5 text-center text-sm tabular-nums text-gray-900 outline-none focus:ring-2 ${
     invalid
       ? 'border-[#D92D20] focus:border-[#D92D20] focus:ring-[#D92D20]/15'
-      : 'border-gray-300 focus:border-[#E5457F] focus:ring-[#E5457F]/15'
+      : 'border-gray-300 focus:border-focus focus:ring-focus/20'
   }`
   return (
     <fieldset className="space-y-1.5">
@@ -232,7 +232,7 @@ export default function SizesStockCard({
       subtitle="กดเลือกไซส์ที่มีชุดนี้ ระบบเติมสัดส่วนจากไซส์มาตรฐานของร้านให้ แล้วกรอกจำนวน (ค่าเช่าเท่ากันทุกไซส์)"
       action={
         totalItems > 0 ? (
-          <span className="whitespace-nowrap rounded-full bg-[#FCE7EF] px-4 py-1 text-sm font-semibold text-[#E5457F]">
+          <span className="whitespace-nowrap rounded-full bg-brand-tint px-4 py-1 text-sm font-semibold text-brand-strong">
             รวม {totalItems} ตัว
           </span>
         ) : undefined
@@ -275,8 +275,8 @@ export default function SizesStockCard({
                   onClick={() => toggleSize(size)}
                   className={`rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition ${
                     selected
-                      ? 'border-[#E5457F] bg-[#E5457F] text-white'
-                      : 'border-gray-300 bg-white text-gray-600 hover:border-[#E5457F] hover:text-[#E5457F]'
+                      ? 'border-ink bg-selected font-semibold text-on-selected'
+                      : 'border-gray-300 bg-white text-gray-600 hover:border-ink hover:text-ink'
                   }`}
                 >
                   {size}
@@ -300,7 +300,7 @@ export default function SizesStockCard({
             return (
               <div key={variant.id} className="rounded-xl border border-gray-200 p-4">
                 <div className="mb-3 flex flex-wrap items-center gap-2">
-                  <span className="inline-block rounded-full bg-[#FCE7EF] px-4 py-1 text-sm font-semibold text-[#E5457F]">
+                  <span className="inline-block rounded-full bg-brand-tint px-4 py-1 text-sm font-semibold text-brand-strong">
                     ไซส์ {variant.size}
                   </span>
                   {def && isDefault && (
@@ -479,7 +479,7 @@ export default function SizesStockCard({
                             type="text"
                             value={item.itemCode}
                             onChange={(e) => updateItemCode(item.id, e.target.value)}
-                            className="w-full rounded-lg border border-gray-300 px-3 py-2 font-mono text-sm text-gray-900 outline-none focus:border-[#E5457F] focus:ring-2 focus:ring-[#E5457F]/15"
+                            className="w-full rounded-lg border border-gray-300 px-3 py-2 font-mono text-sm text-gray-900 outline-none focus:border-focus focus:ring-2 focus:ring-focus/20"
                           />
                         ))}
                         <p className="text-xs text-gray-400">แต่ละรหัสต้องไม่ซ้ำกัน ระบบจะตรวจอีกครั้งตอนบันทึก</p>

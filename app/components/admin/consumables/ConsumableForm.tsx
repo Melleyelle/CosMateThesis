@@ -55,7 +55,8 @@ export default function ConsumableForm({ item, categories, onError }: Props) {
   const [images, setImages] = useState<ProductImage[]>(() => toImages(item?.imageUrls ?? []))
   const [price, setPrice] = useState(item ? String(item.price) : '')
   const [initialStock, setInitialStock] = useState('0')
-  const [hygiene, setHygiene] = useState(item?.hygiene ?? true)
+  // ไม่มีตัวเลือกในฟอร์มแล้ว: สินค้าเดิมคงค่าเดิม · สินค้าใหม่ใช้ค่าเริ่มต้นของตาราง (true)
+  const hygiene = item?.hygiene ?? true
   const [recommendAll, setRecommendAll] = useState(item?.recommendAll ?? false)
   const [status, setStatus] = useState<ConsumableStatus>(item?.status ?? 'active')
 
@@ -301,7 +302,7 @@ export default function ConsumableForm({ item, categories, onError }: Props) {
                     value={delta}
                     onChange={(e) => setDelta(e.target.value)}
                     placeholder="จำนวน"
-                    className="w-28 rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm tabular-nums text-gray-900 outline-none placeholder:text-gray-400 focus:border-[#E5457F] focus:ring-2 focus:ring-[#E5457F]/15"
+                    className="w-28 rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm tabular-nums text-gray-900 outline-none placeholder:text-gray-400 focus:border-focus focus:ring-2 focus:ring-focus/20"
                   />
                   <button
                     type="button"
@@ -338,12 +339,6 @@ export default function ConsumableForm({ item, categories, onError }: Props) {
         <FormSection id="display">
           <SectionCard title="การแสดงผล" subtitle="ลูกค้าเห็นสินค้านี้อย่างไร">
             <div className="space-y-3">
-              <OptionCheck
-                checked={hygiene}
-                onChange={setHygiene}
-                label="แกะแล้วคืนไม่ได้"
-                hint="เครื่องสำอาง คอนแทคเลนส์ เน็ตคลุมผม กาว และของใช้ส่วนตัว · ลูกค้าจะเห็นป้ายนี้ก่อนซื้อ"
-              />
               <OptionCheck
                 checked={recommendAll}
                 onChange={setRecommendAll}
@@ -399,7 +394,7 @@ function OptionCheck({
         type="checkbox"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
-        className="mt-0.5 h-4 w-4 accent-[#E5457F]"
+        className="mt-0.5 h-4 w-4 accent-brand-strong"
       />
       <span className="text-sm text-gray-900">
         {label}

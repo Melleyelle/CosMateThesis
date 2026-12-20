@@ -22,7 +22,7 @@ export default function AuthField({ id, label, className, type, ...inputProps }:
           id={id}
           type={isPassword && showPassword ? 'text' : type}
           {...inputProps}
-          className={`w-full rounded-xl border-2 border-[#EEEDF2] px-5 py-3 text-base text-[#263544] outline-none transition placeholder:text-[#263544]/40 focus:border-[#E5457F] focus:ring-2 focus:ring-[#E5457F]/20 ${
+          className={`w-full rounded-xl border border-ink bg-surface px-5 py-3 text-base text-ink outline-none transition-[box-shadow,outline-color] placeholder:text-muted hover:shadow-[inset_0_0_0_0.5px_var(--color-ink)] focus:outline-2 focus:outline-offset-2 focus:outline-focus ${
             isPassword ? 'pr-14' : ''
           } ${className ?? ''}`}
         />
@@ -33,7 +33,7 @@ export default function AuthField({ id, label, className, type, ...inputProps }:
             onClick={() => setShowPassword((s) => !s)}
             aria-label={showPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
             aria-pressed={showPassword}
-            className="absolute right-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-[#263544]/50 transition hover:text-[#E5457F] focus-visible:text-[#E5457F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E5457F]/30"
+            className="absolute right-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-muted transition-colors hover:bg-sunken hover:text-ink focus-visible:text-ink focus-visible:outline-2 focus-visible:outline-focus"
           >
             {showPassword ? <EyeSlashIcon size={22} /> : <EyeIcon size={22} />}
           </button>

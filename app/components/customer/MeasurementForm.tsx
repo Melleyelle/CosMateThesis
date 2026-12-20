@@ -74,7 +74,7 @@ export default function MeasurementForm({
         <button
           type="submit"
           disabled={busy}
-          className="lift focus-ring inline-flex min-h-11 items-center rounded-full border border-line bg-brand px-6 text-body font-bold text-white active:bg-brand-strong disabled:opacity-40"
+          className="lift lift-cta focus-ring inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-brand-strong px-6 text-body font-bold text-on-brand disabled:opacity-40"
         >
           {busy ? 'กำลังบันทึก…' : submitLabel}
         </button>

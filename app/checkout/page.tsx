@@ -64,13 +64,14 @@ const refundProblem = bankProblem
 
 // design v2: ช่องกรอกเส้น 1px มุม 10px · focus เส้นชมพู + วงชมพูโปร่ง 3px
 const inputClass =
-  'w-full rounded-control border border-line bg-white px-4 py-2.5 text-base text-[#263544] outline-none transition placeholder:text-muted focus:border-brand-strong focus:ring-[3px] focus:ring-brand/25'
+  'w-full rounded-control border border-line bg-surface px-4 py-2.5 text-base text-ink outline-none transition placeholder:text-muted focus:border-focus focus:ring-2 focus:ring-focus/30'
 
-// กล่องหลัก design v2: เส้น 1px มุม 12px ไม่มีเงา (กล่องกดไม่ได้)
-const cardClass = 'rounded-card border border-line bg-white p-5'
+// กล่องหลัก design v4: เส้น 1px มุม 16px ไม่มีเงา (กล่องกดไม่ได้)
+const cardClass = 'rounded-[16px] border border-line bg-surface p-5'
 
+// ปุ่มหลักขนาดเล็ก (ตัว 16px) → พื้น brand-strong ให้ตัวขาวผ่าน 4.5:1 (brand ผ่านเฉพาะตัว ≥ 19px)
 const primaryButtonClass =
-  'lift focus-ring rounded-full border border-line bg-brand px-6 py-2.5 text-base font-bold text-white active:bg-brand-strong'
+  'lift lift-cta focus-ring inline-flex min-h-11 items-center justify-center rounded-full border-[1.5px] border-ink bg-brand-strong px-6 text-base font-bold text-on-brand'
 
 // ---------------------------------------------------------------------------
 // หน้า
@@ -423,17 +424,17 @@ function CheckoutInner() {
   if (loading) {
     return (
       <div className="grid gap-6 lg:grid-cols-[1fr_420px]">
-        <div className="h-96 animate-pulse rounded-2xl bg-gray-100" />
-        <div className="h-96 animate-pulse rounded-2xl bg-gray-100" />
+        <div className="h-96 animate-pulse rounded-2xl bg-sunken" />
+        <div className="h-96 animate-pulse rounded-2xl bg-sunken" />
       </div>
     )
   }
 
   if (loadError && lines.every((l) => !l.variant) && goodsLines.every((g) => !g.item)) {
     return (
-      <div className="rounded-3xl bg-[#F7F7F8] px-6 py-16 text-center">
-        <p className="text-[#263544]/60">{loadError}</p>
-        <Link href="/costumes" className="mt-4 inline-block font-semibold text-[#E5457F] hover:underline">
+      <div className="rounded-3xl bg-canvas px-6 py-16 text-center">
+        <p className="text-muted">{loadError}</p>
+        <Link href="/costumes" className="mt-4 inline-block font-semibold text-brand-strong hover:underline">
           กลับไปหน้าสำรวจชุด
         </Link>
       </div>
@@ -444,22 +445,22 @@ function CheckoutInner() {
     <>
       <Link
         href={backHref}
-        className="mb-3 inline-flex items-center gap-1 text-base font-medium text-[#263544]/60 hover:text-[#263544]"
+        className="mb-3 inline-flex items-center gap-1 text-base font-medium text-muted hover:text-ink"
       >
         <ArrowLeftIcon size={16} />
         {fromCart ? 'กลับไปตะกร้า' : 'กลับไปแก้ไซส์หรือวันที่'}
       </Link>
-      <h1 className="mb-8 text-3xl font-bold text-[#263544]">ชำระเงิน</h1>
+      <h1 className="mb-8 text-3xl font-bold text-ink">ชำระเงิน</h1>
 
       <form onSubmit={handleSubmit} noValidate className="grid gap-6 lg:grid-cols-[1fr_420px]">
         <div className="space-y-7">
           {/* ---------------- ที่อยู่จัดส่ง ---------------- */}
           <section className={cardClass}>
             <div className="flex items-start gap-3">
-              <MapPinIcon size={26} weight="fill" className="flex-shrink-0 text-[#E5457F]" />
+              <MapPinIcon size={26} weight="fill" className="flex-shrink-0 text-brand" />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-lg font-bold text-[#263544]">{pickup ? (hasRental ? 'รับชุดที่ร้าน' : 'รับสินค้าที่ร้าน') : 'ที่อยู่สำหรับจัดส่ง'}</h2>
+                  <h2 className="text-lg font-bold text-ink">{pickup ? (hasRental ? 'รับชุดที่ร้าน' : 'รับสินค้าที่ร้าน') : 'ที่อยู่สำหรับจัดส่ง'}</h2>
                   {!editingAddress && (
                     <EditButton
                       onClick={() => setEditingAddress(true)}
@@ -469,18 +470,18 @@ function CheckoutInner() {
                 </div>
 
                 {pickup && (
-                  <div className="mt-2 rounded-xl bg-[#F7F7F8] px-4 py-3 text-base">
-                    <p className="font-semibold text-[#263544]">{pickup.name}</p>
-                    <p className="text-[#263544]/70">{pickup.address}</p>
+                  <div className="mt-2 rounded-xl bg-canvas px-4 py-3 text-base">
+                    <p className="font-semibold text-ink">{pickup.name}</p>
+                    <p className="text-secondary">{pickup.address}</p>
                     {(pickup.hours || pickup.phone) && (
-                      <p className="text-[#263544]/70">{[pickup.hours, pickup.phone && `โทร ${pickup.phone}`].filter(Boolean).join(' · ')}</p>
+                      <p className="text-secondary">{[pickup.hours, pickup.phone && `โทร ${pickup.phone}`].filter(Boolean).join(' · ')}</p>
                     )}
                     {pickup.mapUrl && (
-                      <a href={pickup.mapUrl} target="_blank" rel="noreferrer" className="font-semibold text-[#E5457F] underline">
+                      <a href={pickup.mapUrl} target="_blank" rel="noreferrer" className="font-semibold text-brand-strong underline">
                         ดูแผนที่
                       </a>
                     )}
-                    <p className="mt-1 text-sm text-[#263544]/60">
+                    <p className="mt-1 text-sm text-muted">
                       {hasRental ? 'มารับได้ในวันใส่' : 'มารับได้หลังชำระเงิน'} แสดงเลขออเดอร์ให้พนักงาน · ให้ไรเดอร์มารับแทนได้
                     </p>
                   </div>
@@ -488,10 +489,10 @@ function CheckoutInner() {
 
                 {pickup && !editingAddress ? (
                   <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-base">
-                    <dt className="text-[#263544]/70">ผู้ติดต่อ:</dt>
-                    <dd className="font-semibold text-[#263544]">{address.name}</dd>
-                    <dt className="text-[#263544]/70">เบอร์โทร:</dt>
-                    <dd className="font-semibold tabular-nums text-[#263544]">{formatPhone(address.phone)}</dd>
+                    <dt className="text-secondary">ผู้ติดต่อ:</dt>
+                    <dd className="font-semibold text-ink">{address.name}</dd>
+                    <dt className="text-secondary">เบอร์โทร:</dt>
+                    <dd className="font-semibold tabular-nums text-ink">{formatPhone(address.phone)}</dd>
                   </dl>
                 ) : pickup ? (
                   <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -531,12 +532,12 @@ function CheckoutInner() {
                   </div>
                 ) : !editingAddress ? (
                   <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-base">
-                    <dt className="text-[#263544]/70">ผู้รับ:</dt>
-                    <dd className="font-semibold text-[#263544]">{address.name}</dd>
-                    <dt className="text-[#263544]/70">เบอร์โทร:</dt>
-                    <dd className="font-semibold tabular-nums text-[#263544]">{formatPhone(address.phone)}</dd>
-                    <dt className="text-[#263544]/70">ที่อยู่:</dt>
-                    <dd className="text-[#263544]/80">
+                    <dt className="text-secondary">ผู้รับ:</dt>
+                    <dd className="font-semibold text-ink">{address.name}</dd>
+                    <dt className="text-secondary">เบอร์โทร:</dt>
+                    <dd className="font-semibold tabular-nums text-ink">{formatPhone(address.phone)}</dd>
+                    <dt className="text-secondary">ที่อยู่:</dt>
+                    <dd className="text-secondary">
                       {[address.line, address.subdistrict, address.district, address.province, address.postalCode]
                         .filter(Boolean)
                         .join(' ')}
@@ -611,12 +612,12 @@ function CheckoutInner() {
                         className={inputClass}
                       />
                     </Field>
-                    <label className="flex cursor-pointer items-center gap-2 text-base text-[#263544] sm:col-span-2">
+                    <label className="flex cursor-pointer items-center gap-2 text-base text-ink sm:col-span-2">
                       <input
                         type="checkbox"
                         checked={saveAsDefault}
                         onChange={(e) => setSaveAsDefault(e.target.checked)}
-                        className="h-5 w-5 accent-[#E5457F]"
+                        className="h-5 w-5 accent-brand-strong"
                       />
                       {hadDefaultAddress ? 'อัปเดตเป็นที่อยู่หลักของฉัน' : 'บันทึกเป็นที่อยู่หลักของฉัน'}
                     </label>
@@ -640,7 +641,7 @@ function CheckoutInner() {
           {/* อยู่ข้างกัน · ขนส่งหลายเจ้าเรียงลงในคอลัมน์ซ้าย */}
           <div className="grid gap-6 sm:grid-cols-2">
             <div>
-              <h2 className="mb-3 text-lg font-bold text-[#263544]">การจัดส่ง</h2>
+              <h2 className="mb-3 text-lg font-bold text-ink">การจัดส่ง</h2>
               {pickup ? (
                 <FixedChoice label="รับเองที่ร้าน" />
               ) : (
@@ -670,7 +671,7 @@ function CheckoutInner() {
                 </div>
               )}
               {riderBlocked && !pickup && (
-                <p role="status" className="mt-2 flex gap-1.5 rounded-xl bg-[#FFF3B0] px-3 py-2 text-base text-[#263544]">
+                <p role="status" className="mt-2 flex gap-1.5 rounded-xl bg-warning-subtle px-3 py-2 text-base text-ink">
                   <WarningCircleIcon size={14} className="mt-1 flex-shrink-0" />
                   {settings.rider.enabled
                     ? `ส่งด่วนไรเดอร์ส่งได้เฉพาะ ${riderAreaText(settings)} ที่อยู่นี้จึงใช้ขนส่งแทน`
@@ -679,29 +680,29 @@ function CheckoutInner() {
               )}
             </div>
             <div>
-              <h2 className="mb-3 text-lg font-bold text-[#263544]">วิธีการชำระ</h2>
+              <h2 className="mb-3 text-lg font-bold text-ink">วิธีการชำระ</h2>
               <FixedChoice label="QR พร้อมเพย์" />
             </div>
           </div>
 
           {/* ---------------- บัญชีรับเงินมัดจำคืน ---------------- */}
           <div>
-            <h2 className="mb-3 text-lg font-bold text-[#263544]">
+            <h2 className="mb-3 text-lg font-bold text-ink">
               {hasRental ? 'ช่องทางรับเงินมัดจำคืน' : 'บัญชีรับเงินคืน'}
             </h2>
             <section className={cardClass}>
               <div className="flex items-start gap-3">
-                <BankIcon size={24} weight="fill" className="mt-1 flex-shrink-0 text-[#E5457F]" />
+                <BankIcon size={24} weight="fill" className="mt-1 flex-shrink-0 text-brand" />
                 <div className="min-w-0 flex-1">
                   {!editingRefund ? (
                     <div className="flex items-start justify-between gap-2">
                       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-base">
-                        <dt className="text-[#263544]/70">ชื่อเจ้าของบัญชี:</dt>
-                        <dd className="font-medium text-[#263544]">{refund.accountName}</dd>
-                        <dt className="text-[#263544]/70">ธนาคาร:</dt>
-                        <dd className="font-medium text-[#263544]">{refund.bank}</dd>
-                        <dt className="text-[#263544]/70">เลขที่บัญชี:</dt>
-                        <dd className="font-medium tabular-nums text-[#263544]">{maskAccount(refund.accountNumber)}</dd>
+                        <dt className="text-secondary">ชื่อเจ้าของบัญชี:</dt>
+                        <dd className="font-medium text-ink">{refund.accountName}</dd>
+                        <dt className="text-secondary">ธนาคาร:</dt>
+                        <dd className="font-medium text-ink">{refund.bank}</dd>
+                        <dt className="text-secondary">เลขที่บัญชี:</dt>
+                        <dd className="font-medium tabular-nums text-ink">{maskAccount(refund.accountNumber)}</dd>
                       </dl>
                       <EditButton onClick={() => setEditingRefund(true)} label="แก้ไขบัญชี" />
                     </div>
@@ -715,10 +716,10 @@ function CheckoutInner() {
                       <RefundRow label="ชื่อเจ้าของบัญชี:">
                         {memberName ? (
                           <div>
-                            <p className="rounded-control border border-line-subtle bg-sunken px-4 py-2.5 text-base text-[#263544]">
+                            <p className="rounded-control border border-line-subtle bg-sunken px-4 py-2.5 text-base text-ink">
                               {memberName}
                             </p>
-                            <p className="mt-1 text-sm text-[#263544]/60">
+                            <p className="mt-1 text-sm text-muted">
                               ใช้ชื่อผู้เช่าเท่านั้น ร้านโอนคืนเข้าบัญชีชื่อนี้ ·{' '}
                               <Link href="/account" className="underline">
                                 ชื่อไม่ถูกต้อง? แก้ที่บัญชีของฉัน
@@ -726,7 +727,7 @@ function CheckoutInner() {
                             </p>
                           </div>
                         ) : (
-                          <p className="text-base text-red-600">
+                          <p className="text-base text-danger">
                             ยังไม่มีชื่อ-นามสกุลในโปรไฟล์ ·{' '}
                             <Link href="/account" className="font-semibold underline">
                               กรอกที่บัญชีของฉัน
@@ -758,12 +759,12 @@ function CheckoutInner() {
                           className={`${inputClass} tabular-nums`}
                         />
                       </RefundRow>
-                      <label className="flex cursor-pointer items-center gap-2 text-base text-[#263544]">
+                      <label className="flex cursor-pointer items-center gap-2 text-base text-ink">
                         <input
                           type="checkbox"
                           checked={saveBank}
                           onChange={(e) => setSaveBank(e.target.checked)}
-                          className="h-5 w-5 accent-[#E5457F]"
+                          className="h-5 w-5 accent-brand-strong"
                         />
                         {hadSavedBank ? 'อัปเดตเป็นบัญชีของฉัน' : 'บันทึกเป็นบัญชีของฉัน ใช้ครั้งต่อไปได้เลย'}
                       </label>
@@ -776,7 +777,7 @@ function CheckoutInner() {
                         >
                           ใช้บัญชีนี้
                         </button>
-                        <p className="text-base text-[#263544]/60">
+                        <p className="text-base text-muted">
                           {hasRental
                             ? `ร้านโอนมัดจำคืนภายใน ${settings.depositReturnHours} ชม. หลังได้รับชุดคืนและตรวจสภาพเรียบร้อย`
                             : 'ใช้เมื่อร้านต้องคืนเงิน เช่น ยกเลิกออเดอร์ หรือสินค้าชำรุด'}
@@ -790,8 +791,8 @@ function CheckoutInner() {
           </div>
 
           <div>
-            <h2 className="mb-3 text-lg font-bold text-[#263544]">
-              หมายเหตุถึงร้าน <span className="font-normal text-[#263544]/50">(ไม่บังคับ)</span>
+            <h2 className="mb-3 text-lg font-bold text-ink">
+              หมายเหตุถึงร้าน <span className="font-normal text-muted">(ไม่บังคับ)</span>
             </h2>
             <textarea
               rows={2}
@@ -809,48 +810,48 @@ function CheckoutInner() {
 
         {/* ---------------- สรุปการเช่า ---------------- */}
         <aside className={`${cardClass} h-fit p-6 lg:sticky lg:top-24`}>
-          <h2 className="mb-5 border-b border-line-subtle pb-4 text-2xl font-bold text-[#263544]">
+          <h2 className="mb-5 border-b border-line-subtle pb-4 text-2xl font-bold text-ink">
             {hasRental ? 'สรุปการเช่า' : 'สรุปคำสั่งซื้อ'}{' '}
-            <span className="text-[#E5457F]">{lines.length + goodsLines.length} รายการ</span>
+            <span className="text-brand">{lines.length + goodsLines.length} รายการ</span>
           </h2>
 
           <ul className="space-y-5">
             {lines.map((l) => (
               <li key={l.key} className="flex gap-4">
-                <div className="h-28 w-24 flex-shrink-0 overflow-hidden rounded-xl border border-line bg-[#FDE3EE]">
+                <div className="h-28 w-24 flex-shrink-0 overflow-hidden rounded-xl border border-line bg-sunken">
                   {l.variant?.coverImageUrl ? (
                     <img src={l.variant.coverImageUrl} alt="" className="h-full w-full object-cover" />
                   ) : (
-                    <div className="flex h-full items-center justify-center text-[#E5457F]/40">
+                    <div className="flex h-full items-center justify-center text-muted">
                       <ImageIcon size={28} />
                     </div>
                   )}
                 </div>
                 <div className="min-w-0 flex-1 text-base">
-                  <p className="text-lg font-semibold leading-snug text-[#263544]">
+                  <p className="text-lg font-semibold leading-snug text-ink">
                     {l.variant?.productName ?? 'ชุดที่ปิดให้เช่าแล้ว'}
                   </p>
-                  {l.variant && <p className="text-[#263544]/80">ไซส์: {l.variant.size}</p>}
+                  {l.variant && <p className="text-secondary">ไซส์: {l.variant.size}</p>}
                   {l.shoe && (
-                    <p className="text-[#263544]/80">
+                    <p className="text-secondary">
                       รองเท้า: EU {l.shoe.size}
                       {l.request.shoeSubstitute && ' · ถ้าไซส์นี้ไม่ว่าง ร้านจัดหาคู่ใกล้เคียงให้'}
                     </p>
                   )}
                   {l.request.substitute && (
-                    <p className="text-[#263544]/80">ยอมรับของทดแทน ถ้าบางชิ้นไม่อยู่ที่ร้านวันนั้น</p>
+                    <p className="text-secondary">ยอมรับของทดแทน ถ้าบางชิ้นไม่อยู่ที่ร้านวันนั้น</p>
                   )}
                   {!!l.price?.shoeDiscount && (
-                    <p className="text-[#263544]/80">ไม่รับรองเท้า (−{formatBaht(l.price.shoeDiscount)})</p>
+                    <p className="text-secondary">ไม่รับรองเท้า (−{formatBaht(l.price.shoeDiscount)})</p>
                   )}
                   {l.price?.pieceNames && (
-                    <p className="text-[#263544]/80">เช่าแยกชิ้น: {l.price.pieceNames.join(', ')}</p>
+                    <p className="text-secondary">เช่าแยกชิ้น: {l.price.pieceNames.join(', ')}</p>
                   )}
                   {l.price && (
-                    <p className="text-[#263544]/80">
+                    <p className="text-secondary">
                       เช่า {l.price.rentalDays} วัน · {formatBaht(l.price.rental)}
                       {l.price.rentalDays > 1 && (
-                        <span className="block text-[#263544]/60">
+                        <span className="block text-muted">
                           วันแรก {formatBaht(l.price.baseRental)} + {l.price.rentalDays - 1} วัน ×{' '}
                           {formatBaht(l.price.dayRate)}
                         </span>
@@ -859,11 +860,11 @@ function CheckoutInner() {
                   )}
                   {l.timeline && (
                     <div className="mt-2">
-                      <p className="text-[#263544]/60">วันที่เช่า:</p>
-                      <p className="text-[#263544]">
+                      <p className="text-muted">วันที่เช่า:</p>
+                      <p className="text-ink">
                         {formatThaiDateLong(l.timeline.useDate)} ถึง {formatThaiDateLong(l.timeline.returnBy)}
                       </p>
-                      <p className="text-base text-[#263544]/60">
+                      <p className="text-base text-muted">
                         {pickup
                           ? `รับชุดที่ร้าน ${formatThaiDateLong(l.timeline.receiveDate)}`
                           : rider
@@ -873,7 +874,7 @@ function CheckoutInner() {
                     </div>
                   )}
                   {l.problem && (
-                    <p className="mt-2 flex gap-1.5 rounded-xl bg-[#FFF3B0] px-3 py-2 text-base text-[#263544]">
+                    <p className="mt-2 flex gap-1.5 rounded-xl bg-warning-subtle px-3 py-2 text-base text-ink">
                       <WarningCircleIcon size={14} className="mt-0.5 flex-shrink-0" />
                       {l.problem}
                     </p>
@@ -886,31 +887,31 @@ function CheckoutInner() {
           {goodsLines.length > 0 && (
             <>
               {hasRental && (
-                <h3 className="mb-3 mt-6 text-base font-bold text-[#263544]">
-                  สินค้าซื้อขาด <span className="font-normal text-[#263544]/60">· ไม่ต้องส่งคืน</span>
+                <h3 className="mb-3 mt-6 text-base font-bold text-ink">
+                  สินค้าซื้อขาด <span className="font-normal text-muted">· ไม่ต้องส่งคืน</span>
                 </h3>
               )}
               <ul className="space-y-4">
                 {goodsLines.map((g) => (
                   <li key={g.consumableId} className="flex gap-4">
-                    <div className="h-20 w-16 flex-shrink-0 overflow-hidden rounded-xl border border-line bg-[#FDE3EE]">
+                    <div className="h-20 w-16 flex-shrink-0 overflow-hidden rounded-xl border border-line bg-sunken">
                       {g.item?.imageUrls[0] ? (
                         <img src={g.item.imageUrls[0]} alt="" className="h-full w-full object-cover" />
                       ) : (
-                        <div className="flex h-full items-center justify-center text-[#E5457F]/40">
+                        <div className="flex h-full items-center justify-center text-muted">
                           <ImageIcon size={22} />
                         </div>
                       )}
                     </div>
                     <div className="min-w-0 flex-1 text-base">
-                      <p className="font-semibold leading-snug text-[#263544]">{g.item?.name ?? 'สินค้าที่ไม่ขายแล้ว'}</p>
+                      <p className="font-semibold leading-snug text-ink">{g.item?.name ?? 'สินค้าที่ไม่ขายแล้ว'}</p>
                       {g.item && (
-                        <p className="text-[#263544]/80">
+                        <p className="text-secondary">
                           {g.qty} × {formatBaht(g.item.price)} · {formatBaht(g.item.price * g.qty)}
                         </p>
                       )}
                       {g.problem && (
-                        <p className="mt-2 flex gap-1.5 rounded-xl bg-[#FFF3B0] px-3 py-2 text-base text-[#263544]">
+                        <p className="mt-2 flex gap-1.5 rounded-xl bg-warning-subtle px-3 py-2 text-base text-ink">
                           <WarningCircleIcon size={14} className="mt-0.5 flex-shrink-0" />
                           {g.problem}
                         </p>
@@ -938,21 +939,21 @@ function CheckoutInner() {
             />
             {rider && (
               <div>
-                <dd className="text-sm text-[#263544]/60">{riderFeeNote(settings, hasRental ? 'ชุด' : 'สินค้า')} ไม่รวมในยอดนี้</dd>
+                <dd className="text-sm text-muted">{riderFeeNote(settings, hasRental ? 'ชุด' : 'สินค้า')} ไม่รวมในยอดนี้</dd>
               </div>
             )}
             <div className="flex items-center justify-between border-t border-dashed border-line-subtle pt-3">
-              <dt className="font-bold text-[#263544]">ยอดชำระทั้งหมด</dt>
-              <dd className="text-3xl font-extrabold text-brand">{formatBaht(grandTotal)}</dd>
+              <dt className="font-bold text-ink">ยอดชำระทั้งหมด</dt>
+              <dd className="text-3xl font-extrabold tabular-nums text-brand">{formatBaht(grandTotal)}</dd>
             </div>
           </dl>
 
-          <label className="mt-5 flex cursor-pointer gap-2.5 rounded-xl bg-[#F7F7F8] p-3 text-base leading-relaxed text-[#263544]/80">
+          <label className="mt-5 flex cursor-pointer gap-2.5 rounded-xl bg-canvas p-3 text-base leading-relaxed text-secondary">
             <input
               type="checkbox"
               checked={accepted}
               onChange={(e) => setAccepted(e.target.checked)}
-              className="mt-1 h-5 w-5 flex-shrink-0 accent-[#E5457F]"
+              className="mt-1 h-5 w-5 flex-shrink-0 accent-brand-strong"
             />
             <span>
               {hasRental && (
@@ -973,7 +974,7 @@ function CheckoutInner() {
               {hasRental && (
                 <>
                   {' '}และ
-                  <Link href="/contract" target="_blank" className="font-semibold text-brand underline">
+                  <Link href="/contract" target="_blank" className="font-semibold text-brand-strong underline">
                     สัญญาเช่าชุด
                   </Link>
                 </>
@@ -982,8 +983,8 @@ function CheckoutInner() {
           </label>
 
           {/* Step 50 · ผู้โอน = ผู้เช่า */}
-          <p className="mt-4 flex gap-2 rounded-xl border border-line-subtle px-3 py-2.5 text-base leading-relaxed text-[#263544]/80">
-            <BankIcon size={20} className="mt-0.5 flex-shrink-0 text-[#E5457F]" aria-hidden />
+          <p className="mt-4 flex gap-2 rounded-xl border border-line-subtle px-3 py-2.5 text-base leading-relaxed text-secondary">
+            <BankIcon size={20} className="mt-0.5 flex-shrink-0 text-brand" aria-hidden />
             <span>
               กรุณาโอนจากบัญชีธนาคารที่เป็นชื่อเดียวกับผู้เช่าเท่านั้น
               <br />
@@ -992,7 +993,7 @@ function CheckoutInner() {
           </p>
 
           {submitError && (
-            <div role="alert" className="mt-4 rounded-xl bg-red-50 px-3 py-2.5 text-base text-red-600">
+            <div role="alert" className="mt-4 rounded-xl bg-danger-subtle px-3 py-2.5 text-base text-danger">
               {submitError}
               {dateProblem && (
                 <Link href={backHref} className="mt-1 block font-semibold underline">
@@ -1015,12 +1016,12 @@ function CheckoutInner() {
           <button
             type="submit"
             disabled={submitting || !accepted || hasProblem}
-            className="lift focus-ring mt-5 w-full rounded-full border border-line bg-brand py-4 text-lg font-bold text-white active:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-40"
+            className="lift lift-cta focus-ring mt-5 w-full rounded-full border-[1.5px] border-ink bg-brand py-4 text-[19px] font-bold text-on-brand active:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-40"
           >
             {submitting ? 'กำลังสร้างออเดอร์...' : hasRental ? 'ยืนยันการเช่า' : 'ยืนยันการสั่งซื้อ'}
           </button>
           {hasProblem && (
-            <p className="mt-2 text-center text-base text-red-600">มีบางรายการจองไม่ได้ กรุณากลับไปแก้ไขก่อน</p>
+            <p className="mt-2 text-center text-base text-danger">มีบางรายการจองไม่ได้ กรุณากลับไปแก้ไขก่อน</p>
           )}
         </aside>
       </form>
@@ -1031,9 +1032,9 @@ function CheckoutInner() {
 export default function CheckoutPage() {
   return (
     <CustomerLayout>
-      {/* design v2 (design-system.md): เส้น 1px · เงาแข็งเฉพาะตอน hover (.lift) */}
-      <div className="theme-v2">
-        <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-gray-100" />}>
+      {/* design v4 (design-system-v4.md): เส้น 1px · เงาแข็ง = ชี้อยู่ กดได้ (.lift/.opt) · เลือกแล้ว = พื้น selected + ✓ */}
+      <div className="theme-v2 text-ink">
+        <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-sunken" />}>
           <CheckoutInner />
         </Suspense>
       </div>
@@ -1051,7 +1052,7 @@ function EditButton({ onClick, label }: { onClick: () => void; label: string }) 
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="nudge focus-ring rounded-lg p-1.5 text-[#263544]"
+      className="nudge focus-ring flex h-11 w-11 items-center justify-center rounded-lg text-ink"
     >
       <NotePencilIcon size={26} />
     </button>
@@ -1060,17 +1061,17 @@ function EditButton({ onClick, label }: { onClick: () => void; label: string }) 
 
 function FixedChoice({ label }: { label: string }) {
   return (
-    // ตัวเลือกที่ถูกเลือกไว้แล้ว (มีทางเดียว) → แสดงเป็นสถานะที่เลือก: พื้น brand-soft เส้น 1px
-    <div className="flex items-center gap-4 rounded-card border border-line bg-brand-soft px-5 py-4">
-      <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-[#E5457F] text-white">
+    // ตัวเลือกที่ถูกเลือกไว้แล้ว (มีทางเดียว) → แสดงเป็นสถานะเลือกแล้วของ v4: พื้น selected ขอบ ink 1.5px + ✓ วงดำ
+    <div className="flex items-center gap-4 rounded-card border-[1.5px] border-ink bg-selected px-5 py-4">
+      <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-ink text-white">
         <CheckIcon size={16} weight="bold" />
       </span>
-      <span className="text-base font-semibold text-[#263544]">{label}</span>
+      <span className="text-base font-bold text-on-selected">{label}</span>
     </div>
   )
 }
 
-// ขนส่งที่เลือกได้: เลือกอยู่ = หน้าตาเดียวกับ FixedChoice · ไม่ได้เลือก = พื้นขาว วงว่าง
+// ขนส่งที่เลือกได้ (.opt): เลือกอยู่ = หน้าตาเดียวกับ FixedChoice ไม่ลอย · ไม่ได้เลือก = พื้นขาว วงว่าง ชี้แล้วยก · ปิดใช้ = พื้น sunken
 function ShipChoice({
   label,
   fee,
@@ -1093,27 +1094,21 @@ function ShipChoice({
       aria-checked={checked}
       disabled={disabled}
       onClick={onSelect}
-      className={`focus-ring flex items-center gap-4 rounded-card border px-5 py-4 text-left transition ${
-        checked
-          ? 'border-line bg-brand-soft'
-          : disabled
-            ? 'cursor-not-allowed border-line-subtle bg-white opacity-60'
-            : 'border-line-subtle bg-white hover:border-line'
-      }`}
+      className="opt flex items-center gap-4 rounded-card px-5 py-4 text-left text-ink"
     >
       <span
         aria-hidden
         className={`flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full ${
-          checked ? 'bg-[#E5457F] text-white' : 'border border-line bg-white'
+          checked ? 'bg-ink text-white' : 'border border-ink bg-surface'
         }`}
       >
         {checked && <CheckIcon size={16} weight="bold" />}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-base font-semibold text-[#263544]">{label}</span>
-        {hint && <span className="block text-sm text-[#263544]/60">{hint}</span>}
+        <span className="block text-base font-semibold text-ink">{label}</span>
+        {hint && <span className="block text-sm text-muted">{hint}</span>}
       </span>
-      <span className="text-base font-semibold tabular-nums text-[#263544]">{fee}</span>
+      <span className="text-base font-semibold tabular-nums text-ink">{fee}</span>
     </button>
   )
 }
@@ -1121,7 +1116,7 @@ function ShipChoice({
 function Field({ label, wide = false, children }: { label: string; wide?: boolean; children: ReactNode }) {
   return (
     <label className={`block ${wide ? 'sm:col-span-2' : ''}`}>
-      <span className="mb-1 block text-base font-medium text-[#263544]/70">{label}</span>
+      <span className="mb-1 block text-base font-medium text-secondary">{label}</span>
       {children}
     </label>
   )
@@ -1130,7 +1125,7 @@ function Field({ label, wide = false, children }: { label: string; wide?: boolea
 function RefundRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="grid items-center gap-1 sm:grid-cols-[140px_1fr] sm:gap-3">
-      <span className="text-base text-[#263544]">{label}</span>
+      <span className="text-base text-ink">{label}</span>
       <span className="sm:max-w-sm">{children}</span>
     </label>
   )
@@ -1138,7 +1133,7 @@ function RefundRow({ label, children }: { label: string; children: ReactNode }) 
 
 function ErrorText({ children }: { children: ReactNode }) {
   return (
-    <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-base text-red-600 sm:col-span-2">
+    <p role="alert" className="rounded-lg bg-danger-subtle px-3 py-2 text-base text-danger sm:col-span-2">
       {children}
     </p>
   )
@@ -1147,8 +1142,8 @@ function ErrorText({ children }: { children: ReactNode }) {
 function PriceRow({ label, value }: { label: string; value: number }) {
   return (
     <div className="flex items-center justify-between">
-      <dt className="text-[#263544]/80">{label}</dt>
-      <dd className="font-medium text-[#263544]">{formatBaht(value)}</dd>
+      <dt className="text-secondary">{label}</dt>
+      <dd className="font-medium text-ink">{formatBaht(value)}</dd>
     </div>
   )
 }

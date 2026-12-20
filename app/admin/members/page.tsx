@@ -216,7 +216,7 @@ export default function AdminMembersPage() {
                       <tr
                         key={m.id}
                         onClick={() => setOpenId(m.id)}
-                        className={`cursor-pointer ${m.id === openId ? 'bg-[#FDEEF3]' : 'hover:bg-[#FCFCFD]'}`}
+                        className={`cursor-pointer ${m.id === openId ? 'bg-brand-tint' : 'hover:bg-[#FCFCFD]'}`}
                       >
                         <td className="px-5 py-3.5">
                           <button
@@ -231,7 +231,7 @@ export default function AdminMembersPage() {
                             {m.avatarUrl ? (
                               <img src={m.avatarUrl} alt="" className="h-9 w-9 flex-shrink-0 rounded-full object-cover" />
                             ) : (
-                              <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-[#FDE3EE] text-sm font-bold uppercase text-[#E5457F]">
+                              <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-brand-tint text-sm font-bold uppercase text-brand-strong">
                                 {(name || m.email || '?').charAt(0)}
                               </span>
                             )}

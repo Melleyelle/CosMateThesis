@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ImageIcon, MinusIcon, PlusIcon, TrashIcon, WarningCircleIcon } from '@phosphor-icons/react'
+import { CheckIcon, ImageIcon, MinusIcon, PlusIcon, TrashIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import CustomerLayout from '@/app/components/customer/CustomerLayout'
 import EmptyState from '@/app/components/EmptyState'
 import CostumeGridCard from '@/app/components/customer/CostumeGridCard'
@@ -300,9 +300,9 @@ export default function CartPage() {
 
   return (
     <CustomerLayout>
-      {/* design v2 (design-system.md): เส้น 1px · เงาแข็งเฉพาะตอน hover (.lift) */}
-      <div className="theme-v2">
-      <h1 className="mb-6 text-3xl font-bold text-[#263544]">ตะกร้าของฉัน</h1>
+      {/* design v4 (design-system-v4.md): เส้น 1px · เงาแข็ง = ชี้อยู่ กดได้ (.lift/.opt) · เลือกแล้ว = พื้น selected + ✓ */}
+      <div className="theme-v2 text-ink">
+      <h1 className="mb-6 text-3xl font-extrabold text-ink">ตะกร้าของฉัน</h1>
 
       {showSkeleton ? (
         <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
@@ -320,7 +320,7 @@ export default function CartPage() {
           action={
             <Link
               href="/costumes"
-              className="lift focus-ring inline-block rounded-full border border-line bg-brand px-6 py-2.5 text-base font-bold text-white active:bg-brand-strong"
+              className="lift lift-cta focus-ring inline-flex min-h-12 items-center rounded-full border-[1.5px] border-ink bg-brand px-7 text-[19px] font-bold text-on-brand active:bg-brand-strong"
             >
               สำรวจชุด
             </Link>
@@ -330,7 +330,7 @@ export default function CartPage() {
         <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
           <div>
             {rounds.length > 1 && (
-              <p className="mb-4 rounded-xl bg-[#F7F7F8] px-3 py-2 text-base text-[#263544]">
+              <p className="mb-4 rounded-xl bg-canvas px-3 py-2 text-base text-ink">
                 ออเดอร์หนึ่งต้องใช้วันใส่และจำนวนวันเช่าเดียวกัน จึงจองได้ทีละกลุ่ม กลุ่มที่เหลือจะรออยู่ในตะกร้าให้จองเป็นออเดอร์ใหม่
               </p>
             )}
@@ -341,16 +341,16 @@ export default function CartPage() {
 
                 return (
                   <section key={round.key}>
-                    <label className="mb-4 flex w-fit cursor-pointer items-center gap-2.5 text-base font-semibold text-[#263544]">
+                    <label className="mb-4 flex w-fit cursor-pointer items-center gap-2.5 text-base font-semibold text-ink">
                       <input
                         type="checkbox"
                         checked={roundSelected}
                         onChange={() => toggleRound(roundKeys, roundSelected)}
                         disabled={roundKeys.length === 0}
-                        className="h-5 w-5 accent-[#E5457F]"
+                        className="h-5 w-5 accent-brand-strong"
                       />
                       ใส่วัน {formatThaiDateLong(round.items[0].startDate)} · เช่า {round.items[0].rentalDays} วัน{' '}
-                      <span className="font-normal text-[#263544]/60">({roundKeys.length})</span>
+                      <span className="font-normal text-muted">({roundKeys.length})</span>
                     </label>
 
                     <ul className="space-y-4">
@@ -365,8 +365,8 @@ export default function CartPage() {
                           <li
                             key={keyOf(item)}
                             // เลือกอยู่ = เส้นเข้ม · ไม่ได้เลือก = เส้นจาง (กล่องกดไม่ได้ จึงไม่มีเงา)
-                            className={`flex gap-4 rounded-card border bg-white p-4 transition ${
-                              isSelected ? 'border-line' : 'border-line-subtle'
+                            className={`flex gap-4 rounded-card bg-surface p-4 transition ${
+                              isSelected ? 'border-[1.5px] border-ink' : 'border border-line-subtle'
                             }`}
                           >
                             <input
@@ -375,13 +375,13 @@ export default function CartPage() {
                               disabled={status !== 'ok'}
                               onChange={() => toggleItem(item)}
                               aria-label="เลือกรายการนี้"
-                              className="mt-1 h-5 w-5 flex-shrink-0 accent-[#E5457F] disabled:opacity-30"
+                              className="mt-1 h-5 w-5 flex-shrink-0 accent-brand-strong disabled:opacity-30"
                             />
-                            <div className="h-28 w-24 flex-shrink-0 overflow-hidden rounded-xl border border-line bg-[#FDE3EE] sm:h-32 sm:w-28">
+                            <div className="h-28 w-24 flex-shrink-0 overflow-hidden rounded-xl border border-line bg-sunken sm:h-32 sm:w-28">
                               {v?.coverImageUrl ? (
                                 <img src={v.coverImageUrl} alt="" className="h-full w-full object-cover" />
                               ) : (
-                                <div className="flex h-full items-center justify-center text-[#E5457F]/40">
+                                <div className="flex h-full items-center justify-center text-muted">
                                   <ImageIcon size={28} />
                                 </div>
                               )}
@@ -393,31 +393,31 @@ export default function CartPage() {
                                   {v ? (
                                     <Link
                                       href={`/costumes/${v.productId}`}
-                                      className="line-clamp-2 text-lg font-bold text-[#263544] underline-offset-2 hover:underline"
+                                      className="line-clamp-2 text-lg font-bold text-ink underline-offset-2 hover:underline"
                                     >
                                       {v.productName}
                                     </Link>
                                   ) : (
-                                    <p className="text-lg font-semibold text-[#263544]/50">ชุดที่ไม่เปิดให้เช่าแล้ว</p>
+                                    <p className="text-lg font-semibold text-muted">ชุดที่ไม่เปิดให้เช่าแล้ว</p>
                                   )}
-                                  {v && <p className="text-base text-[#263544]/70">ไซส์: {v.size}</p>}
+                                  {v && <p className="text-base text-secondary">ไซส์: {v.size}</p>}
                                   {item.shoeVariantId && variants[item.shoeVariantId] && (
-                                    <p className="text-base text-[#263544]/70">
+                                    <p className="text-base text-secondary">
                                       รองเท้า: EU {variants[item.shoeVariantId].size}
                                       {item.shoeSubstitute && shoeBusy(item) && ' · ไซส์นี้ไม่ว่าง ร้านจัดหาคู่ใกล้เคียงให้'}
                                     </p>
                                   )}
                                   {!!line?.shoeDiscount && (
-                                    <p className="text-base text-[#263544]/70">ไม่รับรองเท้า (−{formatBaht(line.shoeDiscount)})</p>
+                                    <p className="text-base text-secondary">ไม่รับรองเท้า (−{formatBaht(line.shoeDiscount)})</p>
                                   )}
                                   {substitutesOf(item).length > 0 && item.substitute && (
-                                    <p className="text-base text-[#263544]/70">
+                                    <p className="text-base text-secondary">
                                       ร้านหาของทดแทน: {substitutesOf(item).map((p) => p.name).join(', ')}
                                     </p>
                                   )}
                                   {line?.pieceNames && (
-                                    <p className="text-base text-[#263544]/70">
-                                      เช่าแยกชิ้น: <span className="text-[#263544]">{line.pieceNames.join(', ')}</span>
+                                    <p className="text-base text-secondary">
+                                      เช่าแยกชิ้น: <span className="text-ink">{line.pieceNames.join(', ')}</span>
                                     </p>
                                   )}
                                 </div>
@@ -425,7 +425,7 @@ export default function CartPage() {
                                   type="button"
                                   onClick={() => handleRemove(item)}
                                   aria-label="ลบออกจากตะกร้า"
-                                  className="nudge flex-shrink-0 rounded-full p-1.5 text-[#263544]/60 hover:text-red-600"
+                                  className="nudge focus-ring flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-muted hover:text-danger"
                                 >
                                   <TrashIcon size={22} />
                                 </button>
@@ -433,11 +433,11 @@ export default function CartPage() {
         
                               <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
                                 {timeline && (
-                                  <div className="rounded-xl bg-[#F7F7F8] px-3 py-2 text-base text-[#263544]">
+                                  <div className="rounded-xl bg-canvas px-3 py-2 text-base text-ink">
                                     <p className="font-semibold">
                                       {formatThaiDateLong(timeline.useDate)} – {formatThaiDateLong(timeline.returnBy)}
                                     </p>
-                                    <p className="text-sm text-[#263544]/60">
+                                    <p className="text-sm text-muted">
                                       {delivery === 'pickup'
                                         ? 'รับชุดที่ร้านวันใส่'
                                         : delivery === 'rider' && timeline.receiveDate === timeline.useDate
@@ -448,12 +448,12 @@ export default function CartPage() {
                                 )}
                                 {v && line && (
                                   <div className="text-right">
-                                    <p className="text-xl font-extrabold text-brand">
+                                    <p className="text-xl font-extrabold tabular-nums text-brand-strong">
                                       {formatBaht(line.rental)}
-                                      <span className="text-base font-semibold text-[#263544]/60"> / {line.rentalDays} วัน</span>
+                                      <span className="text-base font-semibold text-muted"> / {line.rentalDays} วัน</span>
                                     </p>
                                     {line.rentalDays > 1 && (
-                                      <p className="text-sm text-[#263544]/60">
+                                      <p className="text-sm text-muted">
                                         วันแรก {formatBaht(line.baseRental)} + {line.rentalDays - 1} วัน ×{' '}
                                         {formatBaht(line.dayRate)}
                                       </p>
@@ -463,7 +463,7 @@ export default function CartPage() {
                               </div>
         
                               {status === 'ok' && substitutesOf(item).length > 0 && !item.substitute && (
-                                <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-[#FFF3B0] px-3 py-2 text-base text-[#263544]">
+                                <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-warning-subtle px-3 py-2 text-base text-ink">
                                   <WarningCircleIcon size={16} className="flex-shrink-0" />
                                   วันนั้น {substitutesOf(item).map((p) => p.name).join(', ')} ไม่อยู่ที่ร้าน ร้านจะหาของใกล้เคียงมาแทน (ราคาเท่าเดิม หาไม่ได้คืนค่าชิ้น)
                                   <button type="button" onClick={() => acceptSubstitute(item)} className="font-semibold underline">
@@ -472,7 +472,7 @@ export default function CartPage() {
                                 </div>
                               )}
                               {status !== 'ok' && (
-                                <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-[#FFF3B0] px-3 py-2 text-base text-[#263544]">
+                                <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-warning-subtle px-3 py-2 text-base text-ink">
                                   <WarningCircleIcon size={16} className="flex-shrink-0" />
                                   {STATUS_MESSAGE[status]}
                                   {v && status !== 'closed' && (
@@ -497,19 +497,19 @@ export default function CartPage() {
 
               {goodsLines.length > 0 && (
                 <section>
-                  <label className="mb-4 flex w-fit cursor-pointer items-center gap-2.5 text-base font-semibold text-[#263544]">
+                  <label className="mb-4 flex w-fit cursor-pointer items-center gap-2.5 text-base font-semibold text-ink">
                     <input
                       type="checkbox"
                       checked={allGoodsSelected}
                       onChange={() => setGoodsExcluded(allGoodsSelected ? okGoodsIds : [])}
                       disabled={okGoodsIds.length === 0}
-                      className="h-5 w-5 accent-[#E5457F]"
+                      className="h-5 w-5 accent-brand-strong"
                     />
                     สินค้าซื้อขาด · ไม่ต้องส่งคืน{' '}
-                    <span className="font-normal text-[#263544]/60">({okGoodsIds.length})</span>
+                    <span className="font-normal text-muted">({okGoodsIds.length})</span>
                   </label>
                   {goodsError && (
-                    <p className="mb-4 rounded-xl bg-[#FFF3B0] px-3 py-2 text-base text-[#263544]">{goodsError}</p>
+                    <p className="mb-4 rounded-xl bg-warning-subtle px-3 py-2 text-base text-ink">{goodsError}</p>
                   )}
                   <ul className="space-y-4">
                     {goodsLines.map((line) => {
@@ -520,8 +520,8 @@ export default function CartPage() {
                       return (
                         <li
                           key={line.consumableId}
-                          className={`flex gap-4 rounded-card border bg-white p-4 transition ${
-                            isSelected ? 'border-line' : 'border-line-subtle'
+                          className={`flex gap-4 rounded-card bg-surface p-4 transition ${
+                            isSelected ? 'border-[1.5px] border-ink' : 'border border-line-subtle'
                           }`}
                         >
                           <input
@@ -530,13 +530,13 @@ export default function CartPage() {
                             disabled={status !== 'ok'}
                             onChange={() => toggleGoods(line.consumableId)}
                             aria-label="เลือกรายการนี้"
-                            className="mt-1 h-5 w-5 flex-shrink-0 accent-[#E5457F] disabled:opacity-30"
+                            className="mt-1 h-5 w-5 flex-shrink-0 accent-brand-strong disabled:opacity-30"
                           />
-                          <div className="h-28 w-24 flex-shrink-0 overflow-hidden rounded-xl border border-line bg-[#FDE3EE] sm:h-32 sm:w-28">
+                          <div className="h-28 w-24 flex-shrink-0 overflow-hidden rounded-xl border border-line bg-sunken sm:h-32 sm:w-28">
                             {g?.imageUrls[0] ? (
                               <img src={g.imageUrls[0]} alt="" className="h-full w-full object-cover" />
                             ) : (
-                              <div className="flex h-full items-center justify-center text-[#E5457F]/40">
+                              <div className="flex h-full items-center justify-center text-muted">
                                 <ImageIcon size={28} />
                               </div>
                             )}
@@ -548,21 +548,21 @@ export default function CartPage() {
                                 {g ? (
                                   <Link
                                     href={`/shop/${g.id}`}
-                                    className="line-clamp-2 text-lg font-bold text-[#263544] underline-offset-2 hover:underline"
+                                    className="line-clamp-2 text-lg font-bold text-ink underline-offset-2 hover:underline"
                                   >
                                     {g.name}
                                   </Link>
                                 ) : (
-                                  <p className="text-lg font-semibold text-[#263544]/50">สินค้าที่ไม่ขายแล้ว</p>
+                                  <p className="text-lg font-semibold text-muted">สินค้าที่ไม่ขายแล้ว</p>
                                 )}
-                                {g?.category && <p className="text-base text-[#263544]/70">{g.category}</p>}
-                                {g && <p className="text-base text-[#263544]/70">ชิ้นละ {formatBaht(g.price)}</p>}
+                                {g?.category && <p className="text-base text-secondary">{g.category}</p>}
+                                {g && <p className="text-base text-secondary">ชิ้นละ {formatBaht(g.price)}</p>}
                               </div>
                               <button
                                 type="button"
                                 onClick={() => removeGoods([line.consumableId])}
                                 aria-label="ลบออกจากตะกร้า"
-                                className="nudge flex-shrink-0 rounded-full p-1.5 text-[#263544]/60 hover:text-red-600"
+                                className="nudge focus-ring flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-muted hover:text-danger"
                               >
                                 <TrashIcon size={22} />
                               </button>
@@ -570,33 +570,33 @@ export default function CartPage() {
 
                             {g && status !== 'out' && (
                               <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
-                                <div className="flex items-center rounded-full border border-line bg-white">
+                                <div className="flex items-center gap-2">
                                   <button
                                     type="button"
                                     onClick={() => setGoodsQty(line.consumableId, line.qty - 1)}
                                     disabled={line.qty <= 1}
                                     aria-label="ลดจำนวน"
-                                    className="focus-ring rounded-full p-2.5 text-[#263544] disabled:opacity-30"
+                                    className="opt flex h-11 w-11 items-center justify-center rounded-xl text-ink"
                                   >
                                     <MinusIcon size={16} weight="bold" />
                                   </button>
-                                  <span className="w-8 text-center text-base font-bold tabular-nums text-[#263544]">{line.qty}</span>
+                                  <span className="min-w-10 text-center text-[20px] font-extrabold tabular-nums text-ink" aria-live="polite">{line.qty}</span>
                                   <button
                                     type="button"
                                     onClick={() => setGoodsQty(line.consumableId, line.qty + 1)}
                                     disabled={line.qty >= maxQty}
                                     aria-label="เพิ่มจำนวน"
-                                    className="focus-ring rounded-full p-2.5 text-[#263544] disabled:opacity-30"
+                                    className="opt flex h-11 w-11 items-center justify-center rounded-xl text-ink"
                                   >
                                     <PlusIcon size={16} weight="bold" />
                                   </button>
                                 </div>
-                                <p className="text-xl font-extrabold text-brand">{formatBaht(g.price * line.qty)}</p>
+                                <p className="text-xl font-extrabold tabular-nums text-brand-strong">{formatBaht(g.price * line.qty)}</p>
                               </div>
                             )}
 
                             {status !== 'ok' && (
-                              <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-[#FFF3B0] px-3 py-2 text-base text-[#263544]">
+                              <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-warning-subtle px-3 py-2 text-base text-ink">
                                 <WarningCircleIcon size={16} className="flex-shrink-0" />
                                 {status === 'closed'
                                   ? 'สินค้านี้ไม่ขายแล้ว'
@@ -624,17 +624,17 @@ export default function CartPage() {
             </div>
           </div>
 
-          <aside className="h-fit rounded-card border border-line bg-white p-6 lg:sticky lg:top-24">
-            <h2 className="mb-4 border-b border-line-subtle pb-4 text-2xl font-bold text-[#263544]">
-              สรุปยอด <span className="text-[#E5457F]">{selectedCount} รายการ</span>
+          <aside className="h-fit rounded-[16px] border border-line bg-surface p-6 lg:sticky lg:top-24">
+            <h2 className="mb-4 border-b border-line-subtle pb-4 text-2xl font-bold text-ink">
+              สรุปยอด <span className="text-brand">{selectedCount} รายการ</span>
             </h2>
             {deliveryOptions.length > 1 && (
               <fieldset className="mb-5 border-b border-line-subtle pb-5">
-                <legend className="mb-2 text-base font-semibold text-[#263544]">{cart.length > 0 ? 'รับชุดยังไง' : 'รับสินค้ายังไง'}</legend>
+                <legend className="mb-2 text-[17px] font-bold text-ink">{cart.length > 0 ? 'รับชุดยังไง' : 'รับสินค้ายังไง'}</legend>
                 <div
                   role="radiogroup"
                   aria-label="วิธีรับของ"
-                  className={`grid gap-1 rounded-xl border border-line bg-white p-1 ${deliveryOptions.length > 2 ? 'grid-cols-3' : 'grid-cols-2'}`}
+                  className={`grid gap-2 ${deliveryOptions.length > 2 ? 'grid-cols-3' : 'grid-cols-2'}`}
                 >
                   {deliveryOptions.map((method) => [method, DELIVERY_LABEL[method]] as const).map(([method, label]) => (
                     <button
@@ -643,15 +643,15 @@ export default function CartPage() {
                       role="radio"
                       aria-checked={delivery === method}
                       onClick={() => setCartDelivery(method)}
-                      className={`focus-ring rounded-lg py-2 text-base transition ${
-                        delivery === method ? 'bg-brand-soft font-bold text-ink' : 'font-semibold text-ink hover:bg-sunken'
-                      }`}
+                      // v4 .opt: เลือกแล้ว = พื้น selected + ✓ ไม่ลอย
+                      className="opt inline-flex min-h-11 items-center justify-center gap-1 rounded-xl px-1 py-2 text-base font-semibold text-ink"
                     >
+                      {delivery === method && <CheckIcon size={14} weight="bold" aria-hidden />}
                       {label}
                     </button>
                   ))}
                 </div>
-                <p className="mt-2 text-sm text-[#263544]/60">
+                <p className="mt-2 text-sm text-muted">
                   {delivery === 'rider'
                     ? `${riderFeeNote(settings, cart.length > 0 ? 'ชุด' : 'สินค้า')} · ไม่รวมในยอดชำระ`
                     : cart.length === 0
@@ -685,18 +685,18 @@ export default function CartPage() {
                 value={formatBaht(shipping)}
               />
               <div className="flex items-center justify-between border-t border-dashed border-line-subtle pt-3">
-                <dt className="font-bold text-[#263544]">ยอดชำระทั้งหมด</dt>
+                <dt className="font-bold text-ink">ยอดชำระทั้งหมด</dt>
                 <dd className="text-3xl font-extrabold text-brand">{formatBaht(grandTotal)}</dd>
               </div>
             </dl>
             {hasRental && selectedGoods.length > 0 && (
-              <p className="mt-3 text-sm text-[#263544]/60">สินค้าที่ซื้อ{delivery === 'pickup' ? 'รับพร้อมชุด' : 'ส่งไปกล่องเดียวกับชุด'} ไม่เสียค่าส่งเพิ่ม</p>
+              <p className="mt-3 text-sm text-muted">สินค้าที่ซื้อ{delivery === 'pickup' ? 'รับพร้อมชุด' : 'ส่งไปกล่องเดียวกับชุด'} ไม่เสียค่าส่งเพิ่ม</p>
             )}
             <button
               type="button"
               onClick={handleCheckout}
               disabled={selectedCount === 0 || needsConsent}
-              className="lift focus-ring mt-5 w-full rounded-full border border-line bg-brand py-4 text-lg font-bold text-white active:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-40"
+              className="lift lift-cta focus-ring mt-5 w-full rounded-full border-[1.5px] border-ink bg-brand py-4 text-[19px] font-bold text-on-brand active:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-40"
             >
               {selectedCount === 0 ? 'เลือกรายการก่อน' : needsConsent ? 'ยอมรับของทดแทนก่อน' : 'ไปชำระเงิน'}
             </button>
@@ -706,7 +706,7 @@ export default function CartPage() {
 
       {recommended.length > 0 && (
         <section className="mt-12 border-t border-line pt-10">
-          <h2 className="mb-6 text-2xl font-bold text-brand">ชุดที่คุณอาจสนใจ</h2>
+          <h2 className="mb-6 text-2xl font-bold text-ink">ชุดที่คุณอาจสนใจ</h2>
           <div className="grid grid-cols-2 gap-x-5 gap-y-8 lg:grid-cols-4">
             {recommended.map((c) => (
               <CostumeGridCard
@@ -726,8 +726,8 @@ export default function CartPage() {
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center justify-between">
-      <dt className="text-[#263544]/70">{label}</dt>
-      <dd className="font-medium text-[#263544]">{value}</dd>
+      <dt className="text-secondary">{label}</dt>
+      <dd className="font-medium text-ink">{value}</dd>
     </div>
   )
 }

@@ -78,7 +78,7 @@ export default function ResetPasswordForm({ tokenHash }: { tokenHash: string }) 
           <div className="flex justify-center pt-3">
             <Link
               href="/forgot-password"
-              className="lift focus-ring rounded-full border border-ink bg-brand px-14 py-3 text-base font-bold text-white active:bg-brand-strong"
+              className="lift lift-cta focus-ring min-h-12 rounded-full border-[1.5px] border-ink bg-brand px-14 py-3 text-[19px] font-bold text-on-brand active:bg-brand-strong"
             >
               ขอลิงก์ใหม่
             </Link>
@@ -123,7 +123,7 @@ export default function ResetPasswordForm({ tokenHash }: { tokenHash: string }) 
           <button
             type="submit"
             disabled={loading}
-            className="lift focus-ring rounded-full border border-ink bg-brand px-14 py-3 text-base font-bold text-white active:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-40"
+            className="lift lift-cta focus-ring min-h-12 rounded-full border-[1.5px] border-ink bg-brand px-14 py-3 text-[19px] font-bold text-on-brand active:bg-brand-strong disabled:cursor-not-allowed disabled:opacity-40"
           >
             {loading ? 'กำลังบันทึก...' : 'บันทึกรหัสผ่านใหม่'}
           </button>

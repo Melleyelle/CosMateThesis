@@ -261,7 +261,7 @@ function AdminOrdersInner() {
                 <button
                   type="button"
                   onClick={clearFilters}
-                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-[#C92D67] transition hover:bg-[#FDE3EE]"
+                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-brand-strong transition hover:bg-brand-tint"
                 >
                   <XIcon size={12} weight="bold" />
                   ล้างตัวกรอง
