@@ -22,6 +22,8 @@ export type QuizOption = {
   label: string
   hint?: string
   weights: Weights
+  /** สีตัวอย่างบนปุ่ม (ข้อโทนสี) */
+  swatches?: string[]
   /** ข้อความเหตุผลเมื่อชุดตรงกับตัวเลือกนี้ */
   reason?: string
 }
@@ -31,14 +33,14 @@ export type QuizQuestion = { id: string; title: string; note?: string; options: 
 export const QUIZ_QUESTIONS: QuizQuestion[] = [
   {
     id: 'source',
-    title: 'ช่วงนี้ชอบดูหรือเล่นอะไรอยู่?',
+    title: 'ช่วงนี้กำลังติดอะไรอยู่?',
     options: [
-      { id: 'anime', label: 'อนิเมะหรือมังงะ', weights: { franchises: ['anime', 'manga'], themes: ['anime'] }, reason: 'เป็นตัวละครจากอนิเมะ/มังงะ' },
+      { id: 'anime', label: 'อนิเมะ / มังงะ', weights: { franchises: ['anime', 'manga'], themes: ['anime'] }, reason: 'เป็นตัวละครจากอนิเมะ/มังงะ' },
       { id: 'game', label: 'เกม', weights: { franchises: ['game'], themes: ['game'] }, reason: 'เป็นตัวละครจากเกม' },
-      { id: 'screen', label: 'หนังหรือซีรีส์', weights: { franchises: ['movie', 'series'], themes: ['movie', 'series'] }, reason: 'มาจากหนังหรือซีรีส์' },
+      { id: 'screen', label: 'หนัง / ซีรีส์', weights: { franchises: ['movie', 'series'], themes: ['movie', 'series'] }, reason: 'มาจากหนังหรือซีรีส์' },
       {
         id: 'none',
-        label: 'ไม่ได้ตามเรื่องไหนเป็นพิเศษ',
+        label: 'ไม่ได้ตามเรื่องไหน',
         weights: { franchises: ['original', 'other'], categories: ['fancy'] },
         reason: 'ใส่ได้เลยโดยไม่ต้องรู้จักเรื่อง',
       },
@@ -46,34 +48,35 @@ export const QUIZ_QUESTIONS: QuizQuestion[] = [
   },
   {
     id: 'occasion',
-    title: 'จะใส่ชุดนี้ไปไหน?',
+    title: 'จะใส่ไปลุยที่ไหน?',
     options: [
-      { id: 'event', label: 'งานคอสเพลย์หรืออีเวนต์การ์ตูน', weights: { categories: ['cosplay'] }, reason: 'เหมาะกับงานคอสเพลย์' },
-      { id: 'party', label: 'ปาร์ตี้ธีมหรือฮาโลวีน', weights: { categories: ['fancy'], themes: ['horror', 'fantasy'] }, reason: 'เข้ากับปาร์ตี้ธีม' },
-      { id: 'school', label: 'กิจกรรมที่โรงเรียนหรือที่ทำงาน', weights: { categories: ['fancy'], themes: ['school', 'historical'] }, reason: 'ใส่ไปกิจกรรมได้ไม่เกินงาน' },
+      { id: 'event', label: 'งานคอส / อีเวนต์การ์ตูน', weights: { categories: ['cosplay'] }, reason: 'เหมาะกับงานคอสเพลย์' },
+      { id: 'party', label: 'ปาร์ตี้ธีม / ฮาโลวีน', weights: { categories: ['fancy'], themes: ['horror', 'fantasy'] }, reason: 'เข้ากับปาร์ตี้ธีม' },
+      { id: 'school', label: 'กิจกรรมโรงเรียน / ที่ทำงาน', weights: { categories: ['fancy'], themes: ['school', 'historical'] }, reason: 'ใส่ไปกิจกรรมได้ไม่เกินงาน' },
       { id: 'photo', label: 'ถ่ายรูปเก็บไว้', weights: { themes: ['fantasy', 'idol', 'historical'] }, reason: 'ถ่ายรูปออกมาสวย' },
     ],
   },
   {
     id: 'mood',
-    title: 'อยากให้ลุคออกมาแนวไหน?',
+    title: 'อยากออกมาลุคไหน?',
     options: [
       { id: 'cute', label: 'น่ารัก สดใส', weights: { themes: ['idol', 'school'], colors: ['pink', 'yellow', 'white'] }, reason: 'ลุคน่ารักสดใส' },
-      { id: 'cool', label: 'เท่ ดูมั่นใจ', weights: { themes: ['sci_fi'], colors: ['black', 'red'] }, reason: 'ลุคเท่' },
+      { id: 'cool', label: 'เท่ มั่นใจ', weights: { themes: ['sci_fi'], colors: ['black', 'red'] }, reason: 'ลุคเท่' },
       { id: 'elegant', label: 'สวยแบบในนิยาย', weights: { themes: ['fantasy', 'historical'], colors: ['white', 'purple'] }, reason: 'ลุคแฟนตาซี' },
-      { id: 'dark', label: 'ลึกลับ น่ากลัวนิด ๆ', weights: { themes: ['horror'], colors: ['black', 'purple', 'gray'] }, reason: 'ลุคลึกลับ' },
+      { id: 'dark', label: 'ลึกลับ หลอนนิด ๆ', weights: { themes: ['horror'], colors: ['black', 'purple', 'gray'] }, reason: 'ลุคลึกลับ' },
     ],
   },
   {
     id: 'color',
-    title: 'ชอบใส่สีโทนไหน?',
+    title: 'ชอบสีโทนไหนเป็นพิเศษ?',
     options: [
-      { id: 'dark', label: 'โทนเข้ม', hint: 'ดำ เทา ม่วง น้ำตาล', weights: { colors: ['black', 'gray', 'purple', 'brown'] }, reason: 'โทนสีเข้มตามที่ชอบ' },
-      { id: 'soft', label: 'โทนอ่อน', hint: 'ขาว ชมพู', weights: { colors: ['white', 'pink'] }, reason: 'โทนสีอ่อนตามที่ชอบ' },
+      { id: 'dark', label: 'โทนเข้ม', hint: 'ดำ เทา ม่วง น้ำตาล', swatches: ['#181818', '#8a8a8a', '#6b3fa0', '#7a4a2a'], weights: { colors: ['black', 'gray', 'purple', 'brown'] }, reason: 'โทนสีเข้มตามที่ชอบ' },
+      { id: 'soft', label: 'โทนอ่อน', hint: 'ขาว ชมพู', swatches: ['#ffffff', '#f8c8dc'], weights: { colors: ['white', 'pink'] }, reason: 'โทนสีอ่อนตามที่ชอบ' },
       {
         id: 'bright',
         label: 'สีสด',
         hint: 'แดง ส้ม เหลือง เขียว น้ำเงิน',
+        swatches: ['#e03131', '#f76707', '#fcc419', '#2f9e44', '#1c7ed6'],
         weights: { colors: ['red', 'orange', 'yellow', 'green', 'blue'] },
         reason: 'สีสดตามที่ชอบ',
       },
@@ -82,22 +85,22 @@ export const QUIZ_QUESTIONS: QuizQuestion[] = [
   },
   {
     id: 'gender',
-    title: 'อยากแต่งเป็นตัวละครแบบไหน?',
+    title: 'อยากแปลงร่างเป็นตัวละครแบบไหน?',
     options: [
-      { id: 'female', label: 'ตัวละครผู้หญิง', weights: { gender: 'female' } },
-      { id: 'male', label: 'ตัวละครผู้ชาย', weights: { gender: 'male' } },
+      { id: 'female', label: 'ตัวละครหญิง', weights: { gender: 'female' } },
+      { id: 'male', label: 'ตัวละครชาย', weights: { gender: 'male' } },
       { id: 'any', label: 'แบบไหนก็ได้', weights: {} },
     ],
   },
   {
     id: 'budget',
-    title: 'งบค่าเช่าประมาณเท่าไร?',
+    title: 'งบค่าเช่าสักเท่าไหร่ดี?',
     note: 'ดูจากราคาเริ่มต้นของชุด ยังไม่รวมมัดจำ',
     options: [
-      { id: '500', label: 'ไม่เกิน 500 บาท', weights: { maxPrice: 500 }, reason: 'ค่าเช่าอยู่ในงบ' },
-      { id: '1000', label: 'ไม่เกิน 1,000 บาท', weights: { maxPrice: 1000 }, reason: 'ค่าเช่าอยู่ในงบ' },
-      { id: '1500', label: 'ไม่เกิน 1,500 บาท', weights: { maxPrice: 1500 }, reason: 'ค่าเช่าอยู่ในงบ' },
-      { id: 'any', label: 'ยังไม่ได้คิดเรื่องงบ', weights: {} },
+      { id: '500', label: 'ไม่เกิน ฿500', weights: { maxPrice: 500 }, reason: 'ค่าเช่าอยู่ในงบ' },
+      { id: '1000', label: 'ไม่เกิน ฿1,000', weights: { maxPrice: 1000 }, reason: 'ค่าเช่าอยู่ในงบ' },
+      { id: '1500', label: 'ไม่เกิน ฿1,500', weights: { maxPrice: 1500 }, reason: 'ค่าเช่าอยู่ในงบ' },
+      { id: 'any', label: 'ยังไม่ได้คิดเลย', weights: {} },
     ],
   },
 ]
