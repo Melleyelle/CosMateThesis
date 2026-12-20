@@ -273,7 +273,7 @@ export default function SizesStockCard({
                   key={size}
                   type="button"
                   onClick={() => toggleSize(size)}
-                  className={`rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition ${
+                  className={`rounded-full border-[1.5px] px-4 py-1.5 text-sm font-semibold transition ${
                     selected
                       ? 'border-ink bg-selected font-semibold text-on-selected'
                       : 'border-gray-300 bg-white text-gray-600 hover:border-ink hover:text-ink'

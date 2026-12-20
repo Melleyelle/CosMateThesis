@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { CheckCircleIcon, WarningCircleIcon } from '@phosphor-icons/react'
+import { LockSimpleIcon } from '@phosphor-icons/react'
 import SectionCard from './Sectioncard'
 import ColorPicker from './ColorPicker'
 import { FormField, FormSelect, RequiredMark } from './FormFields'
@@ -9,29 +9,20 @@ import type { ProductBasicInfo } from './types'
 import { colorKeysOf } from '@/utils/customer/filterOptions'
 import {
 	SKU_COLORS,
-	SKU_NAME_MAX,
-	SKU_NAME_MIN,
-	composeSkuPrefix,
-	findSkuOwner,
+	SKU_NUMBER_PLACEHOLDER,
+	draftSkuPrefix,
 	isLegacySkuPrefix,
-	normalizeSkuName,
 	previewItemCode,
-	skuNameFromCharacter,
-	splitSkuPrefix,
-	suggestFreeSku,
-	validateSkuPrefix,
+	skuColorOf,
+	skuNickname,
 } from '@/utils/skuPrefix'
 
 type Props = {
 	value: ProductBasicInfo
 	onChange: (value: ProductBasicInfo) => void
-	/** หน้าแก้ไข: id ของชุดนี้ (ไม่นับเป็นรหัสซ้ำกับตัวเอง) */
-	productId?: string
-	/** หน้าแก้ไข: รหัสที่บันทึกไว้ — รหัสรูปแบบเดิมใช้ต่อได้ถ้าไม่เปลี่ยน */
+	/** หน้าแก้ไข: รหัสที่บันทึกไว้ — ล็อก แก้ไม่ได้ (ป้ายติดชุดจริงแล้ว) */
 	originalSku?: string
 }
-
-type SkuCheck = { prefix: string; owner: { id: string; name: string } | null; suggestion: string | null }
 
 const FRANCHISE_OPTIONS: { value: ProductBasicInfo['franchiseType']; label: string }[] = [
 	{ value: 'anime', label: 'Anime' },
@@ -45,50 +36,30 @@ const FRANCHISE_OPTIONS: { value: ProductBasicInfo['franchiseType']; label: stri
 // ส่วนแรกของฟอร์ม "ชุดนี้คืออะไร": ชื่อ หมวด ตัวละคร เรื่อง สี แล้วปิดท้ายด้วยรหัสอ้างอิงที่เติมจากข้อมูลด้านบน
 // (ตัวละครและสีอยู่ก่อนรหัส จึงกรอกจากบนลงล่างได้รอบเดียว ไม่ต้องย้อนกลับมาแก้รหัส)
 //
-// รหัสอ้างอิงชุด = <ชื่อย่อ ≤ 6 ตัว>-<สี> เช่น GANYU-BLUE → ป้ายชุดจริง GANYU-BLUE-M-01
-// ชุดใหม่: ชื่อย่อเติมจากชื่อตัวละคร สีเติมจากสีแรกของชุด จนกว่าแอดมินจะแก้เอง · เช็กรหัสซ้ำกับชุดอื่นทันทีที่พิมพ์
-export default function GeneralInfoCard({ value, onChange, productId, originalSku }: Props) {
+// รหัสอ้างอิงชุด: ระบบออกให้เอง แอดมินไม่ต้องพิมพ์ — <หมวด>-<เลขรัน>-<สี> เช่น CP-0042-BLACK
+//   ชุดใหม่: หมวดตามหมวดหมู่สินค้า · สีเติมจากสีแรกของชุด (เปลี่ยนได้จากรายการ) · เลขรันออกให้ตอนกดบันทึก
+//   ชุดที่บันทึกแล้ว: รหัสล็อก (ป้ายติดชุดจริงแล้ว)
+//   ชื่อย่อจากชื่อตัวละครแสดงคู่กัน ไม่ใช่ส่วนของรหัส
+export default function GeneralInfoCard({ value, onChange, originalSku }: Props) {
 	function set<K extends keyof ProductBasicInfo>(key: K, fieldValue: ProductBasicInfo[K]) {
 		onChange({ ...value, [key]: fieldValue })
 	}
 
 	const sku = value.skuPrefix
-	const { name, color } = splitSkuPrefix(sku)
-	// ยังไม่เคยมีรหัส (ชุดใหม่) → เติมอัตโนมัติ · แก้ช่องไหนเองแล้ว ช่องนั้นหยุดเติม
-	const [nameAuto, setNameAuto] = useState(() => !value.skuPrefix)
+	const locked = !!originalSku
+	const color = skuColorOf(sku)
+	// สีเติมจากสีแรกของชุดจนกว่าแอดมินจะเลือกเอง
 	const [colorAuto, setColorAuto] = useState(() => !value.skuPrefix)
-
-	const autoName = skuNameFromCharacter(value.characterName)
 	const autoColor = (colorKeysOf(value.colorTags)[0] ?? '').toUpperCase()
 
+	// ชุดใหม่: รหัสตามหมวด + สีเสมอ
 	useEffect(() => {
-		if (!nameAuto && !colorAuto) return
-		const next = composeSkuPrefix(nameAuto ? autoName : name, colorAuto ? autoColor : color)
+		if (locked) return
+		const next = draftSkuPrefix(value.costumeCategory, colorAuto ? autoColor : color)
 		if (next !== value.skuPrefix) onChange({ ...value, skuPrefix: next })
-	}, [nameAuto, colorAuto, autoName, autoColor, name, color, value, onChange])
+	}, [locked, colorAuto, autoColor, color, value, onChange])
 
-	// รหัสรูปแบบเดิมที่ยังไม่ได้แก้ → แสดงเป็นรหัสเดิม พร้อมปุ่มเปลี่ยนเป็นรูปแบบใหม่
-	const keepingLegacy = !!originalSku && sku === originalSku && isLegacySkuPrefix(sku)
-
-	const formatError = sku && (name.length >= SKU_NAME_MIN || color) ? validateSkuPrefix(sku, originalSku) : null
-	const checkable = !!sku && !formatError && sku !== originalSku
-
-	// เช็กซ้ำหลังหยุดพิมพ์ 400ms · ผลที่ค้างจากรหัสก่อนหน้าไม่นับ (เทียบ prefix)
-	const [check, setCheck] = useState<SkuCheck | null>(null)
-	useEffect(() => {
-		if (!checkable) return
-		let cancelled = false
-		const t = setTimeout(async () => {
-			const owner = await findSkuOwner(sku, productId)
-			const suggestion = owner ? await suggestFreeSku(name, color, productId) : null
-			if (!cancelled) setCheck({ prefix: sku, owner, suggestion })
-		}, 400)
-		return () => {
-			cancelled = true
-			clearTimeout(t)
-		}
-	}, [checkable, sku, name, color, productId])
-	const result = checkable && check?.prefix === sku ? check : null
+	const nickname = skuNickname(value.characterName)
 
 	return (
 		<SectionCard title="ข้อมูลชุด" subtitle="ชุดนี้คือตัวละครไหน ใช้แสดงในหน้าลูกค้า ค้นหา และตั้งรหัสอ้างอิงให้อัตโนมัติ">
@@ -160,46 +131,32 @@ export default function GeneralInfoCard({ value, onChange, productId, originalSk
 						<RequiredMark />
 					</p>
 
-					{keepingLegacy ? (
-						<div className="mt-1.5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-300 bg-[#FAFAF9] px-4 py-3">
-							<p className="text-sm text-[#2E2E2E]">
-								<span className="font-mono font-semibold">{sku}</span>
-								<span className="ml-2 text-xs text-[#6E6E6E]">รูปแบบเดิม ใช้ต่อได้</span>
-							</p>
-							<button
-								type="button"
-								onClick={() => {
-									setNameAuto(false)
-									setColorAuto(false)
-									set('skuPrefix', composeSkuPrefix(normalizeSkuName(sku), autoColor))
-								}}
-								className="rounded-full border border-[#2E2E2E] bg-white px-3 py-1 text-xs font-semibold text-[#2E2E2E] hover:bg-[#F4F4F4]"
-							>
-								เปลี่ยนเป็นรูปแบบใหม่
-							</button>
+					{locked ? (
+						<div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-gray-300 bg-[#FAFAF9] px-4 py-3">
+							<LockSimpleIcon size={16} className="text-[#6E6E6E]" aria-hidden />
+							<span className="font-mono text-base font-semibold text-[#2E2E2E]">{sku}</span>
+							{nickname && <span className="font-mono text-sm text-[#6E6E6E]">{nickname}</span>}
+							<span className="text-xs text-[#6E6E6E]">
+								{isLegacySkuPrefix(sku) || !/^(CP|FC|PS)-\d/.test(sku) ? 'รหัสรูปแบบเดิม · ' : ''}
+								ล็อกไว้ เพราะป้ายติดชุดจริงแล้ว
+							</span>
 						</div>
 					) : (
-						<div className="mt-1.5 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3">
-							<FormField
-								id="skuName"
-								label={`ชื่อย่อ (${SKU_NAME_MIN}–${SKU_NAME_MAX} ตัว A–Z, 0–9)`}
-								placeholder="เช่น GANYU"
-								value={name}
-								// พิมพ์เล็กแปลงเป็นใหญ่ ตัดภาษาไทย/ขีด/ช่องว่าง ไม่เกิน 6 ตัว (รวมตอนวางข้อความ)
-								onChange={(event) => {
-									setNameAuto(false)
-									set('skuPrefix', composeSkuPrefix(normalizeSkuName(event.target.value), color))
-								}}
-								hint={nameAuto && autoName ? 'เติมจากชื่อตัวละครให้อัตโนมัติ' : undefined}
-								required
-							/>
+						<div className="mt-1.5 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+							<div>
+								<p className="mb-1.5 text-sm text-gray-700">รหัสที่ระบบจะออกให้</p>
+								<div className="flex min-h-[46px] flex-wrap items-center gap-x-3 rounded-xl border border-gray-300 bg-[#FAFAF9] px-4 py-2">
+									<span className="font-mono text-base font-semibold text-[#2E2E2E]">{sku}</span>
+									{nickname && <span className="font-mono text-sm text-[#6E6E6E]">{nickname}</span>}
+								</div>
+							</div>
 							<FormSelect
 								id="skuColor"
 								label="สีหลักของชุด"
 								value={color}
 								onChange={(event) => {
 									setColorAuto(false)
-									set('skuPrefix', composeSkuPrefix(name, event.target.value))
+									set('skuPrefix', draftSkuPrefix(value.costumeCategory, event.target.value))
 								}}
 								required
 							>
@@ -213,78 +170,16 @@ export default function GeneralInfoCard({ value, onChange, productId, originalSk
 						</div>
 					)}
 
-					<SkuStatus
-						sku={sku}
-						formatError={formatError}
-						checkable={checkable}
-						result={result}
-						onUseSuggestion={(s) => {
-							setNameAuto(false)
-							setColorAuto(false)
-							set('skuPrefix', s)
-						}}
-					/>
+					{!locked && (
+						<p className="mt-1.5 text-xs text-[#6E6E6E]">
+							{SKU_NUMBER_PLACEHOLDER} คือเลขรันที่ระบบออกให้ตอนบันทึก · หมวดตามหมวดหมู่สินค้า
+							{nickname ? ' · ชื่อย่อจากชื่อตัวละคร แสดงคู่กับรหัส' : ''} · ป้ายชุดจริงจะเป็น{' '}
+							<span className="font-mono font-semibold text-[#2E2E2E]">{previewItemCode(sku)}</span>
+						</p>
+					)}
 				</fieldset>
 			</div>
 		</SectionCard>
 	)
 }
 
-// บรรทัดสถานะใต้รหัส: รูปแบบผิด → กำลังเช็ก → ซ้ำ (พร้อมรหัสที่ว่าง) → ใช้ได้ + ตัวอย่างป้าย
-function SkuStatus({
-	sku,
-	formatError,
-	checkable,
-	result,
-	onUseSuggestion,
-}: {
-	sku: string
-	formatError: string | null
-	checkable: boolean
-	result: SkuCheck | null
-	onUseSuggestion: (sku: string) => void
-}) {
-	const preview = <span className="font-mono font-semibold text-[#2E2E2E]">{previewItemCode(sku)}</span>
-
-	if (formatError) {
-		return (
-			<p role="alert" className="mt-1.5 text-xs text-[#B42318]">
-				{formatError}
-			</p>
-		)
-	}
-	if (result?.owner) {
-		return (
-			<div role="alert" className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#B42318]">
-				<WarningCircleIcon size={14} weight="fill" className="flex-shrink-0" aria-hidden />
-				<span>
-					<span className="font-mono font-semibold">{sku}</span> ซ้ำกับชุด “{result.owner.name}”
-				</span>
-				{result.suggestion ? (
-					<button
-						type="button"
-						onClick={() => onUseSuggestion(result.suggestion!)}
-						className="rounded-full border border-[#2E2E2E] bg-white px-2.5 py-0.5 font-semibold text-[#2E2E2E] hover:bg-[#F4F4F4]"
-					>
-						ใช้ <span className="font-mono">{result.suggestion}</span> แทน
-					</button>
-				) : (
-					<span>เปลี่ยนชื่อย่อเป็นชื่ออื่น</span>
-				)}
-			</div>
-		)
-	}
-	return (
-		<p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-[#6E6E6E]">
-			{checkable && !result ? (
-				<span>กำลังตรวจรหัสซ้ำ…</span>
-			) : result ? (
-				<span className="inline-flex items-center gap-1 font-semibold text-[#1B6B3A]">
-					<CheckCircleIcon size={14} weight="fill" aria-hidden />
-					ใช้รหัสนี้ได้
-				</span>
-			) : null}
-			<span>ป้ายชุดจริงจะเป็น {preview}</span>
-		</p>
-	)
-}

@@ -23,7 +23,6 @@ import { PageHeader, secondaryButtonClass } from '@/app/components/admin/ui'
 import { EMPTY_FORM_DATA, type CostumeFormData } from '@/app/components/admin/costume-form/types'
 import { fetchCostumeForEdit } from '@/utils/fetchCostumeForEdit'
 import { saveInclusionPrices } from '@/utils/saveInclusionPrices'
-import { retagItemCodes } from '@/utils/skuPrefix'
 import { saveSizeDetails } from '@/utils/sizeDefaults'
 
 // แก้ไขชุดเดิม — ใช้การ์ดฟอร์มชุดเดียวกับหน้า "เพิ่มชุดใหม่" ทั้งหมด ต่างกันแค่:
@@ -35,9 +34,9 @@ function translateSaveError(message: string) {
   if (message.includes('NOT_ADMIN')) return 'บัญชีนี้ไม่มีสิทธิ์แอดมิน'
   if (message.includes('PRODUCT_NOT_FOUND')) return 'ไม่พบชุดนี้ในระบบแล้ว อาจถูกลบไปก่อนหน้านี้'
   if (message.includes('NAME_REQUIRED')) return 'กรุณากรอกชื่อชุด'
-  if (message.includes('SKU_PREFIX_REQUIRED')) return 'กรุณากรอกรหัสอ้างอิงชุด'
+  if (message.includes('SKU_PREFIX_REQUIRED')) return 'ยังไม่มีรหัสอ้างอิงชุด ลองกดบันทึกอีกครั้ง'
   if (message.includes('products_sku_prefix_format')) {
-    return 'รหัสอ้างอิงชุดต้องเป็น ชื่อย่อ (A–Z, 0–9 ยาว 2–6 ตัว) ตามด้วยสี เช่น GANYU-BLUE'
+    return 'รหัสอ้างอิงชุดไม่ถูกต้อง (ต้องเป็น หมวด-เลขรัน-สี เช่น CP-0042-BLACK) ลองเลือกหมวดหมู่และสีใหม่'
   }
   if (message.includes('AT_LEAST_ONE_VARIANT')) return 'กรุณาเลือกอย่างน้อย 1 ไซส์'
   if (message.includes('foreign key') || message.includes('23503')) {
@@ -47,7 +46,7 @@ function translateSaveError(message: string) {
     return 'มีรหัสชุดจริงซ้ำกับที่มีอยู่แล้วในระบบ กรุณาแก้รหัสในส่วนไซส์และสต็อก'
   }
   if (message.includes('duplicate key') && message.includes('sku_prefix')) {
-    return 'รหัสอ้างอิงชุด (SKU Prefix) นี้ถูกใช้แล้ว กรุณาตั้งชื่ออื่น'
+    return 'รหัสอ้างอิงชุดซ้ำกับชุดอื่น ลองกดบันทึกอีกครั้ง ระบบจะออกเลขใหม่ให้'
   }
   return message
 }
@@ -268,16 +267,9 @@ export default function EditCostumePage() {
             <FormSection id="info" required error={errorOf('info')}>
               <GeneralInfoCard
                 value={formData.basicInfo}
-                productId={productId}
+                // รหัสอ้างอิงล็อกไว้ (ป้ายติดชุดจริงแล้ว) จึงไม่ต้องตามเปลี่ยนรหัสชุดจริง
                 originalSku={originalSku}
-                // เปลี่ยนรหัสอ้างอิง → เปลี่ยนตามเฉพาะชุดที่เพิ่งเพิ่ม (ชุดที่บันทึกแล้วติดป้ายไปแล้ว)
-                onChange={(basicInfo) =>
-                  setFormData((f) => ({
-                    ...f,
-                    basicInfo,
-                    items: retagItemCodes(f.items, f.basicInfo.skuPrefix, basicInfo.skuPrefix, (i) => !originalItemIds.has(i.id)),
-                  }))
-                }
+                onChange={(basicInfo) => setFormData((f) => ({ ...f, basicInfo }))}
               />
             </FormSection>
             <FormSection id="images" required error={errorOf('images')}>

@@ -172,10 +172,7 @@
   cursor: not-allowed;
 }
 
-::selection {
-  background: var(--color-selected);
-  color: var(--color-on-selected);
-}
+/* ไฮไลต์ตอนลากคลุมข้อความ: ใช้ค่าของเบราว์เซอร์ (ไม่ตั้ง ::selection) ให้ผู้ใช้คุ้นตา */
 
 /* เลื่อนได้ (ล้อเมาส์/นิ้ว) แต่ไม่แสดงแถบ scroll — ใช้กับแถบรูปย่อยที่มีปุ่มเลื่อนรูปอยู่แล้ว */
 .no-scrollbar {

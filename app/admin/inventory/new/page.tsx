@@ -18,7 +18,7 @@ import { DEFAULT_DEPOSIT_RETURN_HOURS } from '@/utils/customer/bookingSettings'
 import { saveProductPricing, usePricingConfig, variantDepositOf } from '@/utils/rentalTiers'
 import { EMPTY_FORM_DATA, type CostumeFormData } from '@/app/components/admin/costume-form/types'
 import { findProductIdBySku, isPieceOpen, saveInclusionPrices } from '@/utils/saveInclusionPrices'
-import { retagItemCodes } from '@/utils/skuPrefix'
+import { finalizeSkuPrefix, reserveSkuNumber, retagItemCodes } from '@/utils/skuPrefix'
 import { saveSizeDetails } from '@/utils/sizeDefaults'
 
 // หน้าเดียวจบ: คอลัมน์เดียวเรียงตามลำดับการกรอก (ข้อมูลชุด → รูป → ไซส์ → ราคา → ของในชุด → แท็ก)
@@ -26,16 +26,16 @@ import { saveSizeDetails } from '@/utils/sizeDefaults'
 function translateSaveError(message: string) {
   if (message.includes('NOT_ADMIN')) return 'บัญชีนี้ไม่มีสิทธิ์แอดมิน'
   if (message.includes('NAME_REQUIRED')) return 'กรุณากรอกชื่อชุด'
-  if (message.includes('SKU_PREFIX_REQUIRED')) return 'กรุณากรอกรหัสอ้างอิงชุด'
+  if (message.includes('SKU_PREFIX_REQUIRED')) return 'ยังไม่มีรหัสอ้างอิงชุด ลองกดบันทึกอีกครั้ง'
   if (message.includes('products_sku_prefix_format')) {
-    return 'รหัสอ้างอิงชุดต้องเป็น ชื่อย่อ (A–Z, 0–9 ยาว 2–6 ตัว) ตามด้วยสี เช่น GANYU-BLUE'
+    return 'รหัสอ้างอิงชุดไม่ถูกต้อง (ต้องเป็น หมวด-เลขรัน-สี เช่น CP-0042-BLACK) ลองเลือกหมวดหมู่และสีใหม่'
   }
   if (message.includes('AT_LEAST_ONE_VARIANT')) return 'กรุณาเลือกอย่างน้อย 1 ไซส์'
   if (message.includes('duplicate key') && message.includes('item_code')) {
     return 'มีรหัสชุดจริงซ้ำกับที่มีอยู่แล้วในระบบ กรุณาแก้รหัสในส่วนไซส์และสต็อก'
   }
   if (message.includes('duplicate key') && message.includes('sku_prefix')) {
-    return 'รหัสอ้างอิงชุด (SKU Prefix) นี้ถูกใช้แล้ว กรุณาตั้งชื่ออื่น'
+    return 'รหัสอ้างอิงชุดซ้ำกับชุดอื่น ลองกดบันทึกอีกครั้ง ระบบจะออกเลขใหม่ให้'
   }
   return message
 }
@@ -72,7 +72,18 @@ export default function NewCostumePage() {
 
     setSaving(true)
 
-    const { basicInfo, coverImage, images, inclusions, variants, items } = formData
+    const { basicInfo: draftInfo, coverImage, images, inclusions, variants, items: draftItems } = formData
+
+    // ขอเลขรันจากฐานข้อมูล (ไม่ซ้ำแน่นอน) แล้วใส่แทน XXXX · บันทึกไม่สำเร็จ เลขนี้จะข้ามไป ไม่เป็นไร
+    const { n, error: reserveError } = await reserveSkuNumber()
+    if (n === null) {
+      setSaving(false)
+      setSaveError(translateSaveError(reserveError ?? 'ขอเลขรันของรหัสไม่สำเร็จ'))
+      return
+    }
+    const skuPrefix = finalizeSkuPrefix(draftInfo.skuPrefix, n)
+    const basicInfo = { ...draftInfo, skuPrefix }
+    const items = retagItemCodes(draftItems, draftInfo.skuPrefix, skuPrefix)
 
     const payload = {
       p_product: {
