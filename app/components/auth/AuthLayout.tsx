@@ -26,7 +26,7 @@ export default function AuthLayout({ title, subtitle, children }: AuthLayoutProp
 
         <section className="w-full">
           <header className="mb-8">
-            <h1 className="text-[40px] font-extrabold leading-tight text-[#E5457F]">{title}</h1>
+            <h1 className="text-[40px] font-extrabold leading-tight text-brand">{title}</h1>
             <p className="mt-2 text-base text-[#263544]/70">{subtitle}</p>
           </header>
           {children}

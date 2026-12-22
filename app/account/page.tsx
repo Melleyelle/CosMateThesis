@@ -19,6 +19,7 @@ import {
 } from '@phosphor-icons/react'
 import { createClient } from '@/utils/client'
 import CustomerLayout from '@/app/components/customer/CustomerLayout'
+import ThaiAddressFields from '@/app/components/customer/ThaiAddressFields'
 import { useNameParts } from '@/utils/customer/useNameParts'
 import {
   AVATAR_MAX_SIZE,
@@ -579,36 +580,12 @@ export default function AccountPage() {
                     <input value={draftAddress.line} onChange={(e) => setDraftAddress({ ...draftAddress, line: e.target.value })} className={inputClass} />
                   </Row>
                   <div className="grid gap-5 sm:grid-cols-2">
-                    <Row label="ตำบล/แขวง">
-                      <input
-                        value={draftAddress.subdistrict}
-                        onChange={(e) => setDraftAddress({ ...draftAddress, subdistrict: e.target.value })}
-                        className={inputClass}
-                      />
-                    </Row>
-                    <Row label="อำเภอ/เขต">
-                      <input
-                        value={draftAddress.district}
-                        onChange={(e) => setDraftAddress({ ...draftAddress, district: e.target.value })}
-                        className={inputClass}
-                      />
-                    </Row>
-                    <Row label="จังหวัด">
-                      <input
-                        value={draftAddress.province}
-                        onChange={(e) => setDraftAddress({ ...draftAddress, province: e.target.value })}
-                        className={inputClass}
-                      />
-                    </Row>
-                    <Row label="รหัสไปรษณีย์">
-                      <input
-                        inputMode="numeric"
-                        maxLength={5}
-                        value={draftAddress.postalCode}
-                        onChange={(e) => setDraftAddress({ ...draftAddress, postalCode: onlyDigits(e.target.value) })}
-                        className={inputClass}
-                      />
-                    </Row>
+                    <ThaiAddressFields
+                      value={draftAddress}
+                      onChange={(patch) => setDraftAddress((a) => ({ ...a, ...patch }))}
+                      inputClass={inputClass}
+                      field={(label, control) => <Row label={label}>{control}</Row>}
+                    />
                   </div>
                   <div className="pt-2">{formActions(saveEditing, cancelEditing)}</div>
                 </div>

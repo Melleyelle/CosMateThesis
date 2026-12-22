@@ -1,18 +1,15 @@
 'use client'
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
-  CheckIcon,
   HeartIcon,
-  ListIcon,
   ReceiptIcon,
   ShoppingBagIcon,
   SignOutIcon,
   StorefrontIcon,
   UserIcon,
-  XIcon,
 } from '@phosphor-icons/react'
 import { createClient } from '@/utils/client'
 import { useCart } from '@/utils/customer/cart'
@@ -92,6 +89,20 @@ export default function CustomerNavbar() {
     return () => window.removeEventListener(AVATAR_CHANGE_EVENT, onAvatarChange)
   }, [])
 
+  // เมนูมือถือเปิด → ล็อกการเลื่อนหน้าด้านหลัง · ขยายจอถึง md (เมนูหลักโผล่บนแถบ) → ปิดเมนูให้เอง
+  useEffect(() => {
+    if (!navOpen) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const mq = window.matchMedia('(min-width: 768px)')
+    const onChange = (e: MediaQueryListEvent) => e.matches && setNavOpen(false)
+    mq.addEventListener('change', onChange)
+    return () => {
+      document.body.style.overflow = prev
+      mq.removeEventListener('change', onChange)
+    }
+  }, [navOpen])
+
   useEffect(() => {
     if (!menuOpen) return
     const onClick = (e: MouseEvent) => {
@@ -120,13 +131,19 @@ export default function CustomerNavbar() {
 
   return (
     // ตัวละครบนแบนเนอร์หน้าแรกล้นขึ้นมาทับขอบ navbar ด้วย z-50 → ตอนเปิดเมนูโปรไฟล์ยก header ขึ้นเหนือรูป ไม่ให้เมนูโดนบัง
-    <header className={`sticky top-0 ${menuOpen ? 'z-[60]' : 'z-40'} bg-white/95 backdrop-blur`}>
+    // เปิดเมนูมือถือ → header เป็นพื้นขาวทึบต่อเนื่องกับแผงเมนูที่ทับเนื้อหาด้านล่าง
+    // (backdrop-filter ซ้อนกันไม่ได้ แผงจึงเบลอเองไม่ได้ ต้องใช้พื้นทึบทั้งคู่)
+    <header
+      className={`sticky top-0 ${menuOpen || navOpen ? 'z-[60]' : 'z-40'} transition-colors duration-300 ${
+        navOpen ? 'bg-surface' : 'bg-white/60 backdrop-blur-2xl backdrop-saturate-150'
+      }`}
+    >
       <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-4 sm:px-6">
         <Link href="/" aria-label="CosMate หน้าหลัก" className="flex-shrink-0">
           <CosMateLogo size="responsive" />
         </Link>
 
-        <nav className="hidden flex-1 items-center justify-center gap-8 md:flex">
+        <nav className="hidden flex-1 items-center justify-center gap-2 md:flex">
           {NAV_LINKS.map((link) => {
             const active = isActive(link.href)
             return (
@@ -134,13 +151,12 @@ export default function CustomerNavbar() {
                 key={link.href}
                 href={link.href}
                 aria-current={active ? 'page' : undefined}
-                // v4 แท็บ/เมนู: ปกติ muted · ชี้ ink · เลือกแล้ว ink หนา 700 + เส้นใต้ม่วง 3px (ไม่ใช้กติกาเงา)
-                className={`focus-ring relative rounded-sm py-1 text-base transition-colors ${
-                  active ? 'font-bold text-ink' : 'font-medium text-muted hover:text-ink'
+                // แท็บ/เมนู: ปกติ muted · ชี้ ink + พื้นจาง · เลือกแล้วเป็นแคปซูลดำ ตัวขาวหนา
+                className={`focus-ring rounded-full px-5 py-2 text-base transition-colors ${
+                  active ? 'bg-ink font-bold text-white' : 'font-medium text-muted hover:bg-ink/5 hover:text-ink'
                 }`}
               >
                 {link.label}
-                {active && <span className="absolute inset-x-0 -bottom-1.5 h-[3px] rounded-full bg-brand" aria-hidden />}
               </Link>
             )
           })}
@@ -210,8 +226,8 @@ export default function CustomerNavbar() {
           ) : (
             <Link
               href={`/login?next=${encodeURIComponent(pathname)}`}
-              // v4: "เข้าสู่ระบบ" เป็นปุ่มดำ
-              className="lift focus-ring ml-1 inline-flex h-11 items-center whitespace-nowrap rounded-full border-[1.5px] border-ink bg-ink px-3 text-base font-semibold text-white sm:px-4"
+              // "เข้าสู่ระบบ" เป็นปุ่มขาวขอบดำ — ไม่ให้ชนกับแคปซูลดำของเมนูที่เลือกอยู่
+              className="lift focus-ring ml-1 inline-flex h-11 items-center whitespace-nowrap rounded-full border-[1.5px] border-ink bg-surface px-3 text-base font-semibold text-ink sm:px-4"
             >
               เข้าสู่ระบบ
             </Link>
@@ -229,35 +245,44 @@ export default function CustomerNavbar() {
             aria-controls="mobile-nav"
             className={`${iconButton} md:hidden`}
           >
-            {navOpen ? <XIcon size={24} /> : <ListIcon size={24} />}
+            <span className="burger" data-open={navOpen} aria-hidden>
+              <span />
+              <span />
+            </span>
           </button>
         </div>
       </div>
 
       {/* เมนูหลักบนมือถือ */}
-      {navOpen && (
-        <nav id="mobile-nav" className="border-t border-[#E5E5E5] bg-surface px-4 pb-4 pt-2 md:hidden">
-          <ul className="space-y-1">
-            {NAV_LINKS.map((link) => {
+      {/* แสดงไว้ตลอดเพื่อให้มี motion ตอนเปิด/ปิด · ปิดอยู่ = inert กดหรือ tab เข้าไม่ได้ */}
+      <nav
+        id="mobile-nav"
+        className="nav-panel absolute inset-x-0 top-full md:hidden"
+        data-open={navOpen}
+        inert={!navOpen}
+      >
+        <div>
+          <ul className="h-dvh bg-surface px-6 pb-8 pt-2">
+            {NAV_LINKS.map((link, i) => {
               const active = isActive(link.href)
               return (
-                <li key={link.href}>
+                <li key={link.href} className="nav-item" style={{ '--i': i } as CSSProperties}>
                   <Link
                     href={link.href}
                     aria-current={active ? 'page' : undefined}
-                    className={`focus-ring flex items-center justify-between rounded-xl px-4 py-3 text-base ${
-                      active ? 'bg-selected font-bold text-on-selected' : 'font-medium text-ink hover:bg-sunken'
+                    className={`focus-ring flex items-center gap-3 rounded-md py-2.5 text-xl leading-tight transition-colors ${
+                      active ? 'font-bold text-brand' : 'font-medium text-muted hover:text-ink'
                     }`}
                   >
                     {link.label}
-                    {active && <CheckIcon size={18} weight="bold" aria-hidden />}
+                    {active && <span className="h-1.5 w-1.5 rounded-full bg-brand" aria-hidden />}
                   </Link>
                 </li>
               )
             })}
           </ul>
-        </nav>
-      )}
+        </div>
+      </nav>
     </header>
   )
 }

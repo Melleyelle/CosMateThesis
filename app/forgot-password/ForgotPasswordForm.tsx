@@ -90,7 +90,7 @@ export default function ForgotPasswordForm({ initialEmail }: { initialEmail: str
             </button>
           </div>
           <p className="text-center text-base text-gray-500">
-            <Link href="/login" className="text-[#E5457F] underline">
+            <Link href="/login" className="text-brand-strong underline">
               กลับไปหน้าเข้าสู่ระบบ
             </Link>
           </p>
@@ -126,7 +126,7 @@ export default function ForgotPasswordForm({ initialEmail }: { initialEmail: str
 
           <p className="text-center text-base text-gray-500">
             นึกออกแล้ว?{' '}
-            <Link href="/login" className="text-[#E5457F] underline">
+            <Link href="/login" className="text-brand-strong underline">
               เข้าสู่ระบบ
             </Link>
           </p>

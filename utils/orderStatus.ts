@@ -27,16 +27,16 @@ export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
 }
 
 export const ORDER_STATUS_BADGE: Record<OrderStatus, string> = {
-  pending_payment: 'bg-[#FFF3B0] text-[#263544]',
-  manual_review: 'bg-[#EDE6FA] text-[#263544]',
-  paid: 'bg-[#FDE3EE] text-[#E5457F]',
-  shipped: 'bg-[#263544] text-white',
-  active: 'bg-[#263544] text-white',
-  returned: 'bg-[#EDE6FA] text-[#263544]',
-  inspecting: 'bg-[#EDE6FA] text-[#263544]',
-  completed: 'bg-[#E5457F] text-white',
-  expired: 'bg-gray-100 text-gray-500',
-  cancelled: 'bg-gray-100 text-gray-500',
+  pending_payment: 'bg-warning-subtle text-ink',
+  manual_review: 'bg-brand-tint text-ink',
+  paid: 'bg-brand-tint text-brand-strong',
+  shipped: 'bg-ink text-white',
+  active: 'bg-ink text-white',
+  returned: 'bg-brand-tint text-ink',
+  inspecting: 'bg-brand-tint text-ink',
+  completed: 'bg-brand-strong text-white',
+  expired: 'bg-sunken text-muted',
+  cancelled: 'bg-sunken text-muted',
 }
 
 // ขั้นตอนที่ลูกค้าเห็นบนหน้าออเดอร์ (returned กับ inspecting รวมเป็นขั้นเดียว)

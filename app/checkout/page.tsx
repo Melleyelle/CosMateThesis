@@ -14,6 +14,8 @@ import {
   WarningCircleIcon,
 } from '@phosphor-icons/react'
 import CustomerLayout from '@/app/components/customer/CustomerLayout'
+import ThaiAddressFields from '@/app/components/customer/ThaiAddressFields'
+import ContractDialog from '@/app/components/customer/ContractDialog'
 import { createClient } from '@/utils/client'
 import { cartKeyOf, decodeCheckoutItems, parseDelivery, removeFromCart, sameOrderRound, type CartKey } from '@/utils/customer/cart'
 import { fetchPieces, priceLine, type PieceInfo } from '@/utils/customer/pieces'
@@ -121,6 +123,7 @@ function CheckoutInner() {
   // ค่าเช่า/มัดจำตามชุดจริงตัวที่จะได้ (Step 25) ตามลำดับ requested · null = ใช้ราคาเริ่มต้นของไซส์
   const [quotes, setQuotes] = useState<(LineQuote | null)[] | null>(null)
   const [accepted, setAccepted] = useState(false)
+  const [contractOpen, setContractOpen] = useState(false)
 
   const [sectionError, setSectionError] = useState<{ address?: string; refund?: string }>({})
   const [submitting, setSubmitting] = useState(false)
@@ -580,38 +583,12 @@ function CheckoutInner() {
                         className={inputClass}
                       />
                     </Field>
-                    <Field label="ตำบล/แขวง">
-                      <input
-                        value={address.subdistrict}
-                        onChange={(e) => setAddress({ ...address, subdistrict: e.target.value })}
-                        className={inputClass}
-                      />
-                    </Field>
-                    <Field label="อำเภอ/เขต">
-                      <input
-                        value={address.district}
-                        onChange={(e) => setAddress({ ...address, district: e.target.value })}
-                        className={inputClass}
-                      />
-                    </Field>
-                    <Field label="จังหวัด">
-                      <input
-                        value={address.province}
-                        onChange={(e) => setAddress({ ...address, province: e.target.value })}
-                        autoComplete="address-level1"
-                        className={inputClass}
-                      />
-                    </Field>
-                    <Field label="รหัสไปรษณีย์">
-                      <input
-                        inputMode="numeric"
-                        maxLength={5}
-                        value={address.postalCode}
-                        onChange={(e) => setAddress({ ...address, postalCode: onlyDigits(e.target.value) })}
-                        autoComplete="postal-code"
-                        className={inputClass}
-                      />
-                    </Field>
+                    <ThaiAddressFields
+                      value={address}
+                      onChange={(patch) => setAddress((a) => ({ ...a, ...patch }))}
+                      inputClass={inputClass}
+                      field={(label, control) => <Field label={label}>{control}</Field>}
+                    />
                     <label className="flex cursor-pointer items-center gap-2 text-base text-ink sm:col-span-2">
                       <input
                         type="checkbox"
@@ -974,13 +951,25 @@ function CheckoutInner() {
               {hasRental && (
                 <>
                   {' '}และ
-                  <Link href="/contract" target="_blank" className="font-semibold text-brand-strong underline">
+                  {/* ปุ่มใน <label> ไม่ทำให้ติ๊ก checkbox (เป็น interactive content) · ป๊อปอัปอยู่นอก label */}
+                  <button
+                    type="button"
+                    onClick={() => setContractOpen(true)}
+                    className="focus-ring rounded-sm font-semibold text-brand-strong underline"
+                  >
                     สัญญาเช่าชุด
-                  </Link>
+                  </button>
                 </>
               )}
             </span>
           </label>
+          {hasRental && (
+            <ContractDialog
+              open={contractOpen}
+              onClose={() => setContractOpen(false)}
+              onAccept={() => setAccepted(true)}
+            />
+          )}
 
           {/* Step 50 · ผู้โอน = ผู้เช่า */}
           <p className="mt-4 flex gap-2 rounded-xl border border-line-subtle px-3 py-2.5 text-base leading-relaxed text-secondary">

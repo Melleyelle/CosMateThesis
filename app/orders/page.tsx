@@ -50,17 +50,17 @@ export default function MyOrdersPage() {
     <CustomerLayout>
       {/* design v2 (design-system.md): เส้น 1px · เงาแข็งเฉพาะตอน hover (.lift) */}
       <div className="theme-v2">
-      <h1 className="text-2xl font-bold text-[#263544]">ออเดอร์ของฉัน</h1>
-      <p className="mb-6 text-base text-[#263544]/60">ติดตามสถานะการเช่า การจัดส่ง และการคืนชุด</p>
+      <h1 className="text-2xl font-bold text-ink">ออเดอร์ของฉัน</h1>
+      <p className="mb-6 text-base text-muted">ติดตามสถานะการเช่า การจัดส่ง และการคืนชุด</p>
 
       {pendingCount > 0 && (
-        <p className="mb-4 rounded-card border border-line bg-[#FFF3B0] px-4 py-3 text-base text-[#263544]">
+        <p className="mb-4 rounded-card border border-line bg-warning-subtle px-4 py-3 text-base text-ink">
           มี {pendingCount} ออเดอร์ที่ยังไม่ได้ชำระเงิน กดเข้าไปเพื่อชำระหรือยกเลิกได้เลย
         </p>
       )}
 
       {toReviewCount > 0 && (
-        <p className="mb-4 flex items-center gap-2 rounded-card border border-line bg-[#FDE3EE] px-4 py-3 text-base text-[#263544]">
+        <p className="mb-4 flex items-center gap-2 rounded-card border border-line bg-brand-tint px-4 py-3 text-base text-ink">
           <StarIcon size={18} weight="fill" className="flex-shrink-0 text-[#F5B400]" />
           มี {toReviewCount} ออเดอร์ที่จบการเช่าแล้ว รอคุณรีวิวอยู่
         </p>
@@ -69,7 +69,7 @@ export default function MyOrdersPage() {
       {loading && (
         <div className="space-y-3">
           {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="h-28 animate-pulse rounded-2xl bg-gray-100" />
+            <div key={i} className="h-28 animate-pulse rounded-2xl bg-sunken" />
           ))}
         </div>
       )}
@@ -85,7 +85,7 @@ export default function MyOrdersPage() {
         <EmptyState
           title="ยังไม่มีออเดอร์"
           action={
-            <Link href="/costumes" className="font-semibold text-[#E5457F] hover:underline">
+            <Link href="/costumes" className="font-semibold text-brand-strong hover:underline">
               เริ่มเลือกชุดกันเลย
             </Link>
           }
@@ -105,29 +105,29 @@ export default function MyOrdersPage() {
                   href={`/orders/${order.id}`}
                   className="lift focus-ring flex items-center gap-4 rounded-card border border-line bg-white p-4"
                 >
-                  <div className="h-20 w-16 flex-shrink-0 overflow-hidden rounded-xl bg-[#FDE3EE]">
+                  <div className="h-20 w-16 flex-shrink-0 overflow-hidden rounded-xl bg-brand-tint">
                     {first?.coverImageUrl || firstGoods?.imageUrl ? (
                       <img src={first?.coverImageUrl ?? firstGoods?.imageUrl ?? ''} alt="" className="h-full w-full object-cover" />
                     ) : (
-                      <div className="flex h-full items-center justify-center text-[#E5457F]/40">
+                      <div className="flex h-full items-center justify-center text-brand/40">
                         <ImageIcon size={22} />
                       </div>
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-base font-bold text-[#263544]">{order.orderNumber}</span>
+                      <span className="font-mono text-base font-bold text-ink">{order.orderNumber}</span>
                       <span className={`rounded-full px-2.5 py-0.5 text-sm font-semibold ${ORDER_STATUS_BADGE[order.status]}`}>
                         {ORDER_STATUS_LABEL[order.status]}
                       </span>
                       {needsReview(order) && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-line bg-[#FFF3B0] px-2.5 py-0.5 text-sm font-semibold text-[#263544]">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-line bg-warning-subtle px-2.5 py-0.5 text-sm font-semibold text-ink">
                           <StarIcon size={12} weight="fill" className="text-[#F5B400]" />
                           รอรีวิว
                         </span>
                       )}
                     </div>
-                    <p className="mt-1 truncate text-base text-[#263544]">
+                    <p className="mt-1 truncate text-base text-ink">
                       {first
                         ? `${first.productName}${first.size ? ` · ไซส์ ${first.size}` : ''}`
                         : firstGoods
@@ -138,12 +138,12 @@ export default function MyOrdersPage() {
                       {!first && goodsCount > 1 && ` และอีก ${goodsCount - 1} รายการ`}
                     </p>
                     {first && (
-                      <p className="text-base text-[#263544]/60">ใช้งาน {formatThaiDateWithWeekday(first.startDate)}</p>
+                      <p className="text-base text-muted">ใช้งาน {formatThaiDateWithWeekday(first.startDate)}</p>
                     )}
                   </div>
                   <div className="text-right">
                     <p className="font-bold text-brand">{formatBaht(order.grandTotal)}</p>
-                    <CaretRightIcon size={18} className="ml-auto mt-1 text-[#263544]/40" />
+                    <CaretRightIcon size={18} className="ml-auto mt-1 text-muted" />
                   </div>
                 </Link>
               </li>

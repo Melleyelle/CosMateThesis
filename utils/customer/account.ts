@@ -1,5 +1,6 @@
 import { createClient } from '@/utils/client'
 import { translateRpcError } from '@/utils/bookingErrors'
+import { thaiAddressProblem } from '@/utils/customer/thaiAddress'
 
 // ข้อมูล "บัญชีของฉัน": โปรไฟล์ + ที่อยู่หลัก + บัญชีธนาคารรับเงินคืน (ถาวร ใช้เติมหน้าชำระเงินอัตโนมัติ)
 
@@ -105,7 +106,7 @@ export function addressProblem(a: Address): string | null {
   if (!hasLastName(a.name)) return 'กรอกนามสกุลผู้รับ'
   if (!/^0\d{8,9}$/.test(a.phone)) return 'เบอร์โทรต้องเป็นตัวเลข 9–10 หลัก ขึ้นต้นด้วย 0'
   if (!/^\d{5}$/.test(a.postalCode)) return 'รหัสไปรษณีย์ต้องเป็นตัวเลข 5 หลัก'
-  return null
+  return thaiAddressProblem(a) // จังหวัด/อำเภอ/ตำบล/รหัสไปรษณีย์ต้องเข้ากัน
 }
 
 // รับเองที่ร้าน: ต้องการแค่ชื่อและเบอร์ผู้ติดต่อ

@@ -8,6 +8,7 @@ import { useParams } from 'next/navigation'
 import {
   ArrowLeftIcon,
   ArrowUUpLeftIcon,
+  CaretDownIcon,
   CheckIcon,
   HourglassIcon,
   ImageIcon,
@@ -171,7 +172,7 @@ export default function OrderPage() {
   if (loading) {
     return (
       <CustomerLayout>
-        <div className="h-96 animate-pulse rounded-3xl bg-gray-100" />
+        <div className="h-96 animate-pulse rounded-3xl bg-sunken" />
       </CustomerLayout>
     )
   }
@@ -179,9 +180,9 @@ export default function OrderPage() {
   if (loadError || !order) {
     return (
       <CustomerLayout>
-        <div className="rounded-3xl bg-[#F7F7F8] px-6 py-16 text-center">
-          <p className="text-[#263544]/60">{loadError}</p>
-          <Link href="/orders" className="mt-4 inline-block font-semibold text-[#E5457F] hover:underline">
+        <div className="rounded-3xl bg-canvas px-6 py-16 text-center">
+          <p className="text-muted">{loadError}</p>
+          <Link href="/orders" className="mt-4 inline-block font-semibold text-brand-strong hover:underline">
             ไปที่ออเดอร์ของฉัน
           </Link>
         </div>
@@ -197,7 +198,7 @@ export default function OrderPage() {
       <div className="theme-v2">
       <Link
         href="/orders"
-        className="mb-4 inline-flex items-center gap-1 text-base font-medium text-[#263544]/60 hover:text-[#263544]"
+        className="mb-4 inline-flex items-center gap-1 text-base font-medium text-muted hover:text-ink"
       >
         <ArrowLeftIcon size={16} />
         ออเดอร์ของฉัน
@@ -205,9 +206,9 @@ export default function OrderPage() {
 
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-base text-[#263544]/60">เลขที่ออเดอร์</p>
-          <h1 className="font-mono text-2xl font-bold text-[#263544]">{order.orderNumber}</h1>
-          <p className="text-base text-[#263544]/50">สั่งเมื่อ {formatDateTime(order.createdAt)}</p>
+          <p className="text-base text-muted">เลขที่ออเดอร์</p>
+          <h1 className="font-mono text-2xl font-bold text-ink">{order.orderNumber}</h1>
+          <p className="text-base text-muted">สั่งเมื่อ {formatDateTime(order.createdAt)}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <span className={`rounded-full px-4 py-1.5 text-base font-semibold ${ORDER_STATUS_BADGE[order.status]}`}>
@@ -219,10 +220,10 @@ export default function OrderPage() {
       {/* ความคืบหน้า */}
       {closed ? (
         <div className="mb-6 space-y-3">
-          <div className="flex items-start gap-3 rounded-2xl bg-gray-100 px-5 py-4 text-base text-gray-600">
+          <div className="flex items-start gap-3 rounded-2xl bg-sunken px-5 py-4 text-base text-secondary">
             <XCircleIcon size={22} className="flex-shrink-0" />
             <div>
-              <p className="font-semibold text-[#263544]">
+              <p className="font-semibold text-ink">
                 {order.status === 'cancelled' ? 'ออเดอร์นี้ถูกยกเลิกแล้ว' : 'ออเดอร์นี้หมดอายุ'}
               </p>
               <p className="mt-0.5">
@@ -237,10 +238,10 @@ export default function OrderPage() {
             <div
               className={`rounded-card border px-5 py-4 text-base ${
                 order.refundStatus === 'transferred'
-                  ? 'border-[#B8E2C8] bg-[#E3F5EA] text-[#1B6E45]'
+                  ? 'border-success/30 bg-success-subtle text-success'
                   : order.refundStatus === 'failed'
-                    ? 'border-[#F5C2C0] bg-[#FDE8E8] text-[#B42318]'
-                    : 'border-line bg-[#FFF3B0] text-[#263544]'
+                    ? 'border-danger/30 bg-danger-subtle text-danger'
+                    : 'border-warning/30 bg-warning-subtle text-ink'
               }`}
             >
               <p className="font-bold">
@@ -270,23 +271,23 @@ export default function OrderPage() {
             return (
               <li key={step.label} className="flex min-w-[88px] flex-1 flex-col items-center text-center">
                 <div className="flex w-full items-center">
-                  <span className={`h-0.5 flex-1 ${i === 0 ? 'invisible' : done || current ? 'bg-[#E5457F]' : 'bg-gray-200'}`} />
+                  <span className={`h-0.5 flex-1 ${i === 0 ? 'invisible' : done || current ? 'bg-ink' : 'bg-line'}`} />
                   <span
                     className={`flex h-8 w-8 items-center justify-center rounded-full border text-sm font-bold ${
                       done
-                        ? 'border-line bg-[#E5457F] text-white'
+                        ? 'border-ink bg-ink text-white'
                         : current
-                          ? 'border-line bg-[#FFF3B0] text-[#263544]'
+                          ? 'border-ink bg-selected text-on-selected'
                           : 'border-line-subtle bg-white text-muted'
                     }`}
                   >
                     {done ? <CheckIcon size={14} weight="bold" /> : i + 1}
                   </span>
                   <span
-                    className={`h-0.5 flex-1 ${i === steps.length - 1 ? 'invisible' : done ? 'bg-[#E5457F]' : 'bg-gray-200'}`}
+                    className={`h-0.5 flex-1 ${i === steps.length - 1 ? 'invisible' : done ? 'bg-ink' : 'bg-line'}`}
                   />
                 </div>
-                <span className={`mt-1.5 text-sm ${current ? 'font-bold text-[#263544]' : 'text-[#263544]/50'}`}>
+                <span className={`mt-1.5 text-sm ${current ? 'font-bold text-ink' : 'text-muted'}`}>
                   {step.label}
                 </span>
               </li>
@@ -302,8 +303,8 @@ export default function OrderPage() {
             <section className="rounded-card border border-line bg-white p-6">
               <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h2 className="text-lg font-bold text-[#263544]">ชำระเงิน</h2>
-                  <p className="text-base text-[#263544]/60">สแกน QR เพื่อโอนยอดด้านล่าง แล้วแนบสลิปเพื่อยืนยันการจอง</p>
+                  <h2 className="text-lg font-bold text-ink">ชำระเงิน</h2>
+                  <p className="text-base text-muted">สแกน QR เพื่อโอนยอดด้านล่าง แล้วแนบสลิปเพื่อยืนยันการจอง</p>
                 </div>
                 <Countdown orderId={order.id} label="ชำระภายใน" onExpire={load} />
               </div>
@@ -312,22 +313,22 @@ export default function OrderPage() {
 
               {/* แนบสลิป */}
               <div className="mt-6 border-t border-line-subtle pt-5">
-                <p className="mb-2 text-base font-semibold text-[#263544]">แนบสลิปการโอนเงิน</p>
+                <p className="mb-2 text-base font-semibold text-ink">แนบสลิปการโอนเงิน</p>
                 {slip ? (
-                  <div className="flex items-center gap-4 rounded-card border border-line bg-[#FFFAFC] p-3">
+                  <div className="flex items-center gap-4 rounded-card border border-line bg-canvas p-3">
                     <img
                       src={slip.url}
                       alt="สลิปการโอนเงิน"
                       className="h-28 w-20 flex-shrink-0 rounded-lg border border-line-subtle bg-white object-cover"
                     />
                     <div className="min-w-0 flex-1 text-base">
-                      <p className="flex items-center gap-1.5 font-semibold text-[#1B6E45]">
+                      <p className="flex items-center gap-1.5 font-semibold text-success">
                         <CheckIcon size={16} weight="bold" />
                         แนบสลิปแล้ว
                       </p>
-                      <p className="truncate text-[#263544]/60">{slip.name}</p>
+                      <p className="truncate text-muted">{slip.name}</p>
                       <div className="mt-2 flex gap-4">
-                        <label className="cursor-pointer font-semibold text-[#E5457F] hover:underline">
+                        <label className="cursor-pointer font-semibold text-brand-strong hover:underline">
                           เปลี่ยนรูป
                           <input
                             type="file"
@@ -339,7 +340,7 @@ export default function OrderPage() {
                         <button
                           type="button"
                           onClick={() => setSlip(null)}
-                          className="font-medium text-[#263544]/60 hover:text-red-600"
+                          className="font-medium text-muted hover:text-red-600"
                         >
                           ลบ
                         </button>
@@ -348,10 +349,10 @@ export default function OrderPage() {
                   </div>
                 ) : (
                   // hover: เส้นประเข้มขึ้น + พื้นขาว (ไม่ใช้ชมพูตอน hover)
-                  <label className="flex cursor-pointer flex-col items-center gap-2 rounded-card border border-dashed border-line-subtle bg-[#F7F7F8] px-4 py-8 text-center transition hover:border-line hover:bg-white">
-                    <UploadSimpleIcon size={32} className="text-[#E5457F]" />
-                    <span className="text-base font-semibold text-[#263544]">กดเพื่อเลือกรูปสลิป</span>
-                    <span className="text-base text-[#263544]/50">รองรับ JPG, PNG ขนาดไม่เกิน 5 MB</span>
+                  <label className="flex cursor-pointer flex-col items-center gap-2 rounded-card border border-dashed border-line-subtle bg-canvas px-4 py-8 text-center transition hover:border-line hover:bg-white">
+                    <UploadSimpleIcon size={32} className="text-brand-strong" />
+                    <span className="text-base font-semibold text-ink">กดเพื่อเลือกรูปสลิป</span>
+                    <span className="text-base text-muted">รองรับ JPG, PNG ขนาดไม่เกิน 5 MB</span>
                     <input
                       type="file"
                       accept="image/*"
@@ -395,11 +396,11 @@ export default function OrderPage() {
           )}
 
           {order.status === 'manual_review' && (
-            <section className="flex gap-4 rounded-card border border-line bg-[#EDE6FA] p-6">
-              <HourglassIcon size={32} className="flex-shrink-0 text-[#263544]" />
+            <section className="flex gap-4 rounded-card border border-line bg-brand-tint p-6">
+              <HourglassIcon size={32} className="flex-shrink-0 text-ink" />
               <div>
-                <h2 className="font-bold text-[#263544]">ได้รับแจ้งชำระเงินแล้ว</h2>
-                <p className="mt-1 text-base text-[#263544]/70">
+                <h2 className="font-bold text-ink">ได้รับแจ้งชำระเงินแล้ว</h2>
+                <p className="mt-1 text-base text-secondary">
                   {purchaseOnly
                     ? `ร้านกำลังตรวจสอบยอดเงิน เมื่อยืนยันแล้ว${isPickup ? 'มารับสินค้าที่ร้านได้เลย' : 'ร้านจะแพ็กและส่งสินค้าให้'}`
                     : isPickup
@@ -415,31 +416,31 @@ export default function OrderPage() {
 
           {/* รับเองที่ร้าน: จ่ายแล้ว รอมารับ — บอกวัน เวลา ที่ร้าน และสิ่งที่ต้องแสดง */}
           {isPickup && (order.status === 'paid' || order.status === 'manual_review') && (
-            <section className="flex gap-4 rounded-card border border-line bg-[#FFF3B0] p-6">
-              <StorefrontIcon size={32} className="flex-shrink-0 text-[#263544]" />
+            <section className="flex gap-4 rounded-card border border-line bg-warning-subtle p-6">
+              <StorefrontIcon size={32} className="flex-shrink-0 text-ink" />
               <div className="min-w-0 text-base">
-                <h2 className="font-bold text-[#263544]">
+                <h2 className="font-bold text-ink">
                   {purchaseOnly
                     ? 'มารับสินค้าที่ร้านได้หลังร้านยืนยันยอด'
                     : `มารับชุดได้${firstUseDate ? `วันที่ ${formatThaiDateWithWeekday(firstUseDate)}` : 'ในวันใส่'}`}
                 </h2>
                 {pickupLocation ? (
-                  <p className="mt-1 text-[#263544]/80">
+                  <p className="mt-1 text-secondary">
                     ที่ <b>{pickupLocation.name}</b> · {pickupLocation.address}
                     {pickupLocation.hours && ` · ${pickupLocation.hours}`}
                     {pickupLocation.phone && ` · โทร ${pickupLocation.phone}`}
                   </p>
                 ) : (
-                  <p className="mt-1 text-[#263544]/80">ติดต่อร้านเพื่อนัดเวลารับ{purchaseOnly ? 'สินค้า' : 'ชุด'}</p>
+                  <p className="mt-1 text-secondary">ติดต่อร้านเพื่อนัดเวลารับ{purchaseOnly ? 'สินค้า' : 'ชุด'}</p>
                 )}
-                <p className="mt-2 text-[#263544]/80">
+                <p className="mt-2 text-secondary">
                   แสดงเลขออเดอร์ <b className="font-mono">{order.orderNumber}</b> ให้พนักงาน และตรวจ{purchaseOnly ? 'สินค้า' : 'ชุด'}ต่อหน้าพนักงานก่อนรับ
                 </p>
-                <p className="mt-1 text-[#263544]/60">
+                <p className="mt-1 text-muted">
                   ให้ไรเดอร์มารับแทน: ส่งเลขออเดอร์และชื่อผู้จอง ({order.shipName}) ให้ไรเดอร์
                 </p>
                 {pickupLocation?.mapUrl && (
-                  <a href={pickupLocation.mapUrl} target="_blank" rel="noreferrer" className="mt-2 inline-block font-semibold text-[#E5457F] underline">
+                  <a href={pickupLocation.mapUrl} target="_blank" rel="noreferrer" className="mt-2 inline-block font-semibold text-brand-strong underline">
                     ดูแผนที่
                   </a>
                 )}
@@ -450,13 +451,13 @@ export default function OrderPage() {
           {/* ส่งด่วนไรเดอร์: บอกเรื่องค่าส่งปลายทางก่อนร้านส่ง */}
           {isRider && (order.status === 'pending_payment' || order.status === 'manual_review' || order.status === 'paid') && (
             <section className="flex gap-4 rounded-card border border-line bg-brand-soft p-6">
-              <LightningIcon size={32} className="flex-shrink-0 text-[#263544]" />
+              <LightningIcon size={32} className="flex-shrink-0 text-ink" />
               <div className="min-w-0 text-base">
-                <h2 className="font-bold text-[#263544]">ส่งด่วนไรเดอร์</h2>
-                <p className="mt-1 text-[#263544]/70">
+                <h2 className="font-bold text-ink">ส่งด่วนไรเดอร์</h2>
+                <p className="mt-1 text-secondary">
                   {riderFeeNote(booking, order.hasRental ? 'ชุด' : 'สินค้า')} ค่าส่งไม่รวมในยอดที่ชำระให้ร้าน และร้านไม่หักจากมัดจำ
                 </p>
-                <p className="mt-1 text-[#263544]/70">ร้านจะส่งลิงก์ติดตามให้ในหน้านี้และทางอีเมลเมื่อไรเดอร์ออกเดินทาง</p>
+                <p className="mt-1 text-secondary">ร้านจะส่งลิงก์ติดตามให้ในหน้านี้และทางอีเมลเมื่อไรเดอร์ออกเดินทาง</p>
               </div>
             </section>
           )}
@@ -477,11 +478,11 @@ export default function OrderPage() {
           {PACKING_VISIBLE.includes(order.status) && <PackingProof orderId={order.id} returning={order.status === 'active'} />}
 
           {(order.status === 'returned' || order.status === 'inspecting') && (
-            <section className="flex gap-4 rounded-card border border-line bg-[#EDE6FA] p-6">
-              <MagnifyingGlassIcon size={32} className="flex-shrink-0 text-[#263544]" />
+            <section className="flex gap-4 rounded-card border border-line bg-brand-tint p-6">
+              <MagnifyingGlassIcon size={32} className="flex-shrink-0 text-ink" />
               <div>
-                <h2 className="font-bold text-[#263544]">ส่งคืนแล้ว รอร้านตรวจสภาพ</h2>
-                <p className="mt-1 text-base text-[#263544]/70">
+                <h2 className="font-bold text-ink">ส่งคืนแล้ว รอร้านตรวจสภาพ</h2>
+                <p className="mt-1 text-base text-secondary">
                   หยุดนับค่าปรับตั้งแต่ที่คุณแจ้งเลขพัสดุ{order.returnTrackingNo && ` (${order.returnTrackingNo})`} เมื่อร้านได้รับและตรวจเรียบร้อยจะโอนมัดจำ{' '}
                   {formatBaht(order.depositTotal)} หักรายการ (ถ้ามี) คืนเข้าบัญชีที่คุณระบุไว้
                 </p>
@@ -490,17 +491,17 @@ export default function OrderPage() {
           )}
 
           {order.status === 'completed' && (
-            <section className="flex gap-4 rounded-card border border-line bg-[#FFF3B0] p-6">
+            <section className="flex gap-4 rounded-card border border-line bg-warning-subtle p-6">
               <StarIcon size={32} weight="fill" className="flex-shrink-0 text-[#F5B400]" />
               <div>
-                <h2 className="font-bold text-[#263544]">
+                <h2 className="font-bold text-ink">
                   {reviewThanks
                     ? 'ขอบคุณสำหรับรีวิว!'
                     : purchaseOnly
                       ? 'ได้รับสินค้าเรียบร้อย ขอบคุณที่ใช้บริการ'
                       : 'จบการเช่าเรียบร้อย ขอบคุณที่ใช้บริการ'}
                 </h2>
-                <p className="mt-1 text-base text-[#263544]/70">
+                <p className="mt-1 text-base text-secondary">
                   {purchaseOnly
                     ? order.purchases.every((p) => goodsReviews[p.id] || !canReviewGoods(p))
                       ? 'ถ้าสินค้าชำรุดหรือส่งผิด ทักร้านพร้อมรูปภายใน 7 วันหลังได้รับ'
@@ -515,34 +516,34 @@ export default function OrderPage() {
 
           {/* รายการชุด */}
           {order.lines.length > 0 && (
-          <section className="rounded-3xl bg-[#F7F7F8] p-6">
-            <h2 className="mb-4 text-lg font-bold text-[#263544]">ชุดที่เช่า</h2>
+          <section className="rounded-3xl bg-canvas p-6">
+            <h2 className="mb-4 text-lg font-bold text-ink">ชุดที่เช่า</h2>
             <ul className="space-y-4">
               {order.lines.map((line) => (
                 <li key={line.id} className="flex gap-4">
-                  <div className="h-24 w-20 flex-shrink-0 overflow-hidden rounded-xl bg-[#FDE3EE]">
+                  <div className="h-24 w-20 flex-shrink-0 overflow-hidden rounded-xl bg-brand-tint">
                     {line.coverImageUrl ? (
                       <img src={line.coverImageUrl} alt="" className="h-full w-full object-cover" />
                     ) : (
-                      <div className="flex h-full items-center justify-center text-[#E5457F]/40">
+                      <div className="flex h-full items-center justify-center text-brand/40">
                         <ImageIcon size={24} />
                       </div>
                     )}
                   </div>
                   <div className="min-w-0 flex-1 text-base">
                     {line.productId ? (
-                      <Link href={`/costumes/${line.productId}`} className="font-bold text-[#263544] hover:underline">
+                      <Link href={`/costumes/${line.productId}`} className="font-bold text-ink hover:underline">
                         {line.productName}
                       </Link>
                     ) : (
-                      <p className="font-bold text-[#263544]">{line.productName}</p>
+                      <p className="font-bold text-ink">{line.productName}</p>
                     )}
-                    {line.size && <p className="text-[#263544]/60">ไซส์ {line.size}</p>}
+                    {line.size && <p className="text-muted">ไซส์ {line.size}</p>}
                     {line.pieceNames && (
-                      <p className="text-[#263544]/60">เช่าแยกชิ้น: {line.pieceNames.join(', ')}</p>
+                      <p className="text-muted">เช่าแยกชิ้น: {line.pieceNames.join(', ')}</p>
                     )}
                     {line.shoeSourcing && (
-                      <p className="text-[#263544]/60">
+                      <p className="text-muted">
                         รองเท้า{line.shoeSourcing.size && ` ไซส์ ${line.shoeSourcing.size}`}:{' '}
                         {line.shoeSourcing.status === 'pending'
                           ? 'ไซส์นี้ไม่ว่าง ร้านกำลังจัดหาคู่ใกล้เคียง และจะโทรคุยกับคุณก่อนส่ง'
@@ -550,26 +551,26 @@ export default function OrderPage() {
                             ? 'ร้านจัดหาคู่ใกล้เคียงให้แล้ว'
                             : `หาคู่ใกล้เคียงไม่ได้ ร้านคืนค่ารองเท้า ${formatBaht(line.shoeSourcing.amount)} ให้`}
                         {line.shoeSourcing.message && (
-                          <span className="block text-[#263544]/80">ข้อความจากร้าน: {line.shoeSourcing.message}</span>
+                          <span className="block text-secondary">ข้อความจากร้าน: {line.shoeSourcing.message}</span>
                         )}
                       </p>
                     )}
                     {/* ชิ้นที่มีคนเช่าแยกไปก่อนในช่วงเดียวกัน ร้านหาของทดแทน (Step 41) */}
                     {line.substitutes.map((p) => (
-                      <p key={p.id} className="text-[#263544]/60">
+                      <p key={p.id} className="text-muted">
                         {p.name}:{' '}
                         {p.status === 'pending'
                           ? 'ร้านกำลังหาของที่ใกล้เคียงมาแทน'
                           : p.status === 'sourced'
                             ? 'ร้านหาของทดแทนให้แล้ว'
                             : `หาของทดแทนไม่ได้ ร้านคืนค่าชิ้นนี้ ${formatBaht(p.amount)} พร้อมเงินมัดจำ`}
-                        {p.message && <span className="block text-[#263544]/80">ข้อความจากร้าน: {p.message}</span>}
+                        {p.message && <span className="block text-secondary">ข้อความจากร้าน: {p.message}</span>}
                       </p>
                     ))}
                     {line.bundledWith ? (
-                      <p className="text-[#263544]/60">รองเท้าที่มากับ {line.bundledWith} · รวมในค่าเช่าชุดแล้ว</p>
+                      <p className="text-muted">รองเท้าที่มากับ {line.bundledWith} · รวมในค่าเช่าชุดแล้ว</p>
                     ) : (
-                      <p className="text-[#263544]/60">
+                      <p className="text-muted">
                         เช่า {line.rentalDays} วัน · ค่าเช่า {formatBaht(line.rentalPrice)}
                         {line.extraDaysFee > 0 &&
                           ` (วันแรก ${formatBaht(line.baseRentalPrice)} + ${line.rentalDays - 1} วัน × ${formatBaht(line.extraDayRate)})`}
@@ -587,14 +588,14 @@ export default function OrderPage() {
                       (myReviews[line.id] ? (
                         <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-white px-3 py-2">
                           <StarDisplay value={myReviews[line.id].rating} size={14} />
-                          <span className="text-base font-medium text-[#263544]">รีวิวแล้ว</span>
+                          <span className="text-base font-medium text-ink">รีวิวแล้ว</span>
                           {myReviews[line.id].isHidden && (
-                            <span className="text-base text-[#263544]/50">(ร้านซ่อนรีวิวนี้ไว้)</span>
+                            <span className="text-base text-muted">(ร้านซ่อนรีวิวนี้ไว้)</span>
                           )}
                           {line.productId && !myReviews[line.id].isHidden && (
                             <Link
                               href={`/costumes/${line.productId}#reviews`}
-                              className="ml-auto text-base font-semibold text-[#E5457F] hover:underline"
+                              className="ml-auto text-base font-semibold text-brand-strong hover:underline"
                             >
                               ดูในหน้าชุด
                             </Link>
@@ -619,35 +620,35 @@ export default function OrderPage() {
 
           {/* สินค้าซื้อขาด (Step 44) · ชื่อและราคา ณ ตอนซื้อ */}
           {order.purchases.length > 0 && (
-            <section className="rounded-3xl bg-[#F7F7F8] p-6">
-              <h2 className="mb-4 text-lg font-bold text-[#263544]">
-                สินค้าที่ซื้อ <span className="text-base font-normal text-[#263544]/60">· ไม่ต้องส่งคืน</span>
+            <section className="rounded-3xl bg-canvas p-6">
+              <h2 className="mb-4 text-lg font-bold text-ink">
+                สินค้าที่ซื้อ <span className="text-base font-normal text-muted">· ไม่ต้องส่งคืน</span>
               </h2>
               <ul className="space-y-4">
                 {order.purchases.map((p) => (
                   <li key={p.id} className="flex gap-4">
-                    <div className="h-24 w-20 flex-shrink-0 overflow-hidden rounded-xl bg-[#FDE3EE]">
+                    <div className="h-24 w-20 flex-shrink-0 overflow-hidden rounded-xl bg-brand-tint">
                       {p.imageUrl ? (
                         <img src={p.imageUrl} alt="" className="h-full w-full object-cover" />
                       ) : (
-                        <div className="flex h-full items-center justify-center text-[#E5457F]/40">
+                        <div className="flex h-full items-center justify-center text-brand/40">
                           <ImageIcon size={24} />
                         </div>
                       )}
                     </div>
                     <div className="min-w-0 flex-1 text-base">
                       {p.consumableId ? (
-                        <Link href={`/shop/${p.consumableId}`} className="font-bold text-[#263544] hover:underline">
+                        <Link href={`/shop/${p.consumableId}`} className="font-bold text-ink hover:underline">
                           {p.name}
                         </Link>
                       ) : (
-                        <p className="font-bold text-[#263544]">{p.name}</p>
+                        <p className="font-bold text-ink">{p.name}</p>
                       )}
-                      <p className="text-[#263544]/60">
+                      <p className="text-muted">
                         {p.qty} × {formatBaht(p.unitPrice)} · {formatBaht(p.lineTotal)}
                       </p>
                       {p.refundedQty > 0 && (
-                        <p className="text-[#263544]/60">
+                        <p className="text-muted">
                           คืนเงิน {p.refundedQty} ชิ้น {formatBaht(p.refundAmount)}
                           {p.refundReason && ` · ${p.refundReason}`}
                         </p>
@@ -659,10 +660,10 @@ export default function OrderPage() {
                         (goodsReviews[p.id] ? (
                           <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-white px-3 py-2">
                             <StarDisplay value={goodsReviews[p.id]} size={14} />
-                            <span className="text-base font-medium text-[#263544]">รีวิวแล้ว</span>
+                            <span className="text-base font-medium text-ink">รีวิวแล้ว</span>
                             <Link
                               href={`/shop/${p.consumableId}#reviews`}
-                              className="ml-auto text-base font-semibold text-[#E5457F] hover:underline"
+                              className="ml-auto text-base font-semibold text-brand-strong hover:underline"
                             >
                               ดูในหน้าสินค้า
                             </Link>
@@ -690,10 +691,10 @@ export default function OrderPage() {
             <section
               className={`rounded-card border px-5 py-4 text-base ${
                 order.goodsRefundStatus === 'transferred'
-                  ? 'border-[#B8E2C8] bg-[#E3F5EA] text-[#1B6E45]'
+                  ? 'border-success/30 bg-success-subtle text-success'
                   : order.goodsRefundStatus === 'failed'
-                    ? 'border-[#F5C2C0] bg-[#FDE8E8] text-[#B42318]'
-                    : 'border-line bg-[#FFF3B0] text-[#263544]'
+                    ? 'border-danger/30 bg-danger-subtle text-danger'
+                    : 'border-warning/30 bg-warning-subtle text-ink'
               }`}
             >
               <p className="font-bold">
@@ -712,8 +713,8 @@ export default function OrderPage() {
               </p>
             </section>
           )}
-          <section className="rounded-3xl bg-[#F7F7F8] p-5">
-            <h2 className="mb-3 font-bold text-[#263544]">สรุปยอด</h2>
+          <section className="rounded-3xl bg-canvas p-5">
+            <h2 className="mb-3 font-bold text-ink">สรุปยอด</h2>
             <dl className="space-y-1.5 text-base">
               {order.hasRental && (
                 <>
@@ -728,19 +729,19 @@ export default function OrderPage() {
                 value={order.shippingFee}
               />
               <div className="flex items-center justify-between border-t border-dashed border-line-subtle pt-2">
-                <dt className="font-bold text-[#263544]">รวมทั้งหมด</dt>
+                <dt className="font-bold text-ink">รวมทั้งหมด</dt>
                 <dd className="text-lg font-extrabold text-brand">{formatBaht(order.grandTotal)}</dd>
               </div>
             </dl>
           </section>
 
-          <section className="rounded-3xl bg-[#F7F7F8] p-5 text-base">
-            <h2 className="mb-2 font-bold text-[#263544]">{isPickup ? 'รับเองที่ร้าน' : isRider ? 'ส่งด่วนไรเดอร์ถึง' : 'จัดส่งถึง'}</h2>
-            <p className="font-semibold text-[#263544]">
-              {isPickup && <span className="font-normal text-[#263544]/60">ผู้ติดต่อ: </span>}
+          <section className="rounded-3xl bg-canvas p-5 text-base">
+            <h2 className="mb-2 font-bold text-ink">{isPickup ? 'รับเองที่ร้าน' : isRider ? 'ส่งด่วนไรเดอร์ถึง' : 'จัดส่งถึง'}</h2>
+            <p className="font-semibold text-ink">
+              {isPickup && <span className="font-normal text-muted">ผู้ติดต่อ: </span>}
               {order.shipName} · {order.shipPhone}
             </p>
-            <p className="mt-1 text-[#263544]/70">
+            <p className="mt-1 text-secondary">
               {isPickup
                 ? pickupLocation
                   ? `${pickupLocation.name} · ${pickupLocation.address}`
@@ -750,13 +751,13 @@ export default function OrderPage() {
                     .join(' ')}
             </p>
             {order.handoverTo && (
-              <p className="mt-1 text-[#263544]/70">
+              <p className="mt-1 text-secondary">
                 ส่งมอบให้ {order.handoverTo}
                 {order.handedOverAt && ` · ${formatDateTime(order.handedOverAt)}`}
               </p>
             )}
             {order.customerNote && (
-              <p className="mt-2 rounded-xl bg-[#FFFAFC] px-3 py-2 text-base text-[#263544]/70">
+              <p className="mt-2 rounded-xl bg-canvas px-3 py-2 text-base text-secondary">
                 หมายเหตุ: {order.customerNote}
               </p>
             )}
@@ -839,11 +840,11 @@ function PackingProof({ orderId, returning }: { orderId: string; returning: bool
 
   return (
     <section className="rounded-card border border-line bg-white p-6">
-      <h2 className="flex items-center gap-2 text-lg font-bold text-[#263544]">
-        <PackageIcon size={22} className="text-[#E5457F]" />
+      <h2 className="flex items-center gap-2 text-lg font-bold text-ink">
+        <PackageIcon size={22} className="text-brand-strong" />
         ของที่ร้านแพ็กให้คุณ
       </h2>
-      <p className="mt-1 text-base text-[#263544]/70">
+      <p className="mt-1 text-base text-secondary">
         {returning
           ? 'ก่อนแพ็กส่งคืน เทียบกับรายการนี้ให้ครบทุกชิ้น ของที่ขาดจะถูกหักจากมัดจำ'
           : 'เปิดกล่องแล้วเทียบกับรูปและรายการนี้ได้เลย ถ้าของไม่ครบหรือชุดมีปัญหา แจ้งร้านภายในวันที่ได้รับ'}
@@ -861,10 +862,10 @@ function PackingProof({ orderId, returning }: { orderId: string; returning: bool
 
       {items.length > 0 && (
         <div className="mt-5">
-          <h3 className="text-base font-semibold text-[#263544]">
+          <h3 className="text-base font-semibold text-ink">
             ในกล่องมี <span className="tabular-nums">{items.length}</span> รายการ
           </h3>
-          <ul className="mt-2 grid gap-x-6 gap-y-1.5 text-base text-[#263544]/80 sm:grid-cols-2">
+          <ul className="mt-2 grid gap-x-6 gap-y-1.5 text-base text-secondary sm:grid-cols-2">
             {items.map((c) => (
               <li key={c.name} className="flex items-start gap-2">
                 <CheckIcon size={16} weight="bold" className="mt-1 flex-shrink-0 text-success" />
@@ -875,7 +876,7 @@ function PackingProof({ orderId, returning }: { orderId: string; returning: bool
         </div>
       )}
 
-      <p className="mt-4 text-sm text-[#263544]/50">ร้านบันทึกไว้เมื่อ {formatDateTime(packing.packedAt)}</p>
+      <p className="mt-4 text-sm text-muted">ร้านบันทึกไว้เมื่อ {formatDateTime(packing.packedAt)}</p>
     </section>
   )
 }
@@ -943,20 +944,20 @@ function TrackingSection({
     const link = riderLink(order.riderRef)
     return (
       <section className="rounded-card border border-line bg-white p-6">
-        <h2 className="mb-4 flex items-center gap-2 text-lg font-bold text-[#263544]">
-          <LightningIcon size={22} className="text-[#E5457F]" />
+        <h2 className="mb-4 flex items-center gap-2 text-lg font-bold text-ink">
+          <LightningIcon size={22} className="text-brand-strong" />
           ไรเดอร์กำลังนำ{order.hasRental ? 'ชุด' : 'สินค้า'}ไปส่ง
         </h2>
-        <div className="rounded-2xl bg-[#F7F7F8] p-4 text-base">
-          <p className="text-[#263544]/60">ร้านเรียกไรเดอร์{order.riderApp ? `ผ่าน ${order.riderApp}` : ''} · {riderFee}</p>
+        <div className="rounded-2xl bg-canvas p-4 text-base">
+          <p className="text-muted">ร้านเรียกไรเดอร์{order.riderApp ? `ผ่าน ${order.riderApp}` : ''} · {riderFee}</p>
           {link ? (
-            <a href={link} target="_blank" rel="noreferrer" className="mt-1 inline-block font-semibold text-[#E5457F] hover:underline">
+            <a href={link} target="_blank" rel="noreferrer" className="mt-1 inline-block font-semibold text-brand-strong hover:underline">
               ติดตามไรเดอร์
             </a>
           ) : order.riderRef ? (
-            <p className="mt-1 font-mono text-lg font-bold tracking-wide text-[#263544]">{order.riderRef}</p>
+            <p className="mt-1 font-mono text-lg font-bold tracking-wide text-ink">{order.riderRef}</p>
           ) : (
-            <p className="mt-1 text-[#263544]/50">ร้านยังไม่ได้ใส่ลิงก์ติดตาม</p>
+            <p className="mt-1 text-muted">ร้านยังไม่ได้ใส่ลิงก์ติดตาม</p>
           )}
         </div>
         <ConfirmReceived orderId={order.id} onSaved={onSaved} purchaseOnly={!order.hasRental} />
@@ -969,23 +970,23 @@ function TrackingSection({
     const shipUrl = order.shipTrackingNo ? trackingUrl(carrierName, order.shipTrackingNo) : null
     return (
       <section className="rounded-card border border-line bg-white p-6">
-        <h2 className="mb-4 flex items-center gap-2 text-lg font-bold text-[#263544]">
-          <TruckIcon size={22} className="text-[#E5457F]" />
+        <h2 className="mb-4 flex items-center gap-2 text-lg font-bold text-ink">
+          <TruckIcon size={22} className="text-brand-strong" />
           {order.hasRental ? 'ชุดกำลังเดินทางไปหาคุณ' : 'สินค้ากำลังเดินทางไปหาคุณ'}
         </h2>
-        <div className="rounded-2xl bg-[#F7F7F8] p-4 text-base">
-          <p className="text-[#263544]/60">ร้านส่ง{order.hasRental ? 'ชุด' : 'สินค้า'}ให้คุณด้วย {carrierName}</p>
+        <div className="rounded-2xl bg-canvas p-4 text-base">
+          <p className="text-muted">ร้านส่ง{order.hasRental ? 'ชุด' : 'สินค้า'}ให้คุณด้วย {carrierName}</p>
           {order.shipTrackingNo ? (
             <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
-              <p className="font-mono text-lg font-bold tracking-wide text-[#263544]">{order.shipTrackingNo}</p>
+              <p className="font-mono text-lg font-bold tracking-wide text-ink">{order.shipTrackingNo}</p>
               {shipUrl && (
-                <a href={shipUrl} target="_blank" rel="noreferrer" className="font-semibold text-[#E5457F] hover:underline">
+                <a href={shipUrl} target="_blank" rel="noreferrer" className="font-semibold text-brand-strong hover:underline">
                   ติดตามพัสดุ
                 </a>
               )}
             </div>
           ) : (
-            <p className="mt-1 text-[#263544]/50">ร้านยังไม่ได้ระบุเลขพัสดุ</p>
+            <p className="mt-1 text-muted">ร้านยังไม่ได้ระบุเลขพัสดุ</p>
           )}
         </div>
         <ConfirmReceived orderId={order.id} onSaved={onSaved} purchaseOnly={!order.hasRental} />
@@ -997,8 +998,8 @@ function TrackingSection({
 
   return (
     <section className="rounded-card border border-line bg-white p-6">
-      <h2 className="mb-4 flex items-center gap-2 text-lg font-bold text-[#263544]">
-        <ArrowUUpLeftIcon size={22} className="text-[#E5457F]" />
+      <h2 className="mb-4 flex items-center gap-2 text-lg font-bold text-ink">
+        <ArrowUUpLeftIcon size={22} className="text-brand-strong" />
         ส่งชุดคืน
       </h2>
 
@@ -1031,12 +1032,12 @@ function TrackingSection({
 
       {editing && riderReturn && returnBy === 'rider' ? (
         <div className="space-y-3">
-          <p className="text-base text-[#263544]/60">
+          <p className="text-base text-muted">
             เรียกไรเดอร์ในแอป (Grab, Lalamove ฯลฯ) มาส่งชุดคืนที่ร้าน ค่าไรเดอร์คุณจ่ายเอง
             แล้ววางลิงก์ติดตามหรือเลขงานที่นี่ ระบบหยุดนับวันคืนช้าตั้งแต่ตอนที่คุณกดยืนยัน
           </p>
           {shop && (
-            <p className="rounded-xl bg-[#F7F7F8] px-4 py-2.5 text-base text-[#263544]">
+            <p className="rounded-xl bg-canvas px-4 py-2.5 text-base text-ink">
               ส่งถึง <b>{shop.name}</b> · {shop.address}
               {shop.phone && ` · โทร ${shop.phone}`}
             </p>
@@ -1064,23 +1065,32 @@ function TrackingSection({
         </div>
       ) : editing ? (
         <div className="space-y-3">
-          <p className="text-base text-[#263544]/60">
+          <p className="text-base text-muted">
             ส่งชุดคืนแล้วกรอกเลขพัสดุที่นี่ ร้านจะยืนยันรับชุดคืนได้หลังคุณกรอกเลขพัสดุแล้วเท่านั้น
             {canWalkIn && ' · หรือนำชุดมาคืนที่ร้านภายในวันคืน ไม่ต้องกรอกอะไร'}
           </p>
           <div className="grid gap-3 sm:grid-cols-[200px_1fr]">
-            <select
-              value={carrier}
-              onChange={(e) => setCarrier(e.target.value)}
-              aria-label="บริษัทขนส่ง"
-              className={trackingInputClass}
-            >
-              {RETURN_CARRIERS.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
+            {/* ซ่อนลูกศรของเบราว์เซอร์ (ชิดขอบเกินไป) แล้ววางลูกศรเองห่างขอบ 16px แบบเดียวกับหน้าสำรวจชุด */}
+            <div className="relative flex items-center">
+              <select
+                value={carrier}
+                onChange={(e) => setCarrier(e.target.value)}
+                aria-label="บริษัทขนส่ง"
+                className={`${trackingInputClass} cursor-pointer appearance-none pr-10`}
+              >
+                {RETURN_CARRIERS.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+              <CaretDownIcon
+                size={16}
+                weight="bold"
+                aria-hidden
+                className="pointer-events-none absolute right-4 text-secondary"
+              />
+            </div>
             <input
               value={trackingNo}
               onChange={(e) => setTrackingNo(e.target.value)}
@@ -1108,7 +1118,7 @@ function TrackingSection({
               <button
                 type="button"
                 onClick={() => setEditing(false)}
-                className="text-base font-medium text-[#263544]/60 hover:text-[#263544]"
+                className="text-base font-medium text-muted hover:text-ink"
               >
                 ยกเลิก
               </button>
@@ -1116,20 +1126,20 @@ function TrackingSection({
           </div>
         </div>
       ) : (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl bg-[#EDE6FA] p-4 text-base">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl bg-brand-tint p-4 text-base">
           <div className="min-w-0 flex-1">
-            <p className="text-[#263544]/60">{returnCarrierName(order.returnCarrier)}</p>
-            <p className="break-all font-mono text-lg font-bold tracking-wide text-[#263544]">{order.returnTrackingNo}</p>
+            <p className="text-muted">{returnCarrierName(order.returnCarrier)}</p>
+            <p className="break-all font-mono text-lg font-bold tracking-wide text-ink">{order.returnTrackingNo}</p>
             {order.returnSubmittedAt && (
-              <p className="text-[#263544]/50">แจ้งเมื่อ {formatDateTime(order.returnSubmittedAt)}</p>
+              <p className="text-muted">แจ้งเมื่อ {formatDateTime(order.returnSubmittedAt)}</p>
             )}
           </div>
           {returnUrl && (
-            <a href={returnUrl} target="_blank" rel="noreferrer" className="font-semibold text-[#E5457F] hover:underline">
+            <a href={returnUrl} target="_blank" rel="noreferrer" className="font-semibold text-brand-strong hover:underline">
               ติดตามพัสดุ
             </a>
           )}
-          <button type="button" onClick={() => setEditing(true)} className="font-semibold text-[#263544] hover:underline">
+          <button type="button" onClick={() => setEditing(true)} className="font-semibold text-ink hover:underline">
             แก้ไข
           </button>
         </div>
@@ -1173,7 +1183,7 @@ function ConfirmReceived({
       >
         {saving ? 'กำลังบันทึก...' : purchaseOnly ? 'ได้รับสินค้าแล้ว' : 'ได้รับชุดแล้ว'}
       </button>
-      <p className="text-base text-[#263544]/60">
+      <p className="text-base text-muted">
         {purchaseOnly
           ? 'เปิดกล่องเช็กของให้ครบ ถ้าชำรุดหรือส่งผิดให้ทักร้านพร้อมรูปภายใน 7 วัน'
           : 'เปิดกล่องเช็กของให้ครบ ถ้าไม่ครบหรือเสียหายให้ทักร้านภายใน 24 ชม.'}
@@ -1187,14 +1197,14 @@ function ConfirmReceived({
   )
 }
 
-// ช่องกรอก design v2: เส้น 1px มุม 10px · focus เส้นชมพู + วงชมพูโปร่ง 3px (แบบเดียวกับหน้าชำระเงิน)
+// ช่องกรอก design v2: เส้น 1px มุม 10px · focus เส้นม่วงเข้ม + วงม่วงโปร่ง 3px (แบบเดียวกับหน้าชำระเงิน)
 const trackingInputClass =
-  'w-full rounded-control border border-line bg-white px-4 py-2.5 text-base text-[#263544] outline-none transition placeholder:text-muted focus:border-brand-strong focus:ring-[3px] focus:ring-brand/25'
+  'w-full rounded-control border border-line bg-white px-4 py-2.5 text-base text-ink outline-none transition placeholder:text-muted focus:border-brand-strong focus:ring-[3px] focus:ring-brand/25'
 
 function DateChip({ label, date, highlight = false }: { label: string; date: string; highlight?: boolean }) {
   return (
-    <div className={`rounded-lg px-2 py-1.5 ${highlight ? 'bg-[#E5457F] text-white' : 'bg-[#FDE3EE] text-[#263544]'}`}>
-      <p className={highlight ? 'text-white/80' : 'text-[#263544]/60'}>{label}</p>
+    <div className={`rounded-lg px-2 py-1.5 ${highlight ? 'bg-selected text-on-selected' : 'bg-sunken text-ink'}`}>
+      <p className={highlight ? 'text-on-selected' : 'text-muted'}>{label}</p>
       <p className="font-bold">{formatThaiDateWithWeekday(date)}</p>
     </div>
   )
@@ -1203,8 +1213,8 @@ function DateChip({ label, date, highlight = false }: { label: string; date: str
 function PriceRow({ label, value }: { label: string; value: number }) {
   return (
     <div className="flex items-center justify-between">
-      <dt className="text-[#263544]/70">{label}</dt>
-      <dd className="font-medium text-[#263544]">{formatBaht(value)}</dd>
+      <dt className="text-secondary">{label}</dt>
+      <dd className="font-medium text-ink">{formatBaht(value)}</dd>
     </div>
   )
 }
@@ -1263,10 +1273,10 @@ function Countdown({
       aria-live="off"
       className={`flex items-center gap-2 rounded-full border px-4 py-1.5 text-base font-semibold ${
         expired
-          ? 'border-[#F5C2C0] bg-[#FDE8E8] text-[#B42318]'
+          ? 'border-danger/30 bg-danger-subtle text-danger'
           : left < 5 * 60000
-            ? 'border-line bg-[#FFF3B0] text-[#263544]'
-            : 'border-line-subtle bg-[#F7F7F8] text-[#263544]'
+            ? 'border-warning/30 bg-warning-subtle text-ink'
+            : 'border-line-subtle bg-canvas text-ink'
       }`}
     >
       <HourglassIcon size={18} />
@@ -1304,20 +1314,20 @@ function PaymentQr({ orderId, amount }: { orderId: string; amount: number }) {
     <div className="flex flex-col items-center gap-5 sm:flex-row">
       <div className="flex h-[184px] w-[184px] flex-shrink-0 items-center justify-center rounded-card border border-line bg-white p-3">
         {qr ? (
-          <QRCodeSVG value={qr.payload} size={160} marginSize={0} fgColor="#263544" aria-label="QR พร้อมเพย์" />
+          <QRCodeSVG value={qr.payload} size={160} marginSize={0} fgColor="#181818" aria-label="QR พร้อมเพย์" />
         ) : (
-          <p className="px-2 text-center text-sm text-[#263544]/60">
+          <p className="px-2 text-center text-sm text-muted">
             {failed ? 'ยังแสดง QR ไม่ได้ กรุณาติดต่อร้านทาง LINE' : 'กำลังสร้าง QR…'}
           </p>
         )}
       </div>
       <div className="w-full flex-1 space-y-2 text-base">
-        <p className="text-[#263544]/60">ยอดที่ต้องชำระ</p>
+        <p className="text-muted">ยอดที่ต้องชำระ</p>
         <p className="text-3xl font-extrabold text-brand">{formatBaht(qr?.amount ?? amount)}</p>
-        <p className="text-[#263544]/70">
-          ชื่อบัญชี: <span className="font-semibold text-[#263544]">{qr?.accountName ?? 'CosMate'}</span>
+        <p className="text-secondary">
+          ชื่อบัญชี: <span className="font-semibold text-ink">{qr?.accountName ?? 'CosMate'}</span>
         </p>
-        <p className="text-sm text-[#263544]/50">สแกนด้วยแอปธนาคาร ยอดจะขึ้นให้อัตโนมัติ</p>
+        <p className="text-sm text-muted">สแกนด้วยแอปธนาคาร ยอดจะขึ้นให้อัตโนมัติ</p>
       </div>
     </div>
   )

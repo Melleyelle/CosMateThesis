@@ -24,6 +24,7 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 import CustomerLayout from '@/app/components/customer/CustomerLayout'
+import CheckBadge from '@/app/components/customer/CheckBadge'
 import ProductGallery from '@/app/components/customer/ProductGallery'
 import BookingCalendar, { type SizeBooking } from '@/app/components/customer/BookingCalendar'
 import { sortSizes } from '@/utils/sizeStock'
@@ -1311,20 +1312,6 @@ function DeliveryOption({
         ))}
       </span>
     </button>
-  )
-}
-
-// ✓ ของสถานะเลือกแล้ว: วงกลมดำมุมขวาบน · md 20px (ปุ่มตัวเลือก) · lg 22px เลยขอบออกไป 9px (ไทล์)
-function CheckBadge({ size = 'md' }: { size?: 'md' | 'lg' }) {
-  return (
-    <span
-      aria-hidden
-      className={`absolute flex items-center justify-center rounded-full bg-ink text-white ${
-        size === 'lg' ? '-right-[9px] -top-[9px] h-[22px] w-[22px]' : '-right-2 -top-2 h-5 w-5'
-      }`}
-    >
-      <CheckIcon size={size === 'lg' ? 13 : 12} weight="bold" />
-    </span>
   )
 }
 

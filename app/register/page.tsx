@@ -157,7 +157,7 @@ export default function RegisterPage() {
 
         <p className="text-center text-base text-gray-500">
           มีบัญชีแล้ว?{' '}
-          <Link href="/login" className="text-[#E5457F] underline">
+          <Link href="/login" className="text-brand-strong underline">
             เข้าสู่ระบบ
           </Link>
         </p>

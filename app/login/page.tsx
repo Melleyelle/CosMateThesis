@@ -83,7 +83,7 @@ export default function LoginPage() {
         <p className="-mt-2 text-right">
           <Link
             href={email.trim() ? `/forgot-password?email=${encodeURIComponent(email.trim())}` : '/forgot-password'}
-            className="text-base text-[#E5457F] underline"
+            className="text-base text-brand-strong underline"
           >
             ลืมรหัสผ่าน?
           </Link>
@@ -108,7 +108,7 @@ export default function LoginPage() {
 
         <p className="text-center text-base text-gray-500">
           ยังไม่มีบัญชี?{' '}
-          <Link href="/register" className="text-[#E5457F] underline">
+          <Link href="/register" className="text-brand-strong underline">
             สมัครสมาชิก
           </Link>
         </p>

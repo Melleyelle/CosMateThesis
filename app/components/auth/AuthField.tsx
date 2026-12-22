@@ -22,7 +22,7 @@ export default function AuthField({ id, label, className, type, ...inputProps }:
           id={id}
           type={isPassword && showPassword ? 'text' : type}
           {...inputProps}
-          className={`w-full rounded-xl border border-ink bg-surface px-5 py-3 text-base text-ink outline-none transition-[box-shadow,outline-color] placeholder:text-muted hover:shadow-[inset_0_0_0_0.5px_var(--color-ink)] focus:outline-2 focus:outline-offset-2 focus:outline-focus ${
+          className={`w-full rounded-xl border border-ink bg-surface px-5 py-3 text-base text-ink outline-none transition-[box-shadow,border-color] placeholder:text-muted hover:shadow-[inset_0_0_0_0.5px_var(--color-ink)] focus:border-brand-strong focus:shadow-none focus:ring-[3px] focus:ring-brand/25 ${
             isPassword ? 'pr-14' : ''
           } ${className ?? ''}`}
         />

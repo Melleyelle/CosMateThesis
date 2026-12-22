@@ -4,8 +4,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { CheckIcon, ImageIcon, MinusIcon, PlusIcon, TrashIcon, WarningCircleIcon } from '@phosphor-icons/react'
+import { ImageIcon, MinusIcon, PlusIcon, TrashIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import CustomerLayout from '@/app/components/customer/CustomerLayout'
+import CheckBadge from '@/app/components/customer/CheckBadge'
 import EmptyState from '@/app/components/EmptyState'
 import CostumeGridCard from '@/app/components/customer/CostumeGridCard'
 import {
@@ -643,10 +644,10 @@ export default function CartPage() {
                       role="radio"
                       aria-checked={delivery === method}
                       onClick={() => setCartDelivery(method)}
-                      // v4 .opt: เลือกแล้ว = พื้น selected + ✓ ไม่ลอย
-                      className="opt inline-flex min-h-11 items-center justify-center gap-1 rounded-xl px-1 py-2 text-base font-semibold text-ink"
+                      // v4 .opt: เลือกแล้ว = พื้น selected + ✓ วงดำมุมขวาบน (แบบเดียวกับหน้ารายละเอียดชุด)
+                      className="opt min-h-11 rounded-xl px-1 py-2 text-base font-semibold text-ink"
                     >
-                      {delivery === method && <CheckIcon size={14} weight="bold" aria-hidden />}
+                      {delivery === method && <CheckBadge />}
                       {label}
                     </button>
                   ))}
