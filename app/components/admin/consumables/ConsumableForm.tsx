@@ -216,7 +216,7 @@ export default function ConsumableForm({ item, categories, onError }: Props) {
         <FormSection id="images" error={errorOf('images')}>
           <SectionCard
             title="รูปสินค้า"
-            subtitle={`สูงสุด ${MAX_IMAGES} รูป รูปแรกเป็นรูปหลัก · JPG, PNG, WEBP ไม่เกิน 5 MB`}
+            subtitle={`สูงสุด ${MAX_IMAGES} รูป รูปแรกเป็นรูปหลัก · JPG, PNG, WEBP · ระบบย่อรูปให้อัตโนมัติ`}
             action={
               <span className="text-xs text-gray-400">
                 {images.length}/{MAX_IMAGES} รูป

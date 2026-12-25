@@ -177,7 +177,8 @@ export default function HomePage() {
         <div className="relative z-10 mt-8 grid gap-5 md:grid-cols-2">
           <Reveal delay={0}>
             <PickCard
-              image="/images/banner-quiz-v4.png"
+              image="/images/banner-quiz.png"
+              textLeft="57%"
               title={['ทำ Quiz', 'ค้นหาชุดที่ใช่!']}
               cta="เริ่มทำ Quiz"
               onClick={() => setQuizOpen(true)}
@@ -185,7 +186,8 @@ export default function HomePage() {
           </Reveal>
           <Reveal delay={120}>
             <PickCard
-              image="/images/banner-gashapon-v4.png"
+              image="/images/banner-gashapon.png"
+              textLeft="47%"
               title={['ใช้ดวงสุ่มกาชาปอง', 'ลุ้นชุดที่จะออกมา!']}
               cta="สุ่มกาชาปอง"
               onClick={() => setGachaOpen(true)}
@@ -421,13 +423,18 @@ function CategoryCard({
 
 // การ์ดภาพพื้นหลัง + ข้อความและปุ่มครึ่งขวา (การ์ดเองไม่มี hover)
 // ปุ่ม Quiz เปิดป๊อปอัปควิซ · กาชาปองเปิดป๊อปอัปกาชามิกซ์ชุด
+// ภาพแบนเนอร์มีหัวข้ออยู่ในภาพแล้ว (ขอบล่างของตัวหนังสือราว 54% ของความสูง)
+// → หัวข้อ HTML เก็บไว้ให้โปรแกรมอ่านหน้าจอเท่านั้น · ปุ่มวางใต้ตัวหนังสือในภาพ ชิดซ้ายตรงกับตัวหนังสือ (textLeft)
+// เปลี่ยนภาพแล้วตำแหน่งตัวหนังสือในภาพเปลี่ยน → ปรับ textLeft ให้ตรง
 function PickCard({
   image,
+  textLeft,
   title,
   cta,
   onClick,
 }: {
   image: string
+  textLeft: string
   title: [string, string]
   cta: string
   onClick?: () => void
@@ -435,21 +442,18 @@ function PickCard({
   return (
     <div className="relative aspect-[1212/556] w-full overflow-hidden rounded-[24px] border border-line">
       <Image src={image} alt="" fill sizes="(min-width: 768px) 50vw, 100vw" className="object-cover" />
-      <div className="absolute inset-y-0 right-0 flex w-[48%] flex-col items-start justify-center pr-4">
-        <p className="text-xl font-bold leading-snug text-ink sm:text-2xl lg:text-3xl">
-          {title[0]}
-          <br />
-          {title[1]}
-        </p>
-        {/* ปุ่มเล็กกว่า 19px → พื้น brand-strong ให้ตัวขาวผ่าน 4.5:1 */}
-        <button
-          type="button"
-          onClick={onClick}
-          className="lift lift-cta focus-ring mt-3 inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-brand-strong px-5 text-sm font-bold text-on-brand active:bg-brand-strong sm:mt-4 sm:px-6 sm:text-base"
-        >
-          {cta}
-        </button>
-      </div>
+      <p className="sr-only">
+        {title[0]} {title[1]}
+      </p>
+      {/* ปุ่มเล็กกว่า 19px → พื้น brand-strong ให้ตัวขาวผ่าน 4.5:1 */}
+      <button
+        type="button"
+        onClick={onClick}
+        style={{ left: textLeft }}
+        className="lift lift-cta focus-ring absolute top-[61%] inline-flex min-h-11 items-center rounded-full border-[1.5px] border-ink bg-brand-strong px-5 text-sm font-bold text-on-brand active:bg-brand-strong sm:px-6 sm:text-base"
+      >
+        {cta}
+      </button>
     </div>
   )
 }
