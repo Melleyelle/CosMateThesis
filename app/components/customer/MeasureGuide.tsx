@@ -9,6 +9,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import { RulerIcon, XIcon } from '@phosphor-icons/react'
+import { CLOSE_CENTER } from './closeButton'
 
 type Step = { no: number; title: string; unit?: string; how: string }
 
@@ -116,22 +117,15 @@ export default function MeasureGuideButton({
         onClick={(e) => {
           if (e.target === e.currentTarget) setOpen(false)
         }}
-        className="m-auto max-h-[90vh] w-[calc(100%-32px)] max-w-3xl overflow-hidden rounded-2xl border border-[#E5E5E5] bg-white p-0 text-[#2E2E2E] shadow-xl backdrop:bg-black/50"
+        // ตัว dialog โปร่งใสและไม่ตัดขอบ ให้ปุ่มปิดลอยทับมุมขวาบนได้ · กล่องจริงคือ div ด้านใน
+        className="m-auto max-h-[90vh] w-[calc(100%-32px)] max-w-3xl overflow-visible border-0 bg-transparent p-0 text-[#2E2E2E] backdrop:bg-black/50"
       >
-        <div className="flex max-h-[90vh] flex-col">
+        <div className="flex max-h-[90vh] flex-col overflow-hidden rounded-2xl border border-[#E5E5E5] bg-white shadow-xl">
           {/* หัวป๊อปอัป */}
-          <div className="flex items-center justify-between gap-4 border-b border-[#E5E5E5] px-4 py-3 sm:px-5">
+          <div className="border-b border-[#E5E5E5] px-4 py-3 pr-10 sm:px-5 sm:pr-10">
             <h2 id="measure-guide-title" className="text-xl font-bold">
               {shoes ? 'วิธีวัดเท้าเพื่อเลือกไซส์รองเท้า' : 'วิธีวัดตัวเพื่อเลือกไซส์'}
             </h2>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              aria-label="ปิด"
-              className="flex h-11 w-11 items-center justify-center rounded-full text-secondary hover:bg-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
-            >
-              <XIcon size={20} weight="bold" />
-            </button>
           </div>
 
           {/* เนื้อหา (เลื่อนได้เมื่อจอเตี้ย) */}
@@ -139,11 +133,6 @@ export default function MeasureGuideButton({
             <div className="grid items-start gap-5 sm:grid-cols-[260px_1fr]">
               <MeasureFigure shoes={shoes} />
               <div>
-                {shoes && (
-                  <p className="mb-4 rounded-xl bg-[#FDEEF3] px-4 py-2.5 text-sm text-[#2E2E2E]">
-                    <span className="font-semibold">อุปกรณ์:</span> กระดาษ · ดินสอหรือปากกา · ไม้บรรทัด
-                  </p>
-                )}
                 <ol className="space-y-3">
                   {steps.map((s) => (
                     <li key={s.no} className="flex gap-3">
@@ -176,6 +165,9 @@ export default function MeasureGuideButton({
             {!shoes && <CmToInch />}
           </div>
         </div>
+        <button type="button" onClick={() => setOpen(false)} aria-label="ปิด" className={CLOSE_CENTER}>
+          <XIcon size={20} weight="bold" />
+        </button>
       </dialog>
     </>
   )
@@ -223,7 +215,7 @@ function MeasureFigure({ shoes }: { shoes: boolean }) {
   return (
     <figure className="mx-auto w-full max-w-72 sm:max-w-none">
       <Image
-        src={shoes ? '/images/Foot-measurement01.png' : '/images/Body-measurement01.png'}
+        src={shoes ? '/images/Foot-measurement.png' : '/images/Body-measurement.png'}
         alt={
           shoes
             ? 'ภาพฝ่าเท้า: เส้นประจากปลายนิ้วที่ยาวที่สุดถึงส้นเท้าคือความยาวเท้า'

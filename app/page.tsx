@@ -165,7 +165,7 @@ export default function HomePage() {
               ตอบคำถามสั้น ๆ หรือสุ่มตัวละครใหม่ แล้วค้นพบชุดที่เหมาะกับคุณ
             </p>
             <Image
-              src="/images/page-top-v4.png"
+              src="/images/page-top.png"
               alt=""
               width={490}
               height={852}
@@ -249,7 +249,7 @@ export default function HomePage() {
         {/* ลำดับสายตา: หัวข้อ → รายการงาน → Facebook · มาสคอตแสดงเฉพาะจอใหญ่ รายการชิดขอบขวาของหน้า */}
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center">
           <Image
-            src="/images/dec-1-v4.png"
+            src="/images/dec-1.png"
             alt=""
             width={432}
             height={868}

@@ -23,6 +23,7 @@ import ThaiAddressFields from '@/app/components/customer/ThaiAddressFields'
 import { useNameParts } from '@/utils/customer/useNameParts'
 import {
   AVATAR_MAX_SIZE,
+  DEFAULT_AVATAR_URL,
   BANKS,
   EMPTY_ADDRESS,
   EMPTY_BANK,
@@ -344,11 +345,11 @@ export default function AccountPage() {
         <div className="grid items-start gap-6 lg:grid-cols-[280px_1fr]">
           {/* ---------------- เมนูซ้าย ---------------- */}
           <aside className="overflow-hidden rounded-card border border-line bg-white lg:sticky lg:top-24">
-            <div className="flex items-center gap-3 border-b border-line-subtle bg-[#FBDCE7] px-5 py-5">
+            <div className="flex items-center gap-3 border-b border-ink bg-ink px-5 py-5">
               <Avatar profile={profile} className="h-14 w-14 text-xl" />
               <div className="min-w-0">
-                <p className="truncate text-base font-bold text-[#263544]">{fullName || 'สมาชิก CosMate'}</p>
-                <p className="truncate text-base text-[#263544]/60">{profile?.email}</p>
+                <p className="truncate text-base font-bold text-white">{fullName || 'สมาชิก CosMate'}</p>
+                <p className="truncate text-base text-white/75">{profile?.email}</p>
               </div>
             </div>
 
@@ -793,12 +794,8 @@ function Avatar({ profile, className }: { profile: Profile | null; className: st
     <span
       className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-line bg-white font-bold uppercase text-[#E5457F] ${className}`}
     >
-      {profile?.avatarUrl ? (
-        <img src={profile.avatarUrl} alt="รูปโปรไฟล์" className="h-full w-full object-cover" />
-      ) : (
-        // ใช้ตัวแรกของอีเมลให้ตรงกับปุ่มบัญชีใน navbar
-        (profile?.email || '?').charAt(0)
-      )}
+      {/* ยังไม่ได้อัปโหลดรูป (บัญชีใหม่ หรือลบรูปแล้ว) → ใช้รูปเริ่มต้นของบัญชี ให้ตรงกับปุ่มบัญชีใน navbar */}
+      <img src={profile?.avatarUrl ?? DEFAULT_AVATAR_URL} alt="รูปโปรไฟล์" className="h-full w-full object-cover" />
     </span>
   )
 }

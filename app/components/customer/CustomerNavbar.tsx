@@ -15,7 +15,7 @@ import { createClient } from '@/utils/client'
 import { useCart } from '@/utils/customer/cart'
 import { useGoodsCart } from '@/utils/customer/goodsCart'
 import { useFavorites } from '@/utils/customer/favorites'
-import { AVATAR_CHANGE_EVENT } from '@/utils/customer/account'
+import { AVATAR_CHANGE_EVENT, DEFAULT_AVATAR_URL } from '@/utils/customer/account'
 import CosMateLogo from './CosMateLogo'
 
 const NAV_LINKS = [
@@ -195,11 +195,8 @@ export default function CustomerNavbar() {
                 aria-expanded={menuOpen}
                 className="nudge focus-ring flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border border-ink bg-brand-tint text-ink"
               >
-                {avatarUrl ? (
-                  <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
-                ) : (
-                  <span className="text-base font-bold uppercase">{email.charAt(0)}</span>
-                )}
+                {/* ยังไม่ได้อัปโหลดรูป → ใช้รูปเริ่มต้นของบัญชี (มาสคอต) */}
+                <img src={avatarUrl ?? DEFAULT_AVATAR_URL} alt="" className="h-full w-full object-cover" />
               </button>
 
               {menuOpen && (

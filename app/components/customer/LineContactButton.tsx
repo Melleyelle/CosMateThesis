@@ -1,15 +1,17 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Image from 'next/image'
 import { QRCodeSVG } from 'qrcode.react'
-import { ChatCircleDotsIcon, XIcon } from '@phosphor-icons/react'
+import { XIcon } from '@phosphor-icons/react'
+import { CLOSE_SHEET } from './closeButton'
 
 // TODO: เปลี่ยนเป็นลิงก์แอดเพื่อนของ LINE OA ร้านจริง (LINE OA Manager → เพิ่มเพื่อน → ลิงก์)
-const LINE_ADD_FRIEND_URL = 'https://line.me/R/ti/p/@cosmate'
+export const LINE_ADD_FRIEND_URL = 'https://line.me/R/ti/p/@cosmate'
 const LINE_ID = '@cosmate'
 const LINE_GREEN = '#06C755'
 
-// ปุ่มลอยมุมขวาล่าง กดแล้วเปิด QR แอดไลน์ติดต่อแอดมิน · z-40 ให้ modal อื่น (z-50) ทับได้
+// ปุ่มลอยมุมขวาล่าง (ภาพมาสคอตใส่หูฟัง) กดแล้วเปิด QR แอดไลน์ติดต่อแอดมิน · z-40 ให้ modal อื่น (z-50) ทับได้
 export default function LineContactButton() {
   const [open, setOpen] = useState(false)
 
@@ -26,10 +28,15 @@ export default function LineContactButton() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label="ติดต่อแอดมินทาง LINE"
-        className="lift focus-ring fixed bottom-5 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full border border-line text-white sm:bottom-6 sm:right-6"
-        style={{ backgroundColor: LINE_GREEN }}
+        className="nudge focus-ring fixed bottom-4 right-4 z-40 rounded-2xl sm:bottom-6 sm:right-6"
       >
-        <ChatCircleDotsIcon size={28} weight="fill" />
+        <Image
+          src="/images/contact.png"
+          alt=""
+          width={490}
+          height={692}
+          className="pointer-events-none h-20 w-auto select-none drop-shadow-[0_4px_10px_rgb(24_24_24/0.18)] sm:h-24"
+        />
       </button>
 
       {open && (
@@ -46,7 +53,7 @@ export default function LineContactButton() {
               type="button"
               onClick={() => setOpen(false)}
               aria-label="ปิด"
-              className="nudge absolute right-4 top-4 rounded-full p-1.5 text-[#263544]"
+              className={CLOSE_SHEET}
             >
               <XIcon size={20} weight="bold" />
             </button>

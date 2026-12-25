@@ -1,4 +1,5 @@
 import { createClient } from '@/utils/client'
+import type { DislikedTag, LikedTag } from './reviewTags'
 
 export type SizeFit = 'small' | 'fit' | 'large'
 
@@ -18,6 +19,9 @@ export type Review = {
   heightCm: number | null
   comment: string | null
   imageUrls: string[]
+  /** Step 58 · key ของคำ (แปลงเป็นข้อความด้วย reviewTags.ts) · รีวิวเก่า = [] */
+  likedTags: string[]
+  dislikedTags: string[]
   reviewerName: string
   rentedOn: string | null
   isHidden: boolean
@@ -44,6 +48,8 @@ type ReviewRow = {
   reviewer_height_cm: number | null
   comment: string | null
   image_urls: string[] | null
+  liked_tags: string[] | null
+  disliked_tags: string[] | null
   reviewer_name: string
   rented_on: string | null
   is_hidden: boolean
@@ -67,7 +73,7 @@ type SummaryRow = {
 }
 
 const REVIEW_COLUMNS =
-  'id, order_item_id, product_id, size, rating, size_fit, reviewer_height_cm, comment, image_urls, reviewer_name, rented_on, is_hidden, admin_reply, admin_replied_at, created_at'
+  'id, order_item_id, product_id, size, rating, size_fit, reviewer_height_cm, comment, image_urls, liked_tags, disliked_tags, reviewer_name, rented_on, is_hidden, admin_reply, admin_replied_at, created_at'
 
 function mapReview(r: ReviewRow): Review {
   return {
@@ -80,6 +86,8 @@ function mapReview(r: ReviewRow): Review {
     heightCm: r.reviewer_height_cm,
     comment: r.comment,
     imageUrls: r.image_urls ?? [],
+    likedTags: r.liked_tags ?? [],
+    dislikedTags: r.disliked_tags ?? [],
     reviewerName: r.reviewer_name,
     rentedOn: r.rented_on,
     isHidden: r.is_hidden,
@@ -192,6 +200,33 @@ export async function submitReview(input: ReviewInput): Promise<{ error: string 
     p_comment: input.comment.trim() || null,
     p_image_urls: input.imageUrls,
     p_height_cm: input.heightCm,
+    p_anonymous: input.anonymous,
+  })
+  return { error: error?.message ?? null }
+}
+
+// รีวิวชุดเช่าแบบแตะคำ (Step 58) · ใช้แทน submitReview ในฟอร์มชุดเช่า
+// ฐานข้อมูลคิด size_fit จากคำเอง และไม่รับส่วนสูงแล้ว
+export type RentalReviewInput = {
+  orderItemId: string
+  rating: number
+  likedTags: LikedTag[]
+  dislikedTags: DislikedTag[]
+  comment: string
+  imageUrls: string[]
+  anonymous: boolean
+}
+
+export async function submitRentalReview(input: RentalReviewInput): Promise<{ error: string | null }> {
+  const supabase = createClient()
+  if (!supabase) return { error: 'Supabase ยังไม่ได้ถูกตั้งค่า' }
+  const { error } = await supabase.rpc('submit_rental_review', {
+    p_order_item_id: input.orderItemId,
+    p_rating: input.rating,
+    p_liked_tags: input.likedTags,
+    p_disliked_tags: input.dislikedTags,
+    p_comment: input.comment.trim() || null,
+    p_image_urls: input.imageUrls,
     p_anonymous: input.anonymous,
   })
   return { error: error?.message ?? null }

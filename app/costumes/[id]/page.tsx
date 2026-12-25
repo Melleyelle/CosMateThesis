@@ -24,6 +24,7 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 import CustomerLayout from '@/app/components/customer/CustomerLayout'
+import { CLOSE_CENTER } from '@/app/components/customer/closeButton'
 import CheckBadge from '@/app/components/customer/CheckBadge'
 import ProductGallery from '@/app/components/customer/ProductGallery'
 import BookingCalendar, { type SizeBooking } from '@/app/components/customer/BookingCalendar'
@@ -1233,7 +1234,7 @@ export default function CostumeDetailPage() {
               onClick={() => setPreviewInclusion(null)}
               aria-label="ปิด"
               autoFocus
-              className="lift focus-ring absolute -right-3 -top-3 flex h-10 w-10 items-center justify-center rounded-full border border-line bg-white text-ink"
+              className={CLOSE_CENTER}
             >
               <XIcon size={20} weight="bold" />
             </button>

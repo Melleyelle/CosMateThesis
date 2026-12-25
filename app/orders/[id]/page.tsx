@@ -775,8 +775,8 @@ export default function OrderPage() {
               size={line.size}
               coverImageUrl={line.coverImageUrl}
               onClose={() => setReviewingId(null)}
+              // ป๊อปอัปยังเปิดอยู่ (แสดงหน้า "ส่งรีวิวแล้ว!") · อัปเดตสถานะทันทีเพื่อให้ปิดด้วยทางไหนก็รู้ว่ารีวิวแล้ว
               onSubmitted={async () => {
-                setReviewingId(null)
                 setReviewThanks(true)
                 setMyReviews(await fetchMyReviewsByOrderItem(order.lines.map((l) => l.id)))
               }}

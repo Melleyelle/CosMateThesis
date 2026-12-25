@@ -198,10 +198,12 @@ export default function ShopItemPage() {
                     <span className="font-semibold text-danger">สินค้าหมด</span>
                   ) : item.stockQty <= LOW_STOCK ? (
                     <span className="font-semibold text-warning">เหลือ {item.stockQty} ชิ้น</span>
-                  ) : (
-                    <span className="text-muted">มีสินค้าพร้อมส่ง</span>
+                  ) : null}
+                  {inCart > 0 && (
+                    <span className="text-muted">
+                      {soldOut || item.stockQty <= LOW_STOCK ? ' · ' : ''}ในตะกร้าแล้ว {inCart} ชิ้น
+                    </span>
                   )}
-                  {inCart > 0 && <span className="text-muted"> · ในตะกร้าแล้ว {inCart} ชิ้น</span>}
                 </p>
               </div>
               {soldOut ? (

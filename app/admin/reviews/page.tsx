@@ -8,14 +8,17 @@ import AdminLayout from '../../components/admin/AdminLayout'
 import { EmptyState, FilterTabs, Metric, MetricStrip, PageHeader, StatusBadge } from '../../components/admin/ui'
 import { StarDisplay } from '../../components/customer/StarRating'
 import { createClient } from '@/utils/client'
-import { fetchAllReviewsForAdmin, SIZE_FIT_LABEL, type Review } from '@/utils/customer/reviews'
+import ReviewTagRows from '../../components/customer/ReviewTagRows'
+import { fetchAllReviewsForAdmin, type Review } from '@/utils/customer/reviews'
+import { dislikedTagLabels, likedTagLabels } from '@/utils/customer/reviewTags'
 import { formatDateTime } from '@/utils/dateUtils'
 
-type AdminReview = Review & { productName: string }
+type AdminReview = Review & { productName: string; likedLabels: string[]; dislikedLabels: string[] }
 
 const TABS = [
   { value: 'all', label: 'ทั้งหมด' },
   { value: 'low', label: '1–2 ดาว (ควรดู)' },
+  { value: 'disliked', label: 'มีข้อไม่ชอบ' },
   { value: 'unreplied', label: 'ยังไม่ตอบ' },
   { value: 'hidden', label: 'ซ่อนอยู่' },
 ] as const
@@ -34,7 +37,10 @@ export default function AdminReviewsPage() {
   useEffect(() => {
     fetchAllReviewsForAdmin().then(({ data, error }) => {
       if (error) setLoadError(error)
-      else setReviews(data)
+      else
+        setReviews(
+          data.map((r) => ({ ...r, likedLabels: likedTagLabels(r.likedTags), dislikedLabels: dislikedTagLabels(r.dislikedTags) })),
+        )
       setLoading(false)
     })
   }, [])
@@ -43,6 +49,7 @@ export default function AdminReviewsPage() {
     () => ({
       all: reviews.length,
       low: reviews.filter((r) => r.rating <= 2).length,
+      disliked: reviews.filter((r) => r.dislikedTags.length > 0).length,
       unreplied: reviews.filter((r) => !r.adminReply && !r.isHidden).length,
       hidden: reviews.filter((r) => r.isHidden).length,
     }),
@@ -58,9 +65,10 @@ export default function AdminReviewsPage() {
     const q = search.trim().toLowerCase()
     return reviews.filter((r) => {
       if (tab === 'low' && r.rating > 2) return false
+      if (tab === 'disliked' && r.dislikedTags.length === 0) return false
       if (tab === 'unreplied' && (r.adminReply || r.isHidden)) return false
       if (tab === 'hidden' && !r.isHidden) return false
-      if (q && !`${r.productName} ${r.reviewerName} ${r.comment ?? ''}`.toLowerCase().includes(q)) return false
+      if (q && !`${r.productName} ${r.reviewerName} ${r.comment ?? ''} ${r.likedLabels.join(' ')} ${r.dislikedLabels.join(' ')}`.toLowerCase().includes(q)) return false
       return true
     })
   }, [reviews, tab, search])
@@ -133,7 +141,7 @@ export default function AdminReviewsPage() {
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="ค้นหาชื่อชุด ชื่อผู้รีวิว หรือข้อความ..."
+              placeholder="ค้นหาชื่อชุด ชื่อผู้รีวิว ข้อความ หรือคำ เช่น วิกพันกัน..."
               className="w-full rounded-full border border-[#D5D9E0] bg-white py-2.5 pl-11 pr-4 text-sm text-[#263544] outline-none placeholder:text-[#9AA3AF] focus:border-[#263544] focus:ring-2 focus:ring-[#263544]/10"
             />
           </div>
@@ -174,7 +182,6 @@ export default function AdminReviewsPage() {
                       <span className="font-medium text-[#263544]">{r.reviewerName}</span>
                       <span>{formatDateTime(r.createdAt)}</span>
                       {r.size && <span className="rounded bg-[#EDE6FA] px-1.5 text-[#263544]">ไซส์ {r.size}</span>}
-                      {r.sizeFit && <span className="rounded bg-[#EDE6FA] px-1.5 text-[#263544]">{SIZE_FIT_LABEL[r.sizeFit]}</span>}
                       {r.heightCm && <span className="rounded bg-[#EDE6FA] px-1.5 text-[#263544]">{r.heightCm} ซม.</span>}
                       {r.isHidden && <StatusBadge tone="closed">ซ่อนอยู่</StatusBadge>}
                       {!r.isHidden && r.rating <= 2 && !r.adminReply && <StatusBadge tone="problem">ควรตอบ</StatusBadge>}
@@ -204,6 +211,7 @@ export default function AdminReviewsPage() {
                   </div>
                 </div>
 
+                <ReviewTagRows liked={r.likedLabels} disliked={r.dislikedLabels} compact className="mt-3" />
                 {r.comment && <p className="mt-3 whitespace-pre-line text-sm text-[#5B6472]">{r.comment}</p>}
                 {r.imageUrls.length > 0 && (
                   <div className="mt-3 flex gap-2">

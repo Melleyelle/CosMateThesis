@@ -7,6 +7,7 @@
 
 import { useState } from 'react'
 import { ChatCircleDotsIcon, StarIcon, TagIcon } from '@phosphor-icons/react'
+import ReviewTagRows from './ReviewTagRows'
 
 export type ReviewItem = {
   id: string
@@ -17,6 +18,9 @@ export type ReviewItem = {
   createdAt: string
   /** ป้ายใต้ชื่อ เช่น "ไซส์: M" "ไซส์: พอดี" */
   tags?: string[]
+  /** คำที่ชอบ / ไม่ชอบ (ข้อความไทยแล้ว) · เฉพาะรีวิวชุดเช่า (Step 58) · ไม่มี = ไม่แสดงแถว */
+  likedTags?: string[]
+  dislikedTags?: string[]
   adminReply?: string | null
 }
 
@@ -173,6 +177,8 @@ export default function ReviewsSection({ title, reviews, loading = false, error 
                         </p>
                       </div>
                     </div>
+
+                    <ReviewTagRows liked={r.likedTags ?? []} disliked={r.dislikedTags ?? []} className="mt-4" />
 
                     {r.tags && r.tags.length > 0 && (
                       <div className="mt-4 flex flex-wrap gap-2">

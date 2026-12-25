@@ -259,6 +259,10 @@ const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 // แจ้งส่วนอื่นในหน้า (เช่น Navbar) ว่ารูปโปรไฟล์เปลี่ยน · detail = url ใหม่ หรือ null เมื่อลบรูป
 export const AVATAR_CHANGE_EVENT = 'cosmate:avatar-change'
 
+// รูปโปรไฟล์เริ่มต้นของบัญชีที่ยังไม่ได้อัปโหลดรูป (บัญชีใหม่ หรือลบรูปแล้ว)
+// ย่อจาก public/images/profile.png เหลือ 256px · เปลี่ยนภาพต้นฉบับแล้วต้องย่อใหม่
+export const DEFAULT_AVATAR_URL = '/images/profile-avatar.png'
+
 function announceAvatarChange(url: string | null) {
   window.dispatchEvent(new CustomEvent<string | null>(AVATAR_CHANGE_EVENT, { detail: url }))
 }

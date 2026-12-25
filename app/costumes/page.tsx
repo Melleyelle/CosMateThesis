@@ -16,6 +16,7 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 import CustomerLayout from '@/app/components/customer/CustomerLayout'
+import { CLOSE_SHEET } from '@/app/components/customer/closeButton'
 import { EmptyIllustration } from '@/app/components/EmptyState'
 import BannerSticker, { riseDelay } from '@/app/components/customer/BannerSticker'
 import CostumeGridCard, { CARD_MEDIA } from '@/app/components/customer/CostumeGridCard'
@@ -670,27 +671,28 @@ function ExploreInner() {
       {mobileFiltersOpen && (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="ตัวกรอง">
           <div className="absolute inset-0 bg-ink/50" onClick={() => setMobileFiltersOpen(false)} />
-          <div className="absolute inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto rounded-t-hero bg-surface px-5 pb-24 shadow-overlay">
-            <div className="sticky top-0 -mx-5 flex items-center justify-between border-b border-line-subtle bg-surface px-5 pb-3 pt-4">
-              <h2 className="text-h2 font-bold text-ink">ตัวกรอง</h2>
-              <div className="flex items-center gap-2">
+          {/* ปุ่มปิดอยู่นอกส่วนที่เลื่อนได้ ลอยเหนือแผ่นที่มุมขวา (แบบเดียวกับป๊อปอัปอื่น) */}
+          <div className="absolute inset-x-0 bottom-0">
+            <button
+              type="button"
+              onClick={() => setMobileFiltersOpen(false)}
+              aria-label="ปิด"
+              autoFocus
+              className={CLOSE_SHEET}
+            >
+              <XIcon size={20} weight="bold" />
+            </button>
+            <div className="max-h-[85vh] overflow-y-auto rounded-t-hero bg-surface px-5 pb-24 shadow-overlay">
+              <div className="sticky top-0 -mx-5 flex min-h-[60px] items-center justify-between border-b border-line-subtle bg-surface px-5 pb-3 pt-4">
+                <h2 className="text-h2 font-bold text-ink">ตัวกรอง</h2>
                 {activeCount > 0 && (
                   <button type="button" onClick={() => setFilters(EMPTY_FILTERS)} className={`${textLinkClass} text-body-sm`}>
                     ล้างทั้งหมด
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => setMobileFiltersOpen(false)}
-                  aria-label="ปิด"
-                  autoFocus
-                  className="focus-ring flex h-11 w-11 items-center justify-center rounded-full text-ink transition hover:bg-sunken"
-                >
-                  <XIcon size={20} weight="bold" />
-                </button>
               </div>
+              {filterPanel}
             </div>
-            {filterPanel}
           </div>
           <div className="absolute inset-x-0 bottom-0 border-t border-line bg-surface p-4">
             <button
@@ -737,7 +739,10 @@ function MeasureDialog({ onClose, children }: { onClose: () => void; children: R
     <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-labelledby="measure-title">
       <div className="absolute inset-0 bg-ink/50" onClick={onClose} />
       <div className="relative w-full max-w-lg rounded-t-hero bg-surface p-5 shadow-overlay sm:rounded-hero sm:p-6">
-        <div className="mb-4 flex items-start justify-between gap-3">
+        <button type="button" onClick={onClose} aria-label="ปิด" className={CLOSE_SHEET}>
+          <XIcon size={20} weight="bold" />
+        </button>
+        <div className="mb-4 pr-6">
           <div>
             <h2 id="measure-title" className="text-h2 font-bold text-ink">
               สัดส่วนของคุณ
@@ -746,14 +751,6 @@ function MeasureDialog({ onClose, children }: { onClose: () => void; children: R
               ใช้เทียบกับช่วงสัดส่วนของแต่ละไซส์ · กรอกเท่าที่รู้ก็ได้ อย่างน้อยรอบอก เอว หรือสะโพก 1 ช่อง
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="ปิด"
-            className="focus-ring flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-ink transition hover:bg-sunken"
-          >
-            <XIcon size={20} weight="bold" />
-          </button>
         </div>
         {children}
       </div>

@@ -8,6 +8,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { XIcon } from '@phosphor-icons/react'
+import { CLOSE_CENTER } from './closeButton'
 import { createClient } from '@/utils/client'
 
 // แต่ละหัวข้อ = ย่อหน้า (p) · รายการจุด (list) · ตาราง (table) เรียงตามลำดับที่แสดง
@@ -250,10 +251,11 @@ export default function ContractDialog({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
-      className="m-auto max-h-[85vh] w-[calc(100%-32px)] max-w-2xl overflow-hidden rounded-2xl border border-ink bg-surface p-0 text-ink shadow-overlay backdrop:bg-black/50"
+      // ตัว dialog โปร่งใสและไม่ตัดขอบ ให้ปุ่มปิดลอยทับมุมขวาบนได้ · กล่องจริงคือ div ด้านใน
+      className="m-auto max-h-[85vh] w-[calc(100%-32px)] max-w-2xl overflow-visible border-0 bg-transparent p-0 text-ink backdrop:bg-black/50"
     >
-      <div className="flex max-h-[85vh] flex-col">
-        <header className="flex items-start justify-between gap-4 border-b border-line px-5 py-4 sm:px-6">
+      <div className="flex max-h-[85vh] flex-col overflow-hidden rounded-2xl border border-ink bg-surface shadow-overlay">
+        <header className="border-b border-line px-5 py-4 pr-10 sm:px-6 sm:pr-10">
           <div>
             <h2 id="contract-title" className="text-2xl font-extrabold leading-tight">
               สัญญาเช่าชุด
@@ -262,14 +264,6 @@ export default function ContractDialog({
               {version ? `ฉบับ ${version} · ` : ''}การกดยืนยันการเช่า ถือว่าผู้เช่ายอมรับสัญญาฉบับนี้
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="ปิด"
-            className="focus-ring -mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-secondary hover:bg-sunken hover:text-ink"
-          >
-            <XIcon size={20} weight="bold" />
-          </button>
         </header>
 
         {/* เนื้อหาเลื่อนอ่าน */}
@@ -309,6 +303,9 @@ export default function ContractDialog({
           </button>
         </footer>
       </div>
+      <button type="button" onClick={onClose} aria-label="ปิด" className={CLOSE_CENTER}>
+        <XIcon size={20} weight="bold" />
+      </button>
     </dialog>
   )
 }

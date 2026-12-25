@@ -1071,9 +1071,10 @@ function Lightbox({
         type="button"
         aria-label="ปิด"
         onClick={onClose}
-        className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+        // ดูรูปเต็มจอ ไม่มีกล่อง → ปุ่มแบบเดียวกับป๊อปอัปอื่น วางที่มุมขวาบนของจอ
+        className="lift focus-ring absolute right-4 top-4 z-10 flex h-11 w-11 items-center justify-center rounded-full border-[1.5px] border-ink bg-surface text-ink"
       >
-        <XIcon size={22} />
+        <XIcon size={20} weight="bold" />
       </button>
       {n > 1 && (
         <>

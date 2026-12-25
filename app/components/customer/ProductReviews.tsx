@@ -1,11 +1,12 @@
 'use client'
 
 // รีวิวของชุดเช่า (หน้ารายละเอียดชุด) — โหลดรีวิวแล้วส่งให้ ReviewsSection แสดงผล
-// ป้ายใต้ชื่อ = ไซส์ที่เช่า + ความพอดีที่ผู้รีวิวบอก
+// ป้ายใต้ชื่อ = ไซส์ที่เช่า (+ ส่วนสูงของรีวิวเก่า) · คำ "ชอบ / ไม่ชอบ" (Step 58) แสดงใต้ดาว
 
 import { useEffect, useState } from 'react'
 import ReviewsSection, { type ReviewItem } from './ReviewsSection'
-import { SIZE_FIT_LABEL, fetchProductReviews } from '@/utils/customer/reviews'
+import { fetchProductReviews } from '@/utils/customer/reviews'
+import { dislikedTagLabels, likedTagLabels } from '@/utils/customer/reviewTags'
 
 export default function ProductReviews({ productId }: { productId: string }) {
   const [reviews, setReviews] = useState<ReviewItem[]>([])
@@ -26,9 +27,10 @@ export default function ProductReviews({ productId }: { productId: string }) {
           reviewerName: r.reviewerName,
           createdAt: r.createdAt,
           adminReply: r.adminReply,
+          likedTags: likedTagLabels(r.likedTags),
+          dislikedTags: dislikedTagLabels(r.dislikedTags),
           tags: [
             r.size ? `ไซส์: ${r.size}` : null,
-            r.sizeFit ? `ใส่แล้ว: ${SIZE_FIT_LABEL[r.sizeFit]}` : null,
             r.heightCm ? `ส่วนสูง ${r.heightCm} ซม.` : null,
           ].filter((t): t is string => !!t),
         })),
