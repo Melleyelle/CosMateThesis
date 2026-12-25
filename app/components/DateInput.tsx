@@ -155,10 +155,10 @@ export default function DateInput({ id, value, onChange, min, max, invalid, clas
                   aria-pressed={iso === value}
                   className={`h-9 rounded-full text-sm tabular-nums transition disabled:cursor-not-allowed disabled:text-gray-300 disabled:hover:bg-transparent ${
                     iso === value
-                      ? 'bg-[#E5457F] font-semibold text-white'
+                      ? 'bg-ink font-semibold text-white'
                       : iso === today
-                        ? 'font-semibold text-[#E5457F] ring-1 ring-inset ring-[#E5457F]/40 hover:bg-[#FCE7EF]'
-                        : 'text-[#263544] hover:bg-[#FCE7EF]'
+                        ? 'font-semibold text-ink ring-1 ring-inset ring-ink hover:bg-[#F3F4F6]'
+                        : 'text-[#263544] hover:bg-[#F3F4F6]'
                   }`}
                 >
                   {Number(iso.slice(8))}
@@ -181,7 +181,7 @@ export default function DateInput({ id, value, onChange, min, max, invalid, clas
               ล้าง
             </button>
             {inRange(today, min, max) && (
-              <button type="button" onClick={() => pick(today)} className="rounded-full px-2 py-1 text-[#E5457F] hover:bg-[#FCE7EF]">
+              <button type="button" onClick={() => pick(today)} className="rounded-full px-2 py-1 text-ink font-semibold hover:bg-[#F3F4F6]">
                 วันนี้
               </button>
             )}

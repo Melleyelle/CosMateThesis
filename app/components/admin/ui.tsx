@@ -152,7 +152,7 @@ export function FilterTabs<T extends string>({
             aria-selected={active}
             onClick={() => onChange(t.value)}
             className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition ${
-              active ? 'bg-selected font-semibold text-on-selected' : 'text-[#5B6472] hover:bg-brand-tint hover:text-[#263544]'
+              active ? 'bg-ink font-semibold text-white' : 'text-[#5B6472] hover:bg-brand-tint hover:text-[#263544]'
             }`}
           >
             {t.label}
